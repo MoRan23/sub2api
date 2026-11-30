@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -55,6 +56,8 @@ type UsageLog struct {
 	BillingMode *string `json:"billing_mode,omitempty"`
 	// GrokSafetyRejection holds the value of the "grok_safety_rejection" field.
 	GrokSafetyRejection map[string]interface{} `json:"grok_safety_rejection,omitempty"`
+	// DeepseekToolUsage holds the value of the "deepseek_tool_usage" field.
+	DeepseekToolUsage jsontext.Value `json:"deepseek_tool_usage,omitempty"`
 	// GroupID holds the value of the "group_id" field.
 	GroupID *int64 `json:"group_id,omitempty"`
 	// SubscriptionID holds the value of the "subscription_id" field.
@@ -210,7 +213,7 @@ func (*UsageLog) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case usagelog.FieldGrokSafetyRejection, usagelog.FieldImageSizeBreakdown:
+		case usagelog.FieldGrokSafetyRejection, usagelog.FieldDeepseekToolUsage, usagelog.FieldImageSizeBreakdown:
 			values[i] = new([]byte)
 		case usagelog.FieldUpstreamModelMismatch, usagelog.FieldLongContextBillingApplied, usagelog.FieldStream, usagelog.FieldCacheTTLOverridden:
 			values[i] = new(sql.NullBool)
@@ -349,6 +352,14 @@ func (_m *UsageLog) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.GrokSafetyRejection); err != nil {
 					return fmt.Errorf("unmarshal field grok_safety_rejection: %w", err)
+				}
+			}
+		case usagelog.FieldDeepseekToolUsage:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field deepseek_tool_usage", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.DeepseekToolUsage); err != nil {
+					return fmt.Errorf("unmarshal field deepseek_tool_usage: %w", err)
 				}
 			}
 		case usagelog.FieldGroupID:
@@ -710,6 +721,9 @@ func (_m *UsageLog) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("grok_safety_rejection=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GrokSafetyRejection))
+	builder.WriteString(", ")
+	builder.WriteString("deepseek_tool_usage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DeepseekToolUsage))
 	builder.WriteString(", ")
 	if v := _m.GroupID; v != nil {
 		builder.WriteString("group_id=")

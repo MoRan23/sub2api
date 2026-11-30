@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -39,14 +38,14 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 }
 
 // ApplyWithUsageLog commits the dedup receipt, all quota/wallet mutations and the
-// rejection bill together. It never routes through the best-effort log batcher.
+// mandatory bill together. It never routes through the best-effort log batcher.
 func (r *usageBillingRepository) ApplyWithUsageLog(ctx context.Context, cmd *service.UsageBillingCommand, log *service.UsageLog) (*service.UsageBillingApplyResult, error) {
-	if cmd == nil || log == nil || log.GrokSafetyRejection == nil {
-		return nil, errors.New("atomic safety billing requires command and rejection usage")
+	if cmd == nil || log == nil {
+		return nil, errors.New("atomic billing requires command and usage")
 	}
-	evidence := log.GrokSafetyRejection
-	if evidence.Code != service.GrokSafetyRejectionCode || strings.TrimSpace(evidence.CallID) == "" || cmd.RequestID != "grok-safety:"+evidence.CallID || evidence.Fee < 0 || math.IsNaN(evidence.Fee) || math.IsInf(evidence.Fee, 0) {
-		return nil, errors.New("invalid safety billing evidence")
+	cmd.Normalize()
+	if err := validateAtomicUsageEvidence(cmd, log); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(cmd.RequestID) != strings.TrimSpace(log.RequestID) || cmd.APIKeyID != log.APIKeyID || cmd.UserID != log.UserID || cmd.AccountID != log.AccountID {
 		return nil, service.ErrUsageBillingRequestConflict

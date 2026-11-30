@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -345,6 +346,7 @@ func TestGeminiForwardNative_BoundCacheUpstreamGatewayErrorsRetryablePerPoolMode
 }
 
 type fixedChargeCacheStub struct {
+	mu sync.Mutex
 	billingCacheWorkerStub
 	balance float64
 	sub     *SubscriptionCacheData
@@ -387,6 +389,8 @@ func (s *fixedChargeCacheStub) reserve(key, requestID string, amount float64) fl
 }
 
 func (s *fixedChargeCacheStub) ReserveInflightBalance(_ context.Context, userID int64, requestID string, amount, balance float64, _ time.Duration) (bool, float64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	key := fmt.Sprintf("user:%d", userID)
 	others := s.reserve(key, requestID, amount)
 	if len(s.reserved[key]) > 1 && balance-others < amount {
@@ -397,15 +401,21 @@ func (s *fixedChargeCacheStub) ReserveInflightBalance(_ context.Context, userID 
 }
 
 func (s *fixedChargeCacheStub) ReleaseInflightBalance(_ context.Context, userID int64, requestID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.reserved[fmt.Sprintf("user:%d", userID)], requestID)
 	return nil
 }
 
 func (s *fixedChargeCacheStub) ReserveInflightScope(_ context.Context, scope, requestID string, amount float64, _ time.Duration) (float64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return s.reserve(scope, requestID, amount), nil
 }
 
 func (s *fixedChargeCacheStub) ReleaseInflightScope(_ context.Context, scope, requestID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.reserved[scope], requestID)
 	return nil
 }

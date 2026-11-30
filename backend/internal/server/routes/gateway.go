@@ -250,6 +250,8 @@ func RegisterGatewayRoutes(
 			h.Gateway.Responses(c)
 		}))
 		gateway.POST("/alpha/search", h.OpenAIGateway.AlphaSearch)
+		gateway.POST("/tools/search", h.OpenAIGateway.DeepSeekSearch)
+		gateway.POST("/tools/fetch", h.OpenAIGateway.DeepSeekFetch)
 		gateway.GET("/responses", func(c *gin.Context) {
 			h.OpenAIGateway.ResponsesWebSocket(c)
 		})

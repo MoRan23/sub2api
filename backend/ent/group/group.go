@@ -96,6 +96,12 @@ const (
 	FieldWebSearchPricePerCall = "web_search_price_per_call"
 	// FieldSearchPricePer1k holds the string denoting the search_price_per_1k field in the database.
 	FieldSearchPricePer1k = "search_price_per_1k"
+	// FieldDeepseekSearchPricePer1k holds the string denoting the deepseek_search_price_per_1k field in the database.
+	FieldDeepseekSearchPricePer1k = "deepseek_search_price_per_1k"
+	// FieldDeepseekFetchPricePer1k holds the string denoting the deepseek_fetch_price_per_1k field in the database.
+	FieldDeepseekFetchPricePer1k = "deepseek_fetch_price_per_1k"
+	// FieldDeepseekCyberCatalogOverride holds the string denoting the deepseek_cyber_catalog_override field in the database.
+	FieldDeepseekCyberCatalogOverride = "deepseek_cyber_catalog_override"
 	// FieldGrokSafetyFeeEnabled holds the string denoting the grok_safety_fee_enabled field in the database.
 	FieldGrokSafetyFeeEnabled = "grok_safety_fee_enabled"
 	// FieldGrokSafetyFee holds the string denoting the grok_safety_fee field in the database.
@@ -283,6 +289,9 @@ var Columns = []string{
 	FieldVideoModelPrices,
 	FieldWebSearchPricePerCall,
 	FieldSearchPricePer1k,
+	FieldDeepseekSearchPricePer1k,
+	FieldDeepseekFetchPricePer1k,
+	FieldDeepseekCyberCatalogOverride,
 	FieldGrokSafetyFeeEnabled,
 	FieldGrokSafetyFee,
 	FieldAudioRealtimePricePerMin,
@@ -412,6 +421,12 @@ var (
 	DefaultVideoRateMultiplier float64
 	// SearchPricePer1kValidator is a validator for the "search_price_per_1k" field. It is called by the builders before save.
 	SearchPricePer1kValidator func(float64) error
+	// DeepseekSearchPricePer1kValidator is a validator for the "deepseek_search_price_per_1k" field. It is called by the builders before save.
+	DeepseekSearchPricePer1kValidator func(float64) error
+	// DeepseekFetchPricePer1kValidator is a validator for the "deepseek_fetch_price_per_1k" field. It is called by the builders before save.
+	DeepseekFetchPricePer1kValidator func(float64) error
+	// DefaultDeepseekCyberCatalogOverride holds the default value on creation for the "deepseek_cyber_catalog_override" field.
+	DefaultDeepseekCyberCatalogOverride bool
 	// DefaultGrokSafetyFeeEnabled holds the default value on creation for the "grok_safety_fee_enabled" field.
 	DefaultGrokSafetyFeeEnabled bool
 	// GrokSafetyFeeValidator is a validator for the "grok_safety_fee" field. It is called by the builders before save.
@@ -680,6 +695,21 @@ func ByWebSearchPricePerCall(opts ...sql.OrderTermOption) OrderOption {
 // BySearchPricePer1k orders the results by the search_price_per_1k field.
 func BySearchPricePer1k(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchPricePer1k, opts...).ToFunc()
+}
+
+// ByDeepseekSearchPricePer1k orders the results by the deepseek_search_price_per_1k field.
+func ByDeepseekSearchPricePer1k(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeepseekSearchPricePer1k, opts...).ToFunc()
+}
+
+// ByDeepseekFetchPricePer1k orders the results by the deepseek_fetch_price_per_1k field.
+func ByDeepseekFetchPricePer1k(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeepseekFetchPricePer1k, opts...).ToFunc()
+}
+
+// ByDeepseekCyberCatalogOverride orders the results by the deepseek_cyber_catalog_override field.
+func ByDeepseekCyberCatalogOverride(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeepseekCyberCatalogOverride, opts...).ToFunc()
 }
 
 // ByGrokSafetyFeeEnabled orders the results by the grok_safety_fee_enabled field.

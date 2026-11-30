@@ -22243,6 +22243,11 @@ type GroupMutation struct {
 	addweb_search_price_per_call            *float64
 	search_price_per_1k                     *float64
 	addsearch_price_per_1k                  *float64
+	deepseek_search_price_per_1k            *float64
+	adddeepseek_search_price_per_1k         *float64
+	deepseek_fetch_price_per_1k             *float64
+	adddeepseek_fetch_price_per_1k          *float64
+	deepseek_cyber_catalog_override         *bool
 	grok_safety_fee_enabled                 *bool
 	grok_safety_fee                         *float64
 	addgrok_safety_fee                      *float64
@@ -24454,6 +24459,182 @@ func (m *GroupMutation) ResetSearchPricePer1k() {
 	delete(m.clearedFields, group.FieldSearchPricePer1k)
 }
 
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (m *GroupMutation) SetDeepseekSearchPricePer1k(f float64) {
+	m.deepseek_search_price_per_1k = &f
+	m.adddeepseek_search_price_per_1k = nil
+}
+
+// DeepseekSearchPricePer1k returns the value of the "deepseek_search_price_per_1k" field in the mutation.
+func (m *GroupMutation) DeepseekSearchPricePer1k() (r float64, exists bool) {
+	v := m.deepseek_search_price_per_1k
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeepseekSearchPricePer1k returns the old "deepseek_search_price_per_1k" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDeepseekSearchPricePer1k(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeepseekSearchPricePer1k is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeepseekSearchPricePer1k requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeepseekSearchPricePer1k: %w", err)
+	}
+	return oldValue.DeepseekSearchPricePer1k, nil
+}
+
+// AddDeepseekSearchPricePer1k adds f to the "deepseek_search_price_per_1k" field.
+func (m *GroupMutation) AddDeepseekSearchPricePer1k(f float64) {
+	if m.adddeepseek_search_price_per_1k != nil {
+		*m.adddeepseek_search_price_per_1k += f
+	} else {
+		m.adddeepseek_search_price_per_1k = &f
+	}
+}
+
+// AddedDeepseekSearchPricePer1k returns the value that was added to the "deepseek_search_price_per_1k" field in this mutation.
+func (m *GroupMutation) AddedDeepseekSearchPricePer1k() (r float64, exists bool) {
+	v := m.adddeepseek_search_price_per_1k
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (m *GroupMutation) ClearDeepseekSearchPricePer1k() {
+	m.deepseek_search_price_per_1k = nil
+	m.adddeepseek_search_price_per_1k = nil
+	m.clearedFields[group.FieldDeepseekSearchPricePer1k] = struct{}{}
+}
+
+// DeepseekSearchPricePer1kCleared returns if the "deepseek_search_price_per_1k" field was cleared in this mutation.
+func (m *GroupMutation) DeepseekSearchPricePer1kCleared() bool {
+	_, ok := m.clearedFields[group.FieldDeepseekSearchPricePer1k]
+	return ok
+}
+
+// ResetDeepseekSearchPricePer1k resets all changes to the "deepseek_search_price_per_1k" field.
+func (m *GroupMutation) ResetDeepseekSearchPricePer1k() {
+	m.deepseek_search_price_per_1k = nil
+	m.adddeepseek_search_price_per_1k = nil
+	delete(m.clearedFields, group.FieldDeepseekSearchPricePer1k)
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (m *GroupMutation) SetDeepseekFetchPricePer1k(f float64) {
+	m.deepseek_fetch_price_per_1k = &f
+	m.adddeepseek_fetch_price_per_1k = nil
+}
+
+// DeepseekFetchPricePer1k returns the value of the "deepseek_fetch_price_per_1k" field in the mutation.
+func (m *GroupMutation) DeepseekFetchPricePer1k() (r float64, exists bool) {
+	v := m.deepseek_fetch_price_per_1k
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeepseekFetchPricePer1k returns the old "deepseek_fetch_price_per_1k" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDeepseekFetchPricePer1k(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeepseekFetchPricePer1k is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeepseekFetchPricePer1k requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeepseekFetchPricePer1k: %w", err)
+	}
+	return oldValue.DeepseekFetchPricePer1k, nil
+}
+
+// AddDeepseekFetchPricePer1k adds f to the "deepseek_fetch_price_per_1k" field.
+func (m *GroupMutation) AddDeepseekFetchPricePer1k(f float64) {
+	if m.adddeepseek_fetch_price_per_1k != nil {
+		*m.adddeepseek_fetch_price_per_1k += f
+	} else {
+		m.adddeepseek_fetch_price_per_1k = &f
+	}
+}
+
+// AddedDeepseekFetchPricePer1k returns the value that was added to the "deepseek_fetch_price_per_1k" field in this mutation.
+func (m *GroupMutation) AddedDeepseekFetchPricePer1k() (r float64, exists bool) {
+	v := m.adddeepseek_fetch_price_per_1k
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (m *GroupMutation) ClearDeepseekFetchPricePer1k() {
+	m.deepseek_fetch_price_per_1k = nil
+	m.adddeepseek_fetch_price_per_1k = nil
+	m.clearedFields[group.FieldDeepseekFetchPricePer1k] = struct{}{}
+}
+
+// DeepseekFetchPricePer1kCleared returns if the "deepseek_fetch_price_per_1k" field was cleared in this mutation.
+func (m *GroupMutation) DeepseekFetchPricePer1kCleared() bool {
+	_, ok := m.clearedFields[group.FieldDeepseekFetchPricePer1k]
+	return ok
+}
+
+// ResetDeepseekFetchPricePer1k resets all changes to the "deepseek_fetch_price_per_1k" field.
+func (m *GroupMutation) ResetDeepseekFetchPricePer1k() {
+	m.deepseek_fetch_price_per_1k = nil
+	m.adddeepseek_fetch_price_per_1k = nil
+	delete(m.clearedFields, group.FieldDeepseekFetchPricePer1k)
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (m *GroupMutation) SetDeepseekCyberCatalogOverride(b bool) {
+	m.deepseek_cyber_catalog_override = &b
+}
+
+// DeepseekCyberCatalogOverride returns the value of the "deepseek_cyber_catalog_override" field in the mutation.
+func (m *GroupMutation) DeepseekCyberCatalogOverride() (r bool, exists bool) {
+	v := m.deepseek_cyber_catalog_override
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeepseekCyberCatalogOverride returns the old "deepseek_cyber_catalog_override" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldDeepseekCyberCatalogOverride(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeepseekCyberCatalogOverride is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeepseekCyberCatalogOverride requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeepseekCyberCatalogOverride: %w", err)
+	}
+	return oldValue.DeepseekCyberCatalogOverride, nil
+}
+
+// ResetDeepseekCyberCatalogOverride resets all changes to the "deepseek_cyber_catalog_override" field.
+func (m *GroupMutation) ResetDeepseekCyberCatalogOverride() {
+	m.deepseek_cyber_catalog_override = nil
+}
+
 // SetGrokSafetyFeeEnabled sets the "grok_safety_fee_enabled" field.
 func (m *GroupMutation) SetGrokSafetyFeeEnabled(b bool) {
 	m.grok_safety_fee_enabled = &b
@@ -26464,7 +26645,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 76)
+	fields := make([]string, 0, 79)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26584,6 +26765,15 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.search_price_per_1k != nil {
 		fields = append(fields, group.FieldSearchPricePer1k)
+	}
+	if m.deepseek_search_price_per_1k != nil {
+		fields = append(fields, group.FieldDeepseekSearchPricePer1k)
+	}
+	if m.deepseek_fetch_price_per_1k != nil {
+		fields = append(fields, group.FieldDeepseekFetchPricePer1k)
+	}
+	if m.deepseek_cyber_catalog_override != nil {
+		fields = append(fields, group.FieldDeepseekCyberCatalogOverride)
 	}
 	if m.grok_safety_fee_enabled != nil {
 		fields = append(fields, group.FieldGrokSafetyFeeEnabled)
@@ -26781,6 +26971,12 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.WebSearchPricePerCall()
 	case group.FieldSearchPricePer1k:
 		return m.SearchPricePer1k()
+	case group.FieldDeepseekSearchPricePer1k:
+		return m.DeepseekSearchPricePer1k()
+	case group.FieldDeepseekFetchPricePer1k:
+		return m.DeepseekFetchPricePer1k()
+	case group.FieldDeepseekCyberCatalogOverride:
+		return m.DeepseekCyberCatalogOverride()
 	case group.FieldGrokSafetyFeeEnabled:
 		return m.GrokSafetyFeeEnabled()
 	case group.FieldGrokSafetyFee:
@@ -26942,6 +27138,12 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldWebSearchPricePerCall(ctx)
 	case group.FieldSearchPricePer1k:
 		return m.OldSearchPricePer1k(ctx)
+	case group.FieldDeepseekSearchPricePer1k:
+		return m.OldDeepseekSearchPricePer1k(ctx)
+	case group.FieldDeepseekFetchPricePer1k:
+		return m.OldDeepseekFetchPricePer1k(ctx)
+	case group.FieldDeepseekCyberCatalogOverride:
+		return m.OldDeepseekCyberCatalogOverride(ctx)
 	case group.FieldGrokSafetyFeeEnabled:
 		return m.OldGrokSafetyFeeEnabled(ctx)
 	case group.FieldGrokSafetyFee:
@@ -27303,6 +27505,27 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSearchPricePer1k(v)
 		return nil
+	case group.FieldDeepseekSearchPricePer1k:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeepseekSearchPricePer1k(v)
+		return nil
+	case group.FieldDeepseekFetchPricePer1k:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeepseekFetchPricePer1k(v)
+		return nil
+	case group.FieldDeepseekCyberCatalogOverride:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeepseekCyberCatalogOverride(v)
+		return nil
 	case group.FieldGrokSafetyFeeEnabled:
 		v, ok := value.(bool)
 		if !ok {
@@ -27620,6 +27843,12 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addsearch_price_per_1k != nil {
 		fields = append(fields, group.FieldSearchPricePer1k)
 	}
+	if m.adddeepseek_search_price_per_1k != nil {
+		fields = append(fields, group.FieldDeepseekSearchPricePer1k)
+	}
+	if m.adddeepseek_fetch_price_per_1k != nil {
+		fields = append(fields, group.FieldDeepseekFetchPricePer1k)
+	}
 	if m.addgrok_safety_fee != nil {
 		fields = append(fields, group.FieldGrokSafetyFee)
 	}
@@ -27696,6 +27925,10 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedWebSearchPricePerCall()
 	case group.FieldSearchPricePer1k:
 		return m.AddedSearchPricePer1k()
+	case group.FieldDeepseekSearchPricePer1k:
+		return m.AddedDeepseekSearchPricePer1k()
+	case group.FieldDeepseekFetchPricePer1k:
+		return m.AddedDeepseekFetchPricePer1k()
 	case group.FieldGrokSafetyFee:
 		return m.AddedGrokSafetyFee()
 	case group.FieldAudioRealtimePricePerMin:
@@ -27858,6 +28091,20 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddSearchPricePer1k(v)
 		return nil
+	case group.FieldDeepseekSearchPricePer1k:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeepseekSearchPricePer1k(v)
+		return nil
+	case group.FieldDeepseekFetchPricePer1k:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeepseekFetchPricePer1k(v)
+		return nil
 	case group.FieldGrokSafetyFee:
 		v, ok := value.(float64)
 		if !ok {
@@ -27984,6 +28231,12 @@ func (m *GroupMutation) ClearedFields() []string {
 	if m.FieldCleared(group.FieldSearchPricePer1k) {
 		fields = append(fields, group.FieldSearchPricePer1k)
 	}
+	if m.FieldCleared(group.FieldDeepseekSearchPricePer1k) {
+		fields = append(fields, group.FieldDeepseekSearchPricePer1k)
+	}
+	if m.FieldCleared(group.FieldDeepseekFetchPricePer1k) {
+		fields = append(fields, group.FieldDeepseekFetchPricePer1k)
+	}
 	if m.FieldCleared(group.FieldGrokSafetyFee) {
 		fields = append(fields, group.FieldGrokSafetyFee)
 	}
@@ -28069,6 +28322,12 @@ func (m *GroupMutation) ClearField(name string) error {
 		return nil
 	case group.FieldSearchPricePer1k:
 		m.ClearSearchPricePer1k()
+		return nil
+	case group.FieldDeepseekSearchPricePer1k:
+		m.ClearDeepseekSearchPricePer1k()
+		return nil
+	case group.FieldDeepseekFetchPricePer1k:
+		m.ClearDeepseekFetchPricePer1k()
 		return nil
 	case group.FieldGrokSafetyFee:
 		m.ClearGrokSafetyFee()
@@ -28221,6 +28480,15 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldSearchPricePer1k:
 		m.ResetSearchPricePer1k()
+		return nil
+	case group.FieldDeepseekSearchPricePer1k:
+		m.ResetDeepseekSearchPricePer1k()
+		return nil
+	case group.FieldDeepseekFetchPricePer1k:
+		m.ResetDeepseekFetchPricePer1k()
+		return nil
+	case group.FieldDeepseekCyberCatalogOverride:
+		m.ResetDeepseekCyberCatalogOverride()
 		return nil
 	case group.FieldGrokSafetyFeeEnabled:
 		m.ResetGrokSafetyFeeEnabled()
@@ -52232,6 +52500,8 @@ type UsageLogMutation struct {
 	billing_tier                 *string
 	billing_mode                 *string
 	grok_safety_rejection        *map[string]interface{}
+	deepseek_tool_usage          *jsontext.Value
+	appenddeepseek_tool_usage    jsontext.Value
 	input_tokens                 *int
 	addinput_tokens              *int
 	output_tokens                *int
@@ -53140,6 +53410,71 @@ func (m *UsageLogMutation) GrokSafetyRejectionCleared() bool {
 func (m *UsageLogMutation) ResetGrokSafetyRejection() {
 	m.grok_safety_rejection = nil
 	delete(m.clearedFields, usagelog.FieldGrokSafetyRejection)
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (m *UsageLogMutation) SetDeepseekToolUsage(j jsontext.Value) {
+	m.deepseek_tool_usage = &j
+	m.appenddeepseek_tool_usage = nil
+}
+
+// DeepseekToolUsage returns the value of the "deepseek_tool_usage" field in the mutation.
+func (m *UsageLogMutation) DeepseekToolUsage() (r jsontext.Value, exists bool) {
+	v := m.deepseek_tool_usage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeepseekToolUsage returns the old "deepseek_tool_usage" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldDeepseekToolUsage(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeepseekToolUsage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeepseekToolUsage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeepseekToolUsage: %w", err)
+	}
+	return oldValue.DeepseekToolUsage, nil
+}
+
+// AppendDeepseekToolUsage adds j to the "deepseek_tool_usage" field.
+func (m *UsageLogMutation) AppendDeepseekToolUsage(j jsontext.Value) {
+	m.appenddeepseek_tool_usage = append(m.appenddeepseek_tool_usage, j...)
+}
+
+// AppendedDeepseekToolUsage returns the list of values that were appended to the "deepseek_tool_usage" field in this mutation.
+func (m *UsageLogMutation) AppendedDeepseekToolUsage() (jsontext.Value, bool) {
+	if len(m.appenddeepseek_tool_usage) == 0 {
+		return nil, false
+	}
+	return m.appenddeepseek_tool_usage, true
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (m *UsageLogMutation) ClearDeepseekToolUsage() {
+	m.deepseek_tool_usage = nil
+	m.appenddeepseek_tool_usage = nil
+	m.clearedFields[usagelog.FieldDeepseekToolUsage] = struct{}{}
+}
+
+// DeepseekToolUsageCleared returns if the "deepseek_tool_usage" field was cleared in this mutation.
+func (m *UsageLogMutation) DeepseekToolUsageCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldDeepseekToolUsage]
+	return ok
+}
+
+// ResetDeepseekToolUsage resets all changes to the "deepseek_tool_usage" field.
+func (m *UsageLogMutation) ResetDeepseekToolUsage() {
+	m.deepseek_tool_usage = nil
+	m.appenddeepseek_tool_usage = nil
+	delete(m.clearedFields, usagelog.FieldDeepseekToolUsage)
 }
 
 // SetGroupID sets the "group_id" field.
@@ -55233,7 +55568,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 52)
+	fields := make([]string, 0, 53)
 	if m.user != nil {
 		fields = append(fields, usagelog.FieldUserID)
 	}
@@ -55281,6 +55616,9 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.grok_safety_rejection != nil {
 		fields = append(fields, usagelog.FieldGrokSafetyRejection)
+	}
+	if m.deepseek_tool_usage != nil {
+		fields = append(fields, usagelog.FieldDeepseekToolUsage)
 	}
 	if m.group != nil {
 		fields = append(fields, usagelog.FieldGroupID)
@@ -55430,6 +55768,8 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.BillingMode()
 	case usagelog.FieldGrokSafetyRejection:
 		return m.GrokSafetyRejection()
+	case usagelog.FieldDeepseekToolUsage:
+		return m.DeepseekToolUsage()
 	case usagelog.FieldGroupID:
 		return m.GroupID()
 	case usagelog.FieldSubscriptionID:
@@ -55543,6 +55883,8 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldBillingMode(ctx)
 	case usagelog.FieldGrokSafetyRejection:
 		return m.OldGrokSafetyRejection(ctx)
+	case usagelog.FieldDeepseekToolUsage:
+		return m.OldDeepseekToolUsage(ctx)
 	case usagelog.FieldGroupID:
 		return m.OldGroupID(ctx)
 	case usagelog.FieldSubscriptionID:
@@ -55735,6 +56077,13 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetGrokSafetyRejection(v)
+		return nil
+	case usagelog.FieldDeepseekToolUsage:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeepseekToolUsage(v)
 		return nil
 	case usagelog.FieldGroupID:
 		v, ok := value.(int64)
@@ -56330,6 +56679,9 @@ func (m *UsageLogMutation) ClearedFields() []string {
 	if m.FieldCleared(usagelog.FieldGrokSafetyRejection) {
 		fields = append(fields, usagelog.FieldGrokSafetyRejection)
 	}
+	if m.FieldCleared(usagelog.FieldDeepseekToolUsage) {
+		fields = append(fields, usagelog.FieldDeepseekToolUsage)
+	}
 	if m.FieldCleared(usagelog.FieldGroupID) {
 		fields = append(fields, usagelog.FieldGroupID)
 	}
@@ -56418,6 +56770,9 @@ func (m *UsageLogMutation) ClearField(name string) error {
 		return nil
 	case usagelog.FieldGrokSafetyRejection:
 		m.ClearGrokSafetyRejection()
+		return nil
+	case usagelog.FieldDeepseekToolUsage:
+		m.ClearDeepseekToolUsage()
 		return nil
 	case usagelog.FieldGroupID:
 		m.ClearGroupID()
@@ -56516,6 +56871,9 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldGrokSafetyRejection:
 		m.ResetGrokSafetyRejection()
+		return nil
+	case usagelog.FieldDeepseekToolUsage:
+		m.ResetDeepseekToolUsage()
 		return nil
 	case usagelog.FieldGroupID:
 		m.ResetGroupID()

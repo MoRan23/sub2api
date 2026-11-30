@@ -624,6 +624,8 @@ export interface Group {
   web_search_price_per_call: number | null
   // Grok Voice 显式定价（分组级）
   search_price_per_1k: number | null
+  deepseek_search_price_per_1k?: number | null
+  deepseek_fetch_price_per_1k?: number | null
   grok_safety_fee_enabled?: boolean
   grok_safety_fee?: number | null
   audio_realtime_price_per_min: number | null
@@ -651,6 +653,8 @@ export interface Group {
 }
 
 export interface AdminGroup extends Group {
+  deepseek_cyber_catalog_override?: boolean
+  deepseek_cyber_catalog_eligible?: boolean
   // Older server responses omit these fields; both default to disabled.
   openai_daybreak_blue_enabled?: boolean
   openai_daybreak_red_enabled?: boolean
@@ -860,6 +864,9 @@ export interface CreateGroupRequest {
   video_model_prices?: VideoModelPrices
   web_search_price_per_call?: number | null
   search_price_per_1k?: number | null
+  deepseek_search_price_per_1k?: number | null
+  deepseek_fetch_price_per_1k?: number | null
+  deepseek_cyber_catalog_override?: boolean
   grok_safety_fee_enabled?: boolean
   grok_safety_fee?: number | null
   audio_realtime_price_per_min?: number | null
@@ -936,6 +943,9 @@ export interface UpdateGroupRequest {
   video_model_prices?: VideoModelPrices
   web_search_price_per_call?: number | null
   search_price_per_1k?: number | null
+  deepseek_search_price_per_1k?: number | null
+  deepseek_fetch_price_per_1k?: number | null
+  deepseek_cyber_catalog_override?: boolean
   grok_safety_fee_enabled?: boolean
   grok_safety_fee?: number | null
   audio_realtime_price_per_min?: number | null
@@ -1942,6 +1952,13 @@ export type UsageRequestType = 'unknown' | 'sync' | 'stream' | 'ws_v2' | 'cyber'
 export type ImageSizeSource = 'output' | 'input' | 'default' | 'legacy'
 export type ImageSizeBreakdown = Record<string, number>
 
+export interface DeepSeekToolUsage {
+  operation: 'search' | 'fetch'
+  count: number
+  price_per_1k: number
+  rate_multiplier: number
+}
+
 export interface GrokSafetyRejection {
   code: string
   fee: number
@@ -1987,6 +2004,7 @@ export interface UsageLog {
   total_cost: number
   actual_cost: number
   grok_safety_rejection?: GrokSafetyRejection | null
+  deepseek_tool_usage?: DeepSeekToolUsage | null
   rate_multiplier: number
   long_context_billing_applied: boolean
   billing_type: number

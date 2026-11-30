@@ -1136,7 +1136,20 @@ export default {
         placeholder: '留空或 0 不收费',
         hint: '默认关闭。固定费不参与分组、账号或用户倍率；有可信 token 用量时，token 费用另按现有规则计算。'
       },
-      explicitPricing: {
+      deepseekCyberCatalog: {
+        title: 'DeepSeek Cyber 模型目录覆盖',
+        description: '仅替换此分组返回给客户端的模型 JSON，默认关闭。',
+        createHint: '创建并绑定支持 deepseek-flash-cyber 的账号后可开启。',
+        requiresAccount: '分组内需有支持 deepseek-flash-cyber 的账号。',
+        checkFailed: '无法检查模型支持，请重新打开编辑页。',
+      },
+      deepseekToolPricing: {
+      title: 'DeepSeek 搜索与网页读取定价',
+      description: '每 1,000 次成功操作的 USD 价格，再乘用户适用倍率。留空默认 $5，填 0 免费；模型内置工具仅计 Token 费用。',
+      search: 'Search（$ / 千次）',
+      fetch: 'Fetch（$ / 千次）',
+    },
+    explicitPricing: {
         title: 'Grok 搜索与 Voice 定价',
         description: '分组级 web_search（每千次）与 Voice realtime / TTS / STT 单价（USD）。留空表示未配置。',
         searchPricePer1k: '搜索每千次价格（USD）',

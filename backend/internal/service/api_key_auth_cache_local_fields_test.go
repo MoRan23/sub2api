@@ -22,10 +22,11 @@ func TestAPIKeyAuthSnapshotV30LocalFieldsAndModelAllowlistRoundtrip(t *testing.T
 		apiKey.Group.OpenAIDaybreakRedEnabled = true
 		apiKey.Group.ImageCountBilling = true
 		apiKey.Group.RequirePrivacySet = true
+		apiKey.Group.DeepSeekCyberCatalogOverride = true
 		apiKey.Group.MaxReasoningEffortOverLimit = ReasoningEffortOverLimitDeny
 		svc := &APIKeyService{}
 		snapshot := svc.snapshotFromAPIKey(context.Background(), apiKey)
-		require.Equal(t, 30, snapshot.Version)
+		require.Equal(t, apiKeyAuthSnapshotVersion, snapshot.Version)
 		// The merged schema scopes a cached override to its original group.
 		snapshot.User.UserGroupRPMOverride = new(17)
 		snapshot.User.UserGroupRPMOverrideGroupID = apiKey.Group.ID
@@ -48,6 +49,7 @@ func TestAPIKeyAuthSnapshotV30LocalFieldsAndModelAllowlistRoundtrip(t *testing.T
 		require.True(t, restored.Group.OpenAIDaybreakRedEnabled)
 		require.True(t, restored.Group.ImageCountBilling)
 		require.True(t, restored.Group.RequirePrivacySet)
+		require.True(t, restored.Group.DeepSeekCyberCatalogOverride)
 		require.Equal(t, new(17), restored.User.UserGroupRPMOverride)
 		require.Equal(t, apiKey.Group.ID, restored.User.UserGroupRPMOverrideGroupID)
 		require.Equal(t, ReasoningEffortOverLimitDeny, restored.Group.MaxReasoningEffortOverLimit)
@@ -55,7 +57,7 @@ func TestAPIKeyAuthSnapshotV30LocalFieldsAndModelAllowlistRoundtrip(t *testing.T
 }
 
 func TestAPIKeyAuthSnapshotRejectsPreV30MergeSchemas(t *testing.T) {
-	for _, version := range []int{26, 27, 28, 29} {
+	for _, version := range []int{26, 27, 28, 29, 30, 31} {
 		svc := &APIKeyService{}
 		snapshot := svc.snapshotFromAPIKey(context.Background(), profitAuthTestAPIKey())
 		snapshot.Version = version

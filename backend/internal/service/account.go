@@ -2136,6 +2136,9 @@ func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapa
 		return configured["seedance"] && a.Platform == PlatformOpenAI && a.Type == AccountTypeAPIKey &&
 			strings.TrimSpace(a.GetCredential("base_url")) != ""
 	}
+	if capability == OpenAIEndpointCapabilityDeepSeekTools {
+		return a.Platform == PlatformDeepseek && a.Type == AccountTypeAPIKey && !a.IsCodexEngine()
+	}
 	if capability == "" {
 		return true
 	}

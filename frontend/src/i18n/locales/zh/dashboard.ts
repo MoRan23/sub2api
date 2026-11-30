@@ -357,6 +357,13 @@ export default {
     description: '查看和分析您的 API 使用历史',
     costDetails: '费用明细',
     grokSafetyRejection: '安全审核拒绝（请求失败）',
+    deepseekTools: {
+      search: 'DeepSeek 搜索',
+      fetch: 'DeepSeek 网页读取',
+      count: '成功次数',
+      price: '单价（USD / 千次）',
+      rate: '适用倍率',
+    },
     grokSafetyTokenCost: 'Token 费用（用户扣费）',
     grokSafetyFee: '安全拒绝固定费',
     grokSafetyTotal: '合计扣费',

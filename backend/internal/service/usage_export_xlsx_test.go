@@ -51,7 +51,7 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		row[1] = "<&>中文\r\n\x00_x000A_"
 		row[2] = int64(123)
 		row[3] = 4.5
-		row[37] = "last"
+		row[usageExportColumnCount-1] = "last"
 		require.NoError(t, writer.WriteRow(row))
 		require.NoError(t, writer.Close())
 		require.NoError(t, writer.Close())
@@ -61,8 +61,8 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		require.Contains(t, sheet, `_x0000__x005F_x000A_`)
 		require.Contains(t, sheet, `<c r="C2"><v>123</v></c>`)
 		require.Contains(t, sheet, `<c r="D2"><v>4.5</v></c>`)
-		require.Contains(t, sheet, `<c r="AL2" t="inlineStr">`)
-		require.Contains(t, sheet, `<autoFilter ref="A1:AL2"/>`)
+		require.Contains(t, sheet, `<c r="AP2" t="inlineStr">`)
+		require.Contains(t, sheet, `<autoFilter ref="A1:AP2"/>`)
 		require.NotContains(t, sheet, `<f>`)
 		require.Error(t, writer.WriteRow(row))
 	}
@@ -102,7 +102,7 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	}
 	row := usageExportRow(log, UsageExportSpec{Language: "en", Timezone: "Asia/Tokyo"})
 	require.Len(t, row, usageExportColumnCount)
-	require.Len(t, row, 38)
+	require.Len(t, row, 42)
 	require.Equal(t, "Username", usageExportHeaders("en")[2])
 	require.Equal(t, "用户名", usageExportHeaders("zh")[2])
 	require.Equal(t, "2026-11-16T01:02:03.0000004Z", row[0])
@@ -127,7 +127,28 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	require.Equal(t, "-", row[10])
 	require.Equal(t, "流式", row[14])
 	require.Equal(t, "1.000000", row[27])
-	require.Equal(t, []any{"", "", "", ""}, row[34:])
+	for _, cell := range row[34:] {
+		require.Equal(t, "", cell)
+	}
+}
+
+func TestUsageExportDeepSeekToolDetails(t *testing.T) {
+	for _, operation := range []string{"search", "fetch"} {
+		log := &UsageLog{TotalCost: 0.005, ActualCost: 0.0025,
+			DeepSeekToolUsage: &DeepSeekToolUsage{CallID: "private-call", Operation: operation, Count: 1, PricePer1K: 5, RateMultiplier: 0.5}}
+		row := usageExportRow(log, UsageExportSpec{Language: "en"})
+		require.Equal(t, operation, row[38])
+		require.Equal(t, "1", row[39])
+		require.Equal(t, "5.00000000", row[40])
+		require.Equal(t, "0.50000000", row[41])
+		require.Equal(t, "0.002500", row[26])
+		require.NotContains(t, row, "private-call")
+		log.DeepSeekToolUsage.PricePer1K = 0
+		log.DeepSeekToolUsage.RateMultiplier = 0
+		row = usageExportRow(log, UsageExportSpec{Language: "zh"})
+		require.Equal(t, "0.00000000", row[40])
+		require.Equal(t, "0.00000000", row[41])
+	}
 }
 
 func TestUsageExportPrecisionMatchesBrowser(t *testing.T) {

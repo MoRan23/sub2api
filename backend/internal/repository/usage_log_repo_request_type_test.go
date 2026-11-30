@@ -107,6 +107,7 @@ func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 			log.CacheCreation12hTokens,
 			createdAt,
 			nil, // grok_safety_rejection
+			nil, // deepseek_tool_usage
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(99), createdAt))
 
@@ -205,6 +206,7 @@ func TestUsageLogRepositoryCreate_PersistsServiceTier(t *testing.T) {
 			log.CacheCreation12hTokens,
 			createdAt,
 			nil, // grok_safety_rejection
+			nil, // deepseek_tool_usage
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(100), createdAt))
 
@@ -285,8 +287,8 @@ func TestPrepareUsageLogInsert_PersistsNativeCompactionV2WithoutChangingRequestT
 	prepared := prepareUsageLogInsert(log)
 
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
-	require.Equal(t, "boolean", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-5])
-	require.Equal(t, true, prepared.args[len(prepared.args)-5])
+	require.Equal(t, "boolean", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-6])
+	require.Equal(t, true, prepared.args[len(prepared.args)-6])
 	require.Equal(t, int16(service.RequestTypeStream), prepared.args[30])
 	require.Equal(t, service.RequestTypeStream, log.RequestType)
 	require.True(t, log.Stream)
@@ -971,6 +973,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,     // cache_creation_12h_tokens
 			now,
 			sql.NullString{}, // grok_safety_rejection
+			sql.NullString{}, // deepseek_tool_usage
 		}})
 		require.NoError(t, err)
 		require.Equal(t, 2, log.ImageCount)
@@ -1054,6 +1057,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_12h_tokens
 			now,
 			sql.NullString{}, // grok_safety_rejection
+			sql.NullString{}, // deepseek_tool_usage
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
@@ -1120,6 +1124,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_12h_tokens
 			now,
 			sql.NullString{}, // grok_safety_rejection
+			sql.NullString{}, // deepseek_tool_usage
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
@@ -1187,6 +1192,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_12h_tokens
 			now,
 			sql.NullString{}, // grok_safety_rejection
+			sql.NullString{}, // deepseek_tool_usage
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)

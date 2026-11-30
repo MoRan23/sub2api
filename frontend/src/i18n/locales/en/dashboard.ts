@@ -352,6 +352,13 @@ export default {
     description: 'View and analyze your API usage history',
     costDetails: 'Cost Breakdown',
     grokSafetyRejection: 'Safety review rejected (request failed)',
+    deepseekTools: {
+      search: 'DeepSeek Search',
+      fetch: 'DeepSeek Fetch',
+      count: 'Successful calls',
+      price: 'Price (USD / 1,000 calls)',
+      rate: 'Effective multiplier',
+    },
     grokSafetyTokenCost: 'Token cost (user billed)',
     grokSafetyFee: 'Fixed safety rejection fee',
     grokSafetyTotal: 'Total charged',

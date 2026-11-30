@@ -4,11 +4,13 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/Wei-Shaw/sub2api/ent/account"
 	"github.com/Wei-Shaw/sub2api/ent/apikey"
@@ -318,6 +320,24 @@ func (_u *UsageLogUpdate) SetGrokSafetyRejection(v map[string]interface{}) *Usag
 // ClearGrokSafetyRejection clears the value of the "grok_safety_rejection" field.
 func (_u *UsageLogUpdate) ClearGrokSafetyRejection() *UsageLogUpdate {
 	_u.mutation.ClearGrokSafetyRejection()
+	return _u
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdate) SetDeepseekToolUsage(v jsontext.Value) *UsageLogUpdate {
+	_u.mutation.SetDeepseekToolUsage(v)
+	return _u
+}
+
+// AppendDeepseekToolUsage appends value to the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdate) AppendDeepseekToolUsage(v jsontext.Value) *UsageLogUpdate {
+	_u.mutation.AppendDeepseekToolUsage(v)
+	return _u
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdate) ClearDeepseekToolUsage() *UsageLogUpdate {
+	_u.mutation.ClearDeepseekToolUsage()
 	return _u
 }
 
@@ -1304,6 +1324,17 @@ func (_u *UsageLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.GrokSafetyRejectionCleared() {
 		_spec.ClearField(usagelog.FieldGrokSafetyRejection, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.DeepseekToolUsage(); ok {
+		_spec.SetField(usagelog.FieldDeepseekToolUsage, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDeepseekToolUsage(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, usagelog.FieldDeepseekToolUsage, value)
+		})
+	}
+	if _u.mutation.DeepseekToolUsageCleared() {
+		_spec.ClearField(usagelog.FieldDeepseekToolUsage, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)
 	}
@@ -1956,6 +1987,24 @@ func (_u *UsageLogUpdateOne) SetGrokSafetyRejection(v map[string]interface{}) *U
 // ClearGrokSafetyRejection clears the value of the "grok_safety_rejection" field.
 func (_u *UsageLogUpdateOne) ClearGrokSafetyRejection() *UsageLogUpdateOne {
 	_u.mutation.ClearGrokSafetyRejection()
+	return _u
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdateOne) SetDeepseekToolUsage(v jsontext.Value) *UsageLogUpdateOne {
+	_u.mutation.SetDeepseekToolUsage(v)
+	return _u
+}
+
+// AppendDeepseekToolUsage appends value to the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdateOne) AppendDeepseekToolUsage(v jsontext.Value) *UsageLogUpdateOne {
+	_u.mutation.AppendDeepseekToolUsage(v)
+	return _u
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (_u *UsageLogUpdateOne) ClearDeepseekToolUsage() *UsageLogUpdateOne {
+	_u.mutation.ClearDeepseekToolUsage()
 	return _u
 }
 
@@ -2971,6 +3020,17 @@ func (_u *UsageLogUpdateOne) sqlSave(ctx context.Context) (_node *UsageLog, err 
 	}
 	if _u.mutation.GrokSafetyRejectionCleared() {
 		_spec.ClearField(usagelog.FieldGrokSafetyRejection, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.DeepseekToolUsage(); ok {
+		_spec.SetField(usagelog.FieldDeepseekToolUsage, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDeepseekToolUsage(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, usagelog.FieldDeepseekToolUsage, value)
+		})
+	}
+	if _u.mutation.DeepseekToolUsageCleared() {
+		_spec.ClearField(usagelog.FieldDeepseekToolUsage, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)

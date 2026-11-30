@@ -85,6 +85,9 @@
             </div>
             <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
             <div v-if="row.grok_safety_rejection" data-testid="grok-safety-rejection" class="text-xs font-medium text-red-600 dark:text-red-400">{{ t('usage.grokSafetyRejection') }}</div>
+            <div v-if="row.deepseek_tool_usage" data-testid="deepseek-tool-usage" class="text-xs text-primary-600 dark:text-primary-400">
+              {{ t(`usage.deepseekTools.${row.deepseek_tool_usage.operation}`) }} × {{ row.deepseek_tool_usage.count }}
+            </div>
             <div
               v-if="row.upstream_model_mismatch === true && row.upstream_response_model"
               class="break-all pl-3 text-[11px]"
@@ -448,6 +451,12 @@
                 <div v-if="tooltipData.grok_safety_rejection.upstream_request_id" class="max-w-md whitespace-normal break-all" data-testid="grok-safety-upstream-id">{{ t('admin.usage.upstreamRequestId') }}: {{ tooltipData.grok_safety_rejection.upstream_request_id }}</div>
                 <div v-if="tooltipData.grok_safety_rejection.upstream_client_request_id" class="max-w-md whitespace-normal break-all" data-testid="grok-safety-client-id">{{ t('usage.grokSafetyClientRequestId') }}: {{ tooltipData.grok_safety_rejection.upstream_client_request_id }}</div>
               </template>
+            </div>
+            <div v-if="tooltipData?.deepseek_tool_usage" class="mb-2 space-y-1.5 border-b border-gray-700 pb-2" data-testid="deepseek-tool-costs">
+              <div class="font-medium">{{ t(`usage.deepseekTools.${tooltipData.deepseek_tool_usage.operation}`) }}</div>
+              <div class="flex items-center justify-between gap-4"><span class="text-gray-400">{{ t('usage.deepseekTools.count') }}</span><span>{{ tooltipData.deepseek_tool_usage.count }}</span></div>
+              <div class="flex items-center justify-between gap-4"><span class="text-gray-400">{{ t('usage.deepseekTools.price') }}</span><span>${{ tooltipData.deepseek_tool_usage.price_per_1k.toFixed(8) }}</span></div>
+              <div class="flex items-center justify-between gap-4"><span class="text-gray-400">{{ t('usage.deepseekTools.rate') }}</span><span>{{ tooltipData.deepseek_tool_usage.rate_multiplier }}×</span></div>
             </div>
             <div v-if="tooltipData && tooltipData.input_cost > 0" class="flex items-center justify-between gap-4">
               <span class="text-gray-400">{{ t('admin.usage.inputCost') }}</span>

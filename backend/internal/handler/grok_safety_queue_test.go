@@ -13,6 +13,7 @@ import (
 )
 
 type grokSafetyQueuedSettlement struct {
+	quotaSnapshot   *service.TotalQuotaSpendSnapshot
 	command         *service.UsageBillingCommand
 	row             *service.UsageLog
 	contextErr      error
@@ -36,8 +37,9 @@ func (r *grokSafetyQueueBillingRepo) Apply(_ context.Context, _ *service.UsageBi
 
 func (r *grokSafetyQueueBillingRepo) ApplyWithUsageLog(ctx context.Context, cmd *service.UsageBillingCommand, row *service.UsageLog) (*service.UsageBillingApplyResult, error) {
 	_, deadline := ctx.Deadline()
+	quotaSnapshot, _ := service.TotalQuotaSpendSnapshotFromContext(ctx)
 	r.mu.Lock()
-	r.atomic = append(r.atomic, grokSafetyQueuedSettlement{command: cmd, row: row, contextErr: ctx.Err(), deadline: deadline, clientRequestID: ctx.Value(ctxkey.ClientRequestID)})
+	r.atomic = append(r.atomic, grokSafetyQueuedSettlement{quotaSnapshot: quotaSnapshot, command: cmd, row: row, contextErr: ctx.Err(), deadline: deadline, clientRequestID: ctx.Value(ctxkey.ClientRequestID)})
 	r.mu.Unlock()
 	return &service.UsageBillingApplyResult{}, nil
 }

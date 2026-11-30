@@ -16,8 +16,6 @@ type GroupCodexModelsManifestConfig = domain.GroupCodexModelsManifestConfig
 type ReasoningEffortMapping = domain.ReasoningEffortMapping
 
 type Group struct {
-	DeepSeekCyberCatalogOverride bool
-
 	// billingSnapshot belongs to an authentication-cache publication. Its billing
 	// projection is independently owned and remains read-only across requests.
 	billingSnapshot *usageBillingGroupSnapshot
@@ -74,9 +72,15 @@ type Group struct {
 	WebSearchPricePerCall *float64
 
 	// 搜索工具显式定价（per 1k calls）。
-	SearchPricePer1k     *float64
-	GrokSafetyFeeEnabled bool
-	GrokSafetyFee        *float64
+	SearchPricePer1k                   *float64
+	DeepSeekSearchPricePer1K           *float64
+	DeepSeekFetchPricePer1K            *float64
+	DeepSeekToolPricesUpdate           *GroupDeepSeekToolPricesUpdate `json:"-"`
+	DeepSeekCyberCatalogOverride       bool
+	DeepSeekCyberCatalogOverrideUpdate *bool `json:"-"`
+	DeepSeekCyberCatalogEligible       *bool `json:"-"`
+	GrokSafetyFeeEnabled               bool
+	GrokSafetyFee                      *float64
 	// GrokSafetyFeeUpdate preserves only explicit administrator changes across
 	// stale whole-group writes. It is not persisted or included in API responses.
 	GrokSafetyFeeUpdate *GroupGrokSafetyFeeUpdate `json:"-"`

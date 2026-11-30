@@ -57,6 +57,14 @@ func (h *GatewayHandler) submitFrozenUsageRecord(parent context.Context, input *
 }
 
 func (h *OpenAIGatewayHandler) submitFrozenOpenAIUsageRecord(parent context.Context, input *service.OpenAIRecordUsageInput, options usageRecordTaskOptions) {
+	if input != nil && input.Result != nil && input.Result.DeepSeekToolUsage != nil {
+		owned := *input
+		if owned.TotalQuotaSpendSnapshot == nil {
+			owned.TotalQuotaSpendSnapshot, _ = service.TotalQuotaSpendSnapshotFromContext(parent)
+		}
+		input = &owned
+		options.mandatory = true
+	}
 	record := service.SnapshotOpenAIRecordUsageInput(input)
 	if record == nil {
 		return

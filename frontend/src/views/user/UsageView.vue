@@ -695,6 +695,10 @@ const exportToCSV = async () => {
       'Request Outcome',
       'Token Cost (User Billed)',
       'Fixed Safety Rejection Fee',
+      'DeepSeek Tool',
+      'Successful Tool Calls',
+      'Tool Price (USD/1000)',
+      'Tool Rate Multiplier',
     ]
     const rows = allLogs.map((log) => [
       log.created_at,
@@ -717,6 +721,10 @@ const exportToCSV = async () => {
       log.grok_safety_rejection ? t('usage.grokSafetyRejection') : '',
       log.grok_safety_rejection ? userTokenCost(log).toFixed(8) : '',
       log.grok_safety_rejection ? grokSafetyFee(log).toFixed(8) : '',
+      log.deepseek_tool_usage?.operation ?? '',
+      log.deepseek_tool_usage?.count ?? '',
+      log.deepseek_tool_usage?.price_per_1k ?? '',
+      log.deepseek_tool_usage?.rate_multiplier ?? '',
     ].map(escapeCSVValue))
     const csvContent = [
       headers.map(escapeCSVValue).join(','),

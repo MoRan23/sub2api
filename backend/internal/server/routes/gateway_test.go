@@ -103,7 +103,7 @@ func TestGatewayRoutesAlphaSearchRejectsUnsupportedGroup(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusNotFound, w.Code)
-	require.Contains(t, w.Body.String(), "only available for OpenAI and Composite groups")
+	require.Contains(t, w.Body.String(), "only available for OpenAI, DeepSeek and Composite groups")
 }
 
 func TestGatewayRoutesOpenAIImagesPathsAreRegistered(t *testing.T) {
@@ -465,4 +465,21 @@ func TestGatewayRoutesOpenAICountTokensPathIsRegistered(t *testing.T) {
 
 	router.ServeHTTP(w, req)
 	require.NotEqual(t, http.StatusNotFound, w.Code)
+}
+
+func TestGatewayRoutesDeepSeekToolsValidationWithoutModel(t *testing.T) {
+	for _, platform := range []string{service.PlatformDeepseek, service.PlatformComposite} {
+		for _, operation := range []string{"search", "fetch"} {
+			t.Run(platform+"/"+operation, func(t *testing.T) {
+				router := newGatewayRoutesTestRouter(platform)
+				request := httptest.NewRequest(http.MethodPost, "/v1/tools/"+operation, strings.NewReader(`{}`))
+				request.Header.Set("Content-Type", "application/json")
+				recorder := httptest.NewRecorder()
+				router.ServeHTTP(recorder, request)
+				require.Equal(t, http.StatusBadRequest, recorder.Code)
+				require.Contains(t, recorder.Body.String(), "invalid_request_error")
+				require.NotContains(t, recorder.Body.String(), "model is required")
+			})
+		}
+	}
 }

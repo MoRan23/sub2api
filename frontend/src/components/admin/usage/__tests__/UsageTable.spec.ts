@@ -145,6 +145,24 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it.each(['search', 'fetch'] as const)('shows DeepSeek %s operation pricing in user and admin rows', async operation => {
+    for (const showAccountBilling of [true, false]) {
+      const row = { ...baseImageRow, image_count: 0, billing_mode: 'per_request', total_cost: 0.005, actual_cost: 0.0025,
+        deepseek_tool_usage: { operation, count: 1, price_per_1k: 5, rate_multiplier: 0.5 } }
+      const wrapper = mount(UsageTable, {
+        props: { data: [row], columns: [], showAccountBilling },
+        global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+      })
+      expect(wrapper.get('[data-testid="deepseek-tool-usage"]').text()).toContain(`usage.deepseekTools.${operation} × 1`)
+      const triggers = wrapper.findAll('.group.relative')
+      await triggers[triggers.length - 1].trigger('mouseenter')
+      const costs = wrapper.get('[data-testid="deepseek-tool-costs"]').text()
+      expect(costs).toContain('$5.00000000')
+      expect(costs).toContain('0.5×')
+      expect(wrapper.text()).toContain('$0.002500')
+      wrapper.unmount()
+    }
+  })
   it.each([true, false])('shows safety refusal fees and guards administrator identifiers (admin=%s)', async showAccountBilling => {
     const row = {
       ...baseImageRow,

@@ -768,6 +768,74 @@ func (_u *GroupUpdate) ClearSearchPricePer1k() *GroupUpdate {
 	return _u
 }
 
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdate) SetDeepseekSearchPricePer1k(v float64) *GroupUpdate {
+	_u.mutation.ResetDeepseekSearchPricePer1k()
+	_u.mutation.SetDeepseekSearchPricePer1k(v)
+	return _u
+}
+
+// SetNillableDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDeepseekSearchPricePer1k(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetDeepseekSearchPricePer1k(*v)
+	}
+	return _u
+}
+
+// AddDeepseekSearchPricePer1k adds value to the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdate) AddDeepseekSearchPricePer1k(v float64) *GroupUpdate {
+	_u.mutation.AddDeepseekSearchPricePer1k(v)
+	return _u
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdate) ClearDeepseekSearchPricePer1k() *GroupUpdate {
+	_u.mutation.ClearDeepseekSearchPricePer1k()
+	return _u
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdate) SetDeepseekFetchPricePer1k(v float64) *GroupUpdate {
+	_u.mutation.ResetDeepseekFetchPricePer1k()
+	_u.mutation.SetDeepseekFetchPricePer1k(v)
+	return _u
+}
+
+// SetNillableDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDeepseekFetchPricePer1k(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetDeepseekFetchPricePer1k(*v)
+	}
+	return _u
+}
+
+// AddDeepseekFetchPricePer1k adds value to the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdate) AddDeepseekFetchPricePer1k(v float64) *GroupUpdate {
+	_u.mutation.AddDeepseekFetchPricePer1k(v)
+	return _u
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdate) ClearDeepseekFetchPricePer1k() *GroupUpdate {
+	_u.mutation.ClearDeepseekFetchPricePer1k()
+	return _u
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (_u *GroupUpdate) SetDeepseekCyberCatalogOverride(v bool) *GroupUpdate {
+	_u.mutation.SetDeepseekCyberCatalogOverride(v)
+	return _u
+}
+
+// SetNillableDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableDeepseekCyberCatalogOverride(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetDeepseekCyberCatalogOverride(*v)
+	}
+	return _u
+}
+
 // SetGrokSafetyFeeEnabled sets the "grok_safety_fee_enabled" field.
 func (_u *GroupUpdate) SetGrokSafetyFeeEnabled(v bool) *GroupUpdate {
 	_u.mutation.SetGrokSafetyFeeEnabled(v)
@@ -1676,6 +1744,16 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.search_price_per_1k": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DeepseekSearchPricePer1k(); ok {
+		if err := group.DeepseekSearchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_search_price_per_1k": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.DeepseekFetchPricePer1k(); ok {
+		if err := group.DeepseekFetchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_fetch_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_fetch_price_per_1k": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.GrokSafetyFee(); ok {
 		if err := group.GrokSafetyFeeValidator(v); err != nil {
 			return &ValidationError{Name: "grok_safety_fee", err: fmt.Errorf(`ent: validator failed for field "Group.grok_safety_fee": %w`, err)}
@@ -1944,6 +2022,27 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.SearchPricePer1kCleared() {
 		_spec.ClearField(group.FieldSearchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekSearchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDeepseekSearchPricePer1k(); ok {
+		_spec.AddField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64, value)
+	}
+	if _u.mutation.DeepseekSearchPricePer1kCleared() {
+		_spec.ClearField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekFetchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDeepseekFetchPricePer1k(); ok {
+		_spec.AddField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64, value)
+	}
+	if _u.mutation.DeepseekFetchPricePer1kCleared() {
+		_spec.ClearField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekCyberCatalogOverride(); ok {
+		_spec.SetField(group.FieldDeepseekCyberCatalogOverride, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.GrokSafetyFeeEnabled(); ok {
 		_spec.SetField(group.FieldGrokSafetyFeeEnabled, field.TypeBool, value)
@@ -3167,6 +3266,74 @@ func (_u *GroupUpdateOne) ClearSearchPricePer1k() *GroupUpdateOne {
 	return _u
 }
 
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdateOne) SetDeepseekSearchPricePer1k(v float64) *GroupUpdateOne {
+	_u.mutation.ResetDeepseekSearchPricePer1k()
+	_u.mutation.SetDeepseekSearchPricePer1k(v)
+	return _u
+}
+
+// SetNillableDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDeepseekSearchPricePer1k(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDeepseekSearchPricePer1k(*v)
+	}
+	return _u
+}
+
+// AddDeepseekSearchPricePer1k adds value to the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdateOne) AddDeepseekSearchPricePer1k(v float64) *GroupUpdateOne {
+	_u.mutation.AddDeepseekSearchPricePer1k(v)
+	return _u
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (_u *GroupUpdateOne) ClearDeepseekSearchPricePer1k() *GroupUpdateOne {
+	_u.mutation.ClearDeepseekSearchPricePer1k()
+	return _u
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdateOne) SetDeepseekFetchPricePer1k(v float64) *GroupUpdateOne {
+	_u.mutation.ResetDeepseekFetchPricePer1k()
+	_u.mutation.SetDeepseekFetchPricePer1k(v)
+	return _u
+}
+
+// SetNillableDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDeepseekFetchPricePer1k(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDeepseekFetchPricePer1k(*v)
+	}
+	return _u
+}
+
+// AddDeepseekFetchPricePer1k adds value to the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdateOne) AddDeepseekFetchPricePer1k(v float64) *GroupUpdateOne {
+	_u.mutation.AddDeepseekFetchPricePer1k(v)
+	return _u
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (_u *GroupUpdateOne) ClearDeepseekFetchPricePer1k() *GroupUpdateOne {
+	_u.mutation.ClearDeepseekFetchPricePer1k()
+	return _u
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (_u *GroupUpdateOne) SetDeepseekCyberCatalogOverride(v bool) *GroupUpdateOne {
+	_u.mutation.SetDeepseekCyberCatalogOverride(v)
+	return _u
+}
+
+// SetNillableDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableDeepseekCyberCatalogOverride(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetDeepseekCyberCatalogOverride(*v)
+	}
+	return _u
+}
+
 // SetGrokSafetyFeeEnabled sets the "grok_safety_fee_enabled" field.
 func (_u *GroupUpdateOne) SetGrokSafetyFeeEnabled(v bool) *GroupUpdateOne {
 	_u.mutation.SetGrokSafetyFeeEnabled(v)
@@ -4088,6 +4255,16 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.search_price_per_1k": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DeepseekSearchPricePer1k(); ok {
+		if err := group.DeepseekSearchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_search_price_per_1k": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.DeepseekFetchPricePer1k(); ok {
+		if err := group.DeepseekFetchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_fetch_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_fetch_price_per_1k": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.GrokSafetyFee(); ok {
 		if err := group.GrokSafetyFeeValidator(v); err != nil {
 			return &ValidationError{Name: "grok_safety_fee", err: fmt.Errorf(`ent: validator failed for field "Group.grok_safety_fee": %w`, err)}
@@ -4373,6 +4550,27 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if _u.mutation.SearchPricePer1kCleared() {
 		_spec.ClearField(group.FieldSearchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekSearchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDeepseekSearchPricePer1k(); ok {
+		_spec.AddField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64, value)
+	}
+	if _u.mutation.DeepseekSearchPricePer1kCleared() {
+		_spec.ClearField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekFetchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedDeepseekFetchPricePer1k(); ok {
+		_spec.AddField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64, value)
+	}
+	if _u.mutation.DeepseekFetchPricePer1kCleared() {
+		_spec.ClearField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.DeepseekCyberCatalogOverride(); ok {
+		_spec.SetField(group.FieldDeepseekCyberCatalogOverride, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.GrokSafetyFeeEnabled(); ok {
 		_spec.SetField(group.FieldGrokSafetyFeeEnabled, field.TypeBool, value)

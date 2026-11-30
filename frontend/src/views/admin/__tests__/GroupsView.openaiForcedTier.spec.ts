@@ -8,6 +8,7 @@ import GroupsView from "@/views/admin/GroupsView.vue";
 
 const {
   listGroups,
+  getGroup,
   getModelAllowlistCandidates,
   getUsageSummary,
   getCapacitySummary,
@@ -16,6 +17,7 @@ const {
   updateGroup,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
+  getGroup: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
   getUsageSummary: vi.fn(),
   getCapacitySummary: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock("@/api/admin", () => ({
   adminAPI: {
     groups: {
       list: listGroups,
+      getById: getGroup,
       getAll: vi.fn(),
       getModelAllowlistCandidates,
       getUsageSummary,
@@ -232,6 +235,7 @@ const submit = async (wrapper: ReturnType<typeof mountView>) => {
 
 describe("GroupsView OpenAI forced service tier", () => {
   beforeEach(() => {
+    getGroup.mockResolvedValue({ deepseek_cyber_catalog_eligible: false });
     localStorage.clear();
     listGroups.mockReset();
     getModelAllowlistCandidates.mockReset();
@@ -338,4 +342,56 @@ describe("GroupsView OpenAI forced service tier", () => {
     });
     wrapper.unmount();
   });
+  it.each(["deepseek", "composite"] as const)("preserves separate %s tool prices including zero", async (platform) => {
+    const wrapper = await openEditDialog({
+      ...sourceGroup,
+      platform,
+      deepseek_search_price_per_1k: 3.12345678,
+      deepseek_fetch_price_per_1k: 0,
+    });
+    expect(wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-search-price"]').element.value).toBe("3.12345678");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-fetch-price"]').element.value).toBe("0");
+    expect(await submit(wrapper)).toMatchObject({ deepseek_search_price_per_1k: 3.12345678, deepseek_fetch_price_per_1k: 0 });
+    wrapper.unmount();
+  });
+
+  it("clears a DeepSeek price without clearing the other operation", async () => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform: "deepseek", deepseek_search_price_per_1k: 2, deepseek_fetch_price_per_1k: 3 });
+    await wrapper.get('[data-testid="edit-deepseek-search-price"]').setValue("");
+    expect(await submit(wrapper)).toMatchObject({ deepseek_search_price_per_1k: -1, deepseek_fetch_price_per_1k: 3 });
+    wrapper.unmount();
+  });
+
+  it("does not show DeepSeek tool pricing for OpenAI", async () => {
+    const wrapper = await openEditDialog(sourceGroup);
+    expect(wrapper.find('[data-testid="edit-deepseek-search-price"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("keeps the Cyber catalog override disabled without a supporting account", async () => {
+    const wrapper = await openEditDialog(sourceGroup);
+    expect(wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]').element.disabled).toBe(true);
+    expect(await submit(wrapper)).toMatchObject({ deepseek_cyber_catalog_override: false });
+    wrapper.unmount();
+  });
+
+  it.each(["openai", "deepseek", "composite"] as const)("enables the Cyber override for an eligible %s group", async (platform) => {
+    getGroup.mockResolvedValue({ deepseek_cyber_catalog_eligible: true });
+    const wrapper = await openEditDialog({ ...sourceGroup, platform });
+    const control = wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]');
+    expect(control.element.disabled).toBe(false);
+    await control.setValue(true);
+    expect(await submit(wrapper)).toMatchObject({ deepseek_cyber_catalog_override: true });
+    wrapper.unmount();
+  });
+
+  it("allows disabling an existing override after its supporting account is removed", async () => {
+    const wrapper = await openEditDialog({ ...sourceGroup, deepseek_cyber_catalog_override: true });
+    const control = wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]');
+    expect(control.element.disabled).toBe(false);
+    await control.setValue(false);
+    expect(await submit(wrapper)).toMatchObject({ deepseek_cyber_catalog_override: false });
+    wrapper.unmount();
+  });
+
 });

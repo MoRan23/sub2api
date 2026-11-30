@@ -380,6 +380,8 @@ func TestAPIContracts(t *testing.T) {
 						"video_price_1080p": null,
 						"web_search_price_per_call": null,
 						"search_price_per_1k": null,
+                        "deepseek_search_price_per_1k": null,
+                        "deepseek_fetch_price_per_1k": null,
 						"audio_tts_price_per_million_chars": null,
 						"audio_stt_price_per_hour": null,
 						"audio_realtime_price_per_min": null,

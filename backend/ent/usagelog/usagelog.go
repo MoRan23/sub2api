@@ -46,6 +46,8 @@ const (
 	FieldBillingMode = "billing_mode"
 	// FieldGrokSafetyRejection holds the string denoting the grok_safety_rejection field in the database.
 	FieldGrokSafetyRejection = "grok_safety_rejection"
+	// FieldDeepseekToolUsage holds the string denoting the deepseek_tool_usage field in the database.
+	FieldDeepseekToolUsage = "deepseek_tool_usage"
 	// FieldGroupID holds the string denoting the group_id field in the database.
 	FieldGroupID = "group_id"
 	// FieldSubscriptionID holds the string denoting the subscription_id field in the database.
@@ -186,6 +188,7 @@ var Columns = []string{
 	FieldBillingTier,
 	FieldBillingMode,
 	FieldGrokSafetyRejection,
+	FieldDeepseekToolUsage,
 	FieldGroupID,
 	FieldSubscriptionID,
 	FieldInputTokens,

@@ -1471,6 +1471,45 @@
         </div>
 
 
+        <div
+          v-if="createForm.platform === 'deepseek' || createForm.platform === 'composite'"
+          class="border-t border-gray-200 dark:border-dark-400 pt-4 mt-4"
+        >
+          <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ t("admin.groups.deepseekToolPricing.title") }}
+          </h4>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+            {{ t("admin.groups.deepseekToolPricing.description") }}
+          </p>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="input-label">{{ t("admin.groups.deepseekToolPricing.search") }}</label>
+              <input v-model.number="createForm.deepseek_search_price_per_1k" type="number" min="0" step="0.00000001" class="input" placeholder="5" data-testid="create-deepseek-search-price" />
+            </div>
+            <div>
+              <label class="input-label">{{ t("admin.groups.deepseekToolPricing.fetch") }}</label>
+              <input v-model.number="createForm.deepseek_fetch_price_per_1k" type="number" min="0" step="0.00000001" class="input" placeholder="5" data-testid="create-deepseek-fetch-price" />
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
+          <label class="flex items-start gap-2">
+            <input
+              v-model="createForm.deepseek_cyber_catalog_override"
+              type="checkbox"
+              class="mt-1"
+              disabled
+              data-testid="create-deepseek-cyber-catalog"
+            />
+            <span>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.deepseekCyberCatalog.title") }}</span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.deepseekCyberCatalog.createHint") }}</span>
+
+            </span>
+          </label>
+        </div>
+
         <!-- Grok Voice 显式定价（仅 grok 平台） -->
         <div
           v-if="createForm.platform === 'grok'"
@@ -3059,6 +3098,45 @@
           </div>
         </div>
 
+
+        <div
+          v-if="editForm.platform === 'deepseek' || editForm.platform === 'composite'"
+          class="border-t border-gray-200 dark:border-dark-400 pt-4 mt-4"
+        >
+          <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ t("admin.groups.deepseekToolPricing.title") }}
+          </h4>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+            {{ t("admin.groups.deepseekToolPricing.description") }}
+          </p>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="input-label">{{ t("admin.groups.deepseekToolPricing.search") }}</label>
+              <input v-model.number="editForm.deepseek_search_price_per_1k" type="number" min="0" step="0.00000001" class="input" placeholder="5" data-testid="edit-deepseek-search-price" />
+            </div>
+            <div>
+              <label class="input-label">{{ t("admin.groups.deepseekToolPricing.fetch") }}</label>
+              <input v-model.number="editForm.deepseek_fetch_price_per_1k" type="number" min="0" step="0.00000001" class="input" placeholder="5" data-testid="edit-deepseek-fetch-price" />
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
+          <label class="flex items-start gap-2">
+            <input
+              v-model="editForm.deepseek_cyber_catalog_override"
+              type="checkbox"
+              class="mt-1"
+              :disabled="!editDeepSeekCyberEligible && !editForm.deepseek_cyber_catalog_override"
+              data-testid="edit-deepseek-cyber-catalog"
+            />
+            <span>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.deepseekCyberCatalog.title") }}</span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.deepseekCyberCatalog.description") }}</span>
+              <span v-if="!editDeepSeekCyberEligible" class="block text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.deepseekCyberCatalog.requiresAccount") }}</span>
+            </span>
+          </label>
+        </div>
 
         <!-- Grok Voice 显式定价（仅 grok 平台） -->
         <div
@@ -4877,6 +4955,9 @@ const createForm = reactive({
   // Codex 网页搜索按次计费（仅 openai 平台使用）；null = 使用默认价 0.01
   web_search_price_per_call: null as number | null,
   search_price_per_1k: null as number | null,
+  deepseek_search_price_per_1k: null as number | null,
+  deepseek_fetch_price_per_1k: null as number | null,
+  deepseek_cyber_catalog_override: false,
   grok_safety_fee_enabled: false,
   grok_safety_fee: null as number | null,
   audio_realtime_price_per_min: null as number | null,
@@ -5251,6 +5332,9 @@ const editForm = reactive({
   // Codex 网页搜索按次计费（仅 openai 平台使用）；null = 使用默认价 0.01
   web_search_price_per_call: null as number | null,
   search_price_per_1k: null as number | null,
+  deepseek_search_price_per_1k: null as number | null,
+  deepseek_fetch_price_per_1k: null as number | null,
+  deepseek_cyber_catalog_override: false,
   grok_safety_fee_enabled: false,
   grok_safety_fee: null as number | null,
   audio_realtime_price_per_min: null as number | null,
@@ -5737,6 +5821,9 @@ const closeCreateModal = () => {
   createForm.openai_daybreak_red_enabled = false;
   createForm.web_search_price_per_call = null;
   createForm.search_price_per_1k = null;
+  createForm.deepseek_search_price_per_1k = null;
+  createForm.deepseek_fetch_price_per_1k = null;
+  createForm.deepseek_cyber_catalog_override = false;
 	createForm.grok_safety_fee_enabled = false;
 	createForm.grok_safety_fee = null;
   createForm.audio_realtime_price_per_min = null;
@@ -5947,6 +6034,8 @@ const handleCreateGroup = async () => {
     requestData.video_price_480p = emptyToNull(requestData.video_price_480p);
     requestData.video_price_720p = emptyToNull(requestData.video_price_720p);
     requestData.video_price_1080p = emptyToNull(requestData.video_price_1080p);
+    requestData.deepseek_search_price_per_1k = emptyToNull(requestData.deepseek_search_price_per_1k);
+    requestData.deepseek_fetch_price_per_1k = emptyToNull(requestData.deepseek_fetch_price_per_1k);
     requestData.search_price_per_1k = emptyToNull(
       requestData.search_price_per_1k,
     );
@@ -5996,8 +6085,23 @@ const handleCreateGroup = async () => {
   }
 };
 
+const editDeepSeekCyberEligible = ref(false);
+let cyberEligibilityGeneration = 0;
+const loadDeepSeekCyberEligibility = async (group: AdminGroup, generation: number) => {
+  try {
+    const detail = await adminAPI.groups.getById(group.id);
+    if (cyberEligibilityGeneration !== generation || editingGroup.value?.id !== group.id) return;
+    editDeepSeekCyberEligible.value = detail.deepseek_cyber_catalog_eligible === true;
+  } catch (error: unknown) {
+    if (cyberEligibilityGeneration !== generation || editingGroup.value?.id !== group.id) return;
+    appStore.showError(extractApiErrorMessage(error, t("admin.groups.deepseekCyberCatalog.checkFailed")));
+  }
+};
+
 const handleEdit = async (group: AdminGroup) => {
   editingGroup.value = group;
+  editDeepSeekCyberEligible.value = false;
+  void loadDeepSeekCyberEligibility(group, ++cyberEligibilityGeneration);
   editForm.name = group.name;
   editForm.description = group.description || "";
   editForm.i18n = Object.fromEntries(
@@ -6046,6 +6150,9 @@ const handleEdit = async (group: AdminGroup) => {
   );
   editForm.web_search_price_per_call = group.web_search_price_per_call ?? null;
   editForm.search_price_per_1k = group.search_price_per_1k ?? null;
+  editForm.deepseek_search_price_per_1k = group.deepseek_search_price_per_1k ?? null;
+  editForm.deepseek_fetch_price_per_1k = group.deepseek_fetch_price_per_1k ?? null;
+  editForm.deepseek_cyber_catalog_override = group.deepseek_cyber_catalog_override ?? false;
 	editForm.grok_safety_fee_enabled = group.grok_safety_fee_enabled ?? false;
 	editForm.grok_safety_fee = group.grok_safety_fee ?? null;
   editForm.audio_realtime_price_per_min = group.audio_realtime_price_per_min ?? null;
@@ -6132,6 +6239,7 @@ const handleEdit = async (group: AdminGroup) => {
 };
 
 const closeEditModal = () => {
+  cyberEligibilityGeneration++;
   editModelRoutingRules.value.forEach((rule) => {
     accountSearchRunner.clearKey(getEditRuleSearchKey(rule));
   });
@@ -6167,6 +6275,10 @@ const closeEditModal = () => {
   editForm.model_pricing = [];
   editForm.web_search_price_per_call = null;
   editForm.search_price_per_1k = null;
+  editForm.deepseek_search_price_per_1k = null;
+  editForm.deepseek_fetch_price_per_1k = null;
+  editForm.deepseek_cyber_catalog_override = false;
+  editDeepSeekCyberEligible.value = false;
 	editForm.grok_safety_fee_enabled = false;
 	editForm.grok_safety_fee = null;
   editForm.audio_realtime_price_per_min = null;
@@ -6325,6 +6437,8 @@ const handleUpdateGroup = async () => {
     payload.video_price_480p = emptyPriceToClear(payload.video_price_480p);
     payload.video_price_720p = emptyPriceToClear(payload.video_price_720p);
     payload.video_price_1080p = emptyPriceToClear(payload.video_price_1080p);
+    payload.deepseek_search_price_per_1k = emptyPriceToClear(payload.deepseek_search_price_per_1k);
+    payload.deepseek_fetch_price_per_1k = emptyPriceToClear(payload.deepseek_fetch_price_per_1k);
     payload.search_price_per_1k = emptyPriceToClear(
       payload.search_price_per_1k,
     );

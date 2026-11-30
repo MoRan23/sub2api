@@ -245,6 +245,21 @@ func SearchPricePer1k(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldSearchPricePer1k, v))
 }
 
+// DeepseekSearchPricePer1k applies equality check predicate on the "deepseek_search_price_per_1k" field. It's identical to DeepseekSearchPricePer1kEQ.
+func DeepseekSearchPricePer1k(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1k applies equality check predicate on the "deepseek_fetch_price_per_1k" field. It's identical to DeepseekFetchPricePer1kEQ.
+func DeepseekFetchPricePer1k(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekCyberCatalogOverride applies equality check predicate on the "deepseek_cyber_catalog_override" field. It's identical to DeepseekCyberCatalogOverrideEQ.
+func DeepseekCyberCatalogOverride(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekCyberCatalogOverride, v))
+}
+
 // GrokSafetyFeeEnabled applies equality check predicate on the "grok_safety_fee_enabled" field. It's identical to GrokSafetyFeeEnabledEQ.
 func GrokSafetyFeeEnabled(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldGrokSafetyFeeEnabled, v))
@@ -2028,6 +2043,116 @@ func SearchPricePer1kIsNil() predicate.Group {
 // SearchPricePer1kNotNil applies the NotNil predicate on the "search_price_per_1k" field.
 func SearchPricePer1kNotNil() predicate.Group {
 	return predicate.Group(sql.FieldNotNull(FieldSearchPricePer1k))
+}
+
+// DeepseekSearchPricePer1kEQ applies the EQ predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kNEQ applies the NEQ predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kIn applies the In predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldDeepseekSearchPricePer1k, vs...))
+}
+
+// DeepseekSearchPricePer1kNotIn applies the NotIn predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldDeepseekSearchPricePer1k, vs...))
+}
+
+// DeepseekSearchPricePer1kGT applies the GT predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kGTE applies the GTE predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kLT applies the LT predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kLTE applies the LTE predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldDeepseekSearchPricePer1k, v))
+}
+
+// DeepseekSearchPricePer1kIsNil applies the IsNil predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldDeepseekSearchPricePer1k))
+}
+
+// DeepseekSearchPricePer1kNotNil applies the NotNil predicate on the "deepseek_search_price_per_1k" field.
+func DeepseekSearchPricePer1kNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldDeepseekSearchPricePer1k))
+}
+
+// DeepseekFetchPricePer1kEQ applies the EQ predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kNEQ applies the NEQ predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kIn applies the In predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldDeepseekFetchPricePer1k, vs...))
+}
+
+// DeepseekFetchPricePer1kNotIn applies the NotIn predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldDeepseekFetchPricePer1k, vs...))
+}
+
+// DeepseekFetchPricePer1kGT applies the GT predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kGTE applies the GTE predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kLT applies the LT predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kLTE applies the LTE predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldDeepseekFetchPricePer1k, v))
+}
+
+// DeepseekFetchPricePer1kIsNil applies the IsNil predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldDeepseekFetchPricePer1k))
+}
+
+// DeepseekFetchPricePer1kNotNil applies the NotNil predicate on the "deepseek_fetch_price_per_1k" field.
+func DeepseekFetchPricePer1kNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldDeepseekFetchPricePer1k))
+}
+
+// DeepseekCyberCatalogOverrideEQ applies the EQ predicate on the "deepseek_cyber_catalog_override" field.
+func DeepseekCyberCatalogOverrideEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldDeepseekCyberCatalogOverride, v))
+}
+
+// DeepseekCyberCatalogOverrideNEQ applies the NEQ predicate on the "deepseek_cyber_catalog_override" field.
+func DeepseekCyberCatalogOverrideNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldDeepseekCyberCatalogOverride, v))
 }
 
 // GrokSafetyFeeEnabledEQ applies the EQ predicate on the "grok_safety_fee_enabled" field.

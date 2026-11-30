@@ -1139,7 +1139,20 @@ export default {
         placeholder: 'Empty or 0 means no charge',
         hint: 'Disabled by default. Group, account and user multipliers do not apply to this fixed fee. Trusted token usage is billed separately under the existing rules.'
       },
-      explicitPricing: {
+      deepseekCyberCatalog: {
+        title: 'DeepSeek Cyber model catalog override',
+        description: 'Replace this group’s client model JSON only. Disabled by default.',
+        createHint: 'Create the group and bind an account supporting deepseek-flash-cyber to enable.',
+        requiresAccount: 'This group needs an account supporting deepseek-flash-cyber.',
+        checkFailed: 'Could not check model support. Reopen the editor to retry.',
+      },
+      deepseekToolPricing: {
+      title: 'DeepSeek Search / Fetch pricing',
+      description: 'USD per 1,000 successful operations, multiplied by the effective user rate. Blank defaults to $5; 0 is free. Built-in model tools only incur token costs.',
+      search: 'Search ($ / 1,000 calls)',
+      fetch: 'Fetch ($ / 1,000 calls)',
+    },
+    explicitPricing: {
         title: 'Grok Search & Voice Pricing',
         description: 'Optional per-group prices for web_search (per 1k calls) and Voice realtime / TTS / STT (USD). Leave empty if unused.',
         searchPricePer1k: 'Search price per 1k calls (USD)',

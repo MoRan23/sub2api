@@ -96,6 +96,10 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		return err
 	}
 	groupIn.OpenAIDaybreakBlueEnabled, groupIn.OpenAIDaybreakRedEnabled = blue, red
+	groupIn.DeepSeekSearchPricePer1K, groupIn.DeepSeekFetchPricePer1K, err = service.ResolveGroupDeepSeekToolPrices(groupIn.Platform, groupIn.DeepSeekSearchPricePer1K, groupIn.DeepSeekFetchPricePer1K, nil)
+	if err != nil {
+		return err
+	}
 	groupIn.GrokSafetyFeeEnabled, groupIn.GrokSafetyFee, err = service.ResolveGroupGrokSafetyFee(groupIn.Platform, groupIn.GrokSafetyFeeEnabled, groupIn.GrokSafetyFee, nil)
 	if err != nil {
 		return err
@@ -141,6 +145,9 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetVideoModelPrices(service.NormalizeVideoModelPrices(groupIn.VideoModelPrices)).
 		SetNillableWebSearchPricePerCall(groupIn.WebSearchPricePerCall).
 		SetNillableSearchPricePer1k(groupIn.SearchPricePer1k).
+		SetNillableDeepseekSearchPricePer1k(groupIn.DeepSeekSearchPricePer1K).
+		SetNillableDeepseekFetchPricePer1k(groupIn.DeepSeekFetchPricePer1K).
+		SetDeepseekCyberCatalogOverride(groupIn.DeepSeekCyberCatalogOverride).
 		SetGrokSafetyFeeEnabled(groupIn.GrokSafetyFeeEnabled).
 		SetNillableGrokSafetyFee(groupIn.GrokSafetyFee).
 		SetNillableAudioRealtimePricePerMin(groupIn.AudioRealtimePricePerMin).
@@ -375,11 +382,21 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 	if err != nil {
 		return err
 	}
+	deepSeekSearchPrice, deepSeekFetchPrice, err := service.ResolveGroupDeepSeekToolPrices(groupIn.Platform, stored.DeepseekSearchPricePer1k, stored.DeepseekFetchPricePer1k, groupIn.DeepSeekToolPricesUpdate)
+	if err != nil {
+		return err
+	}
+	cyberOverride := stored.DeepseekCyberCatalogOverride
+	if groupIn.DeepSeekCyberCatalogOverrideUpdate != nil {
+		cyberOverride = *groupIn.DeepSeekCyberCatalogOverrideUpdate
+	}
+	groupIn.DeepSeekCyberCatalogOverride = cyberOverride
 	modelPricing, err := json.Marshal(groupIn.ModelPricing)
 	if err != nil {
 		return fmt.Errorf("marshal group model pricing: %w", err)
 	}
 	builder := client.Group.UpdateOneID(groupIn.ID).
+		SetDeepseekCyberCatalogOverride(cyberOverride).
 		SetName(groupIn.Name).
 		SetDescription(groupIn.Description).
 		SetPlatform(groupIn.Platform).
@@ -495,6 +512,9 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 	} else {
 		builder = builder.ClearSearchPricePer1k()
 	}
+	builder = builder.ClearDeepseekSearchPricePer1k().ClearDeepseekFetchPricePer1k().
+		SetNillableDeepseekSearchPricePer1k(deepSeekSearchPrice).
+		SetNillableDeepseekFetchPricePer1k(deepSeekFetchPrice)
 	if grokSafetyFee != nil {
 		builder = builder.SetGrokSafetyFee(*grokSafetyFee)
 	} else {
@@ -566,6 +586,9 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 	groupIn.OpenAIServiceTierUpdate = nil
 	groupIn.GrokSafetyFeeEnabled, groupIn.GrokSafetyFee = grokSafetyFeeEnabled, grokSafetyFee
 	groupIn.GrokSafetyFeeUpdate = nil
+	groupIn.DeepSeekSearchPricePer1K, groupIn.DeepSeekFetchPricePer1K = deepSeekSearchPrice, deepSeekFetchPrice
+	groupIn.DeepSeekToolPricesUpdate = nil
+	groupIn.DeepSeekCyberCatalogOverrideUpdate = nil
 	return nil
 }
 

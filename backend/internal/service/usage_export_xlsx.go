@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-const usageExportColumnCount = 38
+const usageExportColumnCount = 42
 
 // The worksheet is written directly into its ZIP entry. Memory is independent
 // of the number of rows; inline strings avoid a workbook-sized string table.
@@ -169,7 +169,7 @@ func (x *usageXLSX) Close() error {
 		return x.err
 	}
 	x.closed = true
-	x.write(`</sheetData><autoFilter ref="A1:AL` + strconv.Itoa(x.rows) + `"/></worksheet>`)
+	x.write(`</sheetData><autoFilter ref="A1:AP` + strconv.Itoa(x.rows) + `"/></worksheet>`)
 	if x.err == nil {
 		x.err = x.sheet.Flush()
 	}
@@ -186,6 +186,11 @@ func usageExportHeaders(language string) []any {
 	} else {
 		headers = []string{"Time", "User", "Username", "API Key", "Account", "Requested", "Sent upstream", "Upstream response", "Response model mismatch", "Requested reasoning effort", "Reasoning Effort", "Group", "Inbound Endpoint", "Upstream Endpoint", "Type", "Input Tokens", "Output Tokens", "Cache Read Tokens", "Cache Creation Tokens", "Input Cost", "Output Cost", "Cache Read Cost", "Cache Creation Cost", "Rate", "Account rate", "Original", "User billed", "Account billed", "First Token", "Duration", "Request ID", "Upstream ID", "User-Agent", "IP", "Request outcome", "Token cost (user billed)", "Fixed safety rejection fee", "Upstream client request ID"}
 	}
+	toolHeaders := []string{"DeepSeek Tool", "Successful Tool Calls", "Tool Price (USD/1000)", "Tool Rate Multiplier"}
+	if language == "zh" {
+		toolHeaders = []string{"DeepSeek 工具", "工具成功次数", "工具单价（USD/千次）", "工具适用倍率"}
+	}
+	headers = append(headers, toolHeaders...)
 	row := make([]any, len(headers))
 	for i := range headers {
 		row[i] = headers[i]
@@ -354,6 +359,13 @@ func usageExportRow(log *UsageLog, spec UsageExportSpec) []any {
 	if math.IsNaN(accountCost) || math.IsInf(accountCost, 0) {
 		accountCost = 0
 	}
+	toolOperation, toolCount, toolPrice, toolRate := "", "", "", ""
+	if tool := log.DeepSeekToolUsage; tool != nil {
+		toolOperation = tool.Operation
+		toolCount = strconv.Itoa(tool.Count)
+		toolPrice = strconv.FormatFloat(tool.PricePer1K, 'f', 8, 64)
+		toolRate = strconv.FormatFloat(tool.RateMultiplier, 'f', 8, 64)
+	}
 	fixed := func(v float64) string { return strconv.FormatFloat(v, 'f', 6, 64) }
-	return []any{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, fixed(log.InputCost), fixed(log.OutputCost), fixed(log.CacheReadCost), fixed(log.CacheCreationCost), usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID}
+	return []any{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, fixed(log.InputCost), fixed(log.OutputCost), fixed(log.CacheReadCost), fixed(log.CacheCreationCost), usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID, toolOperation, toolCount, toolPrice, toolRate}
 }

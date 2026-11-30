@@ -92,6 +92,9 @@ type APIKeyAuthGroupSnapshot struct {
 	VideoModelPrices                map[string]map[string]float64 `json:"video_model_prices,omitempty"`
 	WebSearchPricePerCall           *float64                      `json:"web_search_price_per_call,omitempty"`
 	SearchPricePer1k                *float64                      `json:"search_price_per_1k,omitempty"`
+	DeepSeekSearchPricePer1K        *float64                      `json:"deepseek_search_price_per_1k,omitempty"`
+	DeepSeekFetchPricePer1K         *float64                      `json:"deepseek_fetch_price_per_1k,omitempty"`
+	DeepSeekCyberCatalogOverride    bool                          `json:"deepseek_cyber_catalog_override,omitempty"`
 	GrokSafetyFeeEnabled            bool                          `json:"grok_safety_fee_enabled"`
 	GrokSafetyFee                   *float64                      `json:"grok_safety_fee,omitempty"`
 	AudioRealtimePricePerMin        *float64                      `json:"audio_realtime_price_per_min,omitempty"`

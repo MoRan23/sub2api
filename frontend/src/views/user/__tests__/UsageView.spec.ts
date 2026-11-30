@@ -400,8 +400,8 @@ describe('user UsageView', () => {
     expect(showSuccess).toHaveBeenCalled()
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
     expect(csvContent.slice(1)).toBe([
-      'Time,API Key Name,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing Mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,First Token (ms),Duration (ms),Request Outcome,Token Cost (User Billed),Fixed Safety Rejection Fee',
-      '2026-03-08T00:00:00Z,demo-key,gpt-5.4,-,,203.0.113.10,Sync,Token,4057,101,278272,4,1,0.09288300,0.09288300,12,345,,,',
+      'Time,API Key Name,Model,Reasoning Effort,Inbound Endpoint,IP Address,Type,Billing Mode,Input Tokens,Output Tokens,Cache Read Tokens,Cache Creation Tokens,Rate Multiplier,Billed Cost,Original Cost,First Token (ms),Duration (ms),Request Outcome,Token Cost (User Billed),Fixed Safety Rejection Fee,DeepSeek Tool,Successful Tool Calls,Tool Price (USD/1000),Tool Rate Multiplier',
+      '2026-03-08T00:00:00Z,demo-key,gpt-5.4,-,,203.0.113.10,Sync,Token,4057,101,278272,4,1,0.09288300,0.09288300,12,345,,,,,,,',
     ].join('\n'))
     expect(csvContent).toContain('IP Address')
     expect(csvContent).toContain('203.0.113.10')
@@ -420,6 +420,16 @@ describe('user UsageView', () => {
     expect(csvContent).toContain('usage.grokSafetyRejection,0.20000000,0.05000000')
     expect(csvContent).toContain('0.25000000,0.15000000')
     expect(csvContent).not.toContain('private-')
+
+    query.mockResolvedValueOnce({
+      items: [{ ...usageLog, actual_cost: 0.0025, total_cost: 0.005, rate_multiplier: 0.5,
+        deepseek_tool_usage: { operation: 'search', count: 1, price_per_1k: 5, rate_multiplier: 0.5, call_id: 'private-tool-call' } }],
+      total: 1, pages: 1,
+    })
+    await (wrapper.vm as unknown as { exportToCSV: () => Promise<void> }).exportToCSV()
+    expect(csvContent).toContain('search,1,5,0.5')
+    expect(csvContent).toContain('0.00250000,0.00500000')
+    expect(csvContent).not.toContain('private-tool-call')
 
     window.URL.createObjectURL = originalCreateObjectURL
     window.URL.revokeObjectURL = originalRevokeObjectURL

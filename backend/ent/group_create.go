@@ -566,6 +566,48 @@ func (_c *GroupCreate) SetNillableSearchPricePer1k(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (_c *GroupCreate) SetDeepseekSearchPricePer1k(v float64) *GroupCreate {
+	_c.mutation.SetDeepseekSearchPricePer1k(v)
+	return _c
+}
+
+// SetNillableDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDeepseekSearchPricePer1k(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetDeepseekSearchPricePer1k(*v)
+	}
+	return _c
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (_c *GroupCreate) SetDeepseekFetchPricePer1k(v float64) *GroupCreate {
+	_c.mutation.SetDeepseekFetchPricePer1k(v)
+	return _c
+}
+
+// SetNillableDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDeepseekFetchPricePer1k(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetDeepseekFetchPricePer1k(*v)
+	}
+	return _c
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (_c *GroupCreate) SetDeepseekCyberCatalogOverride(v bool) *GroupCreate {
+	_c.mutation.SetDeepseekCyberCatalogOverride(v)
+	return _c
+}
+
+// SetNillableDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableDeepseekCyberCatalogOverride(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetDeepseekCyberCatalogOverride(*v)
+	}
+	return _c
+}
+
 // SetGrokSafetyFeeEnabled sets the "grok_safety_fee_enabled" field.
 func (_c *GroupCreate) SetGrokSafetyFeeEnabled(v bool) *GroupCreate {
 	_c.mutation.SetGrokSafetyFeeEnabled(v)
@@ -1263,6 +1305,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultVideoRateMultiplier
 		_c.mutation.SetVideoRateMultiplier(v)
 	}
+	if _, ok := _c.mutation.DeepseekCyberCatalogOverride(); !ok {
+		v := group.DefaultDeepseekCyberCatalogOverride
+		_c.mutation.SetDeepseekCyberCatalogOverride(v)
+	}
 	if _, ok := _c.mutation.GrokSafetyFeeEnabled(); !ok {
 		v := group.DefaultGrokSafetyFeeEnabled
 		_c.mutation.SetGrokSafetyFeeEnabled(v)
@@ -1491,6 +1537,19 @@ func (_c *GroupCreate) check() error {
 		if err := group.SearchPricePer1kValidator(v); err != nil {
 			return &ValidationError{Name: "search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.search_price_per_1k": %w`, err)}
 		}
+	}
+	if v, ok := _c.mutation.DeepseekSearchPricePer1k(); ok {
+		if err := group.DeepseekSearchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_search_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_search_price_per_1k": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.DeepseekFetchPricePer1k(); ok {
+		if err := group.DeepseekFetchPricePer1kValidator(v); err != nil {
+			return &ValidationError{Name: "deepseek_fetch_price_per_1k", err: fmt.Errorf(`ent: validator failed for field "Group.deepseek_fetch_price_per_1k": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.DeepseekCyberCatalogOverride(); !ok {
+		return &ValidationError{Name: "deepseek_cyber_catalog_override", err: errors.New(`ent: missing required field "Group.deepseek_cyber_catalog_override"`)}
 	}
 	if _, ok := _c.mutation.GrokSafetyFeeEnabled(); !ok {
 		return &ValidationError{Name: "grok_safety_fee_enabled", err: errors.New(`ent: missing required field "Group.grok_safety_fee_enabled"`)}
@@ -1797,6 +1856,18 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SearchPricePer1k(); ok {
 		_spec.SetField(group.FieldSearchPricePer1k, field.TypeFloat64, value)
 		_node.SearchPricePer1k = &value
+	}
+	if value, ok := _c.mutation.DeepseekSearchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekSearchPricePer1k, field.TypeFloat64, value)
+		_node.DeepseekSearchPricePer1k = &value
+	}
+	if value, ok := _c.mutation.DeepseekFetchPricePer1k(); ok {
+		_spec.SetField(group.FieldDeepseekFetchPricePer1k, field.TypeFloat64, value)
+		_node.DeepseekFetchPricePer1k = &value
+	}
+	if value, ok := _c.mutation.DeepseekCyberCatalogOverride(); ok {
+		_spec.SetField(group.FieldDeepseekCyberCatalogOverride, field.TypeBool, value)
+		_node.DeepseekCyberCatalogOverride = value
 	}
 	if value, ok := _c.mutation.GrokSafetyFeeEnabled(); ok {
 		_spec.SetField(group.FieldGrokSafetyFeeEnabled, field.TypeBool, value)
@@ -2755,6 +2826,66 @@ func (u *GroupUpsert) AddSearchPricePer1k(v float64) *GroupUpsert {
 // ClearSearchPricePer1k clears the value of the "search_price_per_1k" field.
 func (u *GroupUpsert) ClearSearchPricePer1k() *GroupUpsert {
 	u.SetNull(group.FieldSearchPricePer1k)
+	return u
+}
+
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsert) SetDeepseekSearchPricePer1k(v float64) *GroupUpsert {
+	u.Set(group.FieldDeepseekSearchPricePer1k, v)
+	return u
+}
+
+// UpdateDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDeepseekSearchPricePer1k() *GroupUpsert {
+	u.SetExcluded(group.FieldDeepseekSearchPricePer1k)
+	return u
+}
+
+// AddDeepseekSearchPricePer1k adds v to the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsert) AddDeepseekSearchPricePer1k(v float64) *GroupUpsert {
+	u.Add(group.FieldDeepseekSearchPricePer1k, v)
+	return u
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsert) ClearDeepseekSearchPricePer1k() *GroupUpsert {
+	u.SetNull(group.FieldDeepseekSearchPricePer1k)
+	return u
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsert) SetDeepseekFetchPricePer1k(v float64) *GroupUpsert {
+	u.Set(group.FieldDeepseekFetchPricePer1k, v)
+	return u
+}
+
+// UpdateDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDeepseekFetchPricePer1k() *GroupUpsert {
+	u.SetExcluded(group.FieldDeepseekFetchPricePer1k)
+	return u
+}
+
+// AddDeepseekFetchPricePer1k adds v to the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsert) AddDeepseekFetchPricePer1k(v float64) *GroupUpsert {
+	u.Add(group.FieldDeepseekFetchPricePer1k, v)
+	return u
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsert) ClearDeepseekFetchPricePer1k() *GroupUpsert {
+	u.SetNull(group.FieldDeepseekFetchPricePer1k)
+	return u
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (u *GroupUpsert) SetDeepseekCyberCatalogOverride(v bool) *GroupUpsert {
+	u.Set(group.FieldDeepseekCyberCatalogOverride, v)
+	return u
+}
+
+// UpdateDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateDeepseekCyberCatalogOverride() *GroupUpsert {
+	u.SetExcluded(group.FieldDeepseekCyberCatalogOverride)
 	return u
 }
 
@@ -4113,6 +4244,76 @@ func (u *GroupUpsertOne) UpdateSearchPricePer1k() *GroupUpsertOne {
 func (u *GroupUpsertOne) ClearSearchPricePer1k() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.ClearSearchPricePer1k()
+	})
+}
+
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertOne) SetDeepseekSearchPricePer1k(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekSearchPricePer1k(v)
+	})
+}
+
+// AddDeepseekSearchPricePer1k adds v to the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertOne) AddDeepseekSearchPricePer1k(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDeepseekSearchPricePer1k(v)
+	})
+}
+
+// UpdateDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDeepseekSearchPricePer1k() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekSearchPricePer1k()
+	})
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertOne) ClearDeepseekSearchPricePer1k() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDeepseekSearchPricePer1k()
+	})
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertOne) SetDeepseekFetchPricePer1k(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekFetchPricePer1k(v)
+	})
+}
+
+// AddDeepseekFetchPricePer1k adds v to the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertOne) AddDeepseekFetchPricePer1k(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDeepseekFetchPricePer1k(v)
+	})
+}
+
+// UpdateDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDeepseekFetchPricePer1k() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekFetchPricePer1k()
+	})
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertOne) ClearDeepseekFetchPricePer1k() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDeepseekFetchPricePer1k()
+	})
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (u *GroupUpsertOne) SetDeepseekCyberCatalogOverride(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekCyberCatalogOverride(v)
+	})
+}
+
+// UpdateDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateDeepseekCyberCatalogOverride() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekCyberCatalogOverride()
 	})
 }
 
@@ -5727,6 +5928,76 @@ func (u *GroupUpsertBulk) UpdateSearchPricePer1k() *GroupUpsertBulk {
 func (u *GroupUpsertBulk) ClearSearchPricePer1k() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.ClearSearchPricePer1k()
+	})
+}
+
+// SetDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertBulk) SetDeepseekSearchPricePer1k(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekSearchPricePer1k(v)
+	})
+}
+
+// AddDeepseekSearchPricePer1k adds v to the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertBulk) AddDeepseekSearchPricePer1k(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDeepseekSearchPricePer1k(v)
+	})
+}
+
+// UpdateDeepseekSearchPricePer1k sets the "deepseek_search_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDeepseekSearchPricePer1k() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekSearchPricePer1k()
+	})
+}
+
+// ClearDeepseekSearchPricePer1k clears the value of the "deepseek_search_price_per_1k" field.
+func (u *GroupUpsertBulk) ClearDeepseekSearchPricePer1k() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDeepseekSearchPricePer1k()
+	})
+}
+
+// SetDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertBulk) SetDeepseekFetchPricePer1k(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekFetchPricePer1k(v)
+	})
+}
+
+// AddDeepseekFetchPricePer1k adds v to the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertBulk) AddDeepseekFetchPricePer1k(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddDeepseekFetchPricePer1k(v)
+	})
+}
+
+// UpdateDeepseekFetchPricePer1k sets the "deepseek_fetch_price_per_1k" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDeepseekFetchPricePer1k() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekFetchPricePer1k()
+	})
+}
+
+// ClearDeepseekFetchPricePer1k clears the value of the "deepseek_fetch_price_per_1k" field.
+func (u *GroupUpsertBulk) ClearDeepseekFetchPricePer1k() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearDeepseekFetchPricePer1k()
+	})
+}
+
+// SetDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field.
+func (u *GroupUpsertBulk) SetDeepseekCyberCatalogOverride(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetDeepseekCyberCatalogOverride(v)
+	})
+}
+
+// UpdateDeepseekCyberCatalogOverride sets the "deepseek_cyber_catalog_override" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateDeepseekCyberCatalogOverride() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateDeepseekCyberCatalogOverride()
 	})
 }
 

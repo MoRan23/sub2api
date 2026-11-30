@@ -60,6 +60,11 @@ func SnapshotOpenAIRecordUsageInput(in *OpenAIRecordUsageInput) *OpenAIRecordUsa
 		upstreamRequestID:  b.stringPointer(upstreamID),
 	}
 	out.APIKey = b.apiKey(&owner.key, in.APIKey, in.User, out.User)
+	if in.Result != nil && in.Result.DeepSeekToolUsage != nil && in.TotalQuotaSpendSnapshot != nil {
+		quota := *in.TotalQuotaSpendSnapshot
+		quota.EventIDs = append([]int64(nil), quota.EventIDs...)
+		out.TotalQuotaSpendSnapshot = &quota
+	}
 	return out
 }
 
@@ -102,8 +107,17 @@ func (b *usageSnapshotBuilder) openAIResult(out *OpenAIForwardResult, r *OpenAIF
 		VideoResolution: b.string(r.VideoResolution), VideoDurationSeconds: r.VideoDurationSeconds,
 		WebSearchCalls: r.WebSearchCalls, SearchCount: r.SearchCount, AudioUsage: b.audio(r.AudioUsage),
 		GrokSafetyRejection: b.grokSafetyRejection(r.GrokSafetyRejection),
+		DeepSeekToolUsage:   b.deepSeekToolUsage(r.DeepSeekToolUsage),
 	}
 	return out
+}
+
+func (b *usageSnapshotBuilder) deepSeekToolUsage(u *DeepSeekToolUsage) *DeepSeekToolUsage {
+	if u == nil {
+		return nil
+	}
+	return &DeepSeekToolUsage{CallID: b.string(u.CallID), Operation: b.string(u.Operation),
+		Count: u.Count, PricePer1K: u.PricePer1K, RateMultiplier: u.RateMultiplier}
 }
 
 func (b *usageSnapshotBuilder) grokSafetyRejection(r *GrokSafetyRejection) *GrokSafetyRejection {
@@ -195,6 +209,7 @@ func (b *usageSnapshotBuilder) group(g *Group) *Group {
 		VideoRateIndependent: g.VideoRateIndependent, VideoRateMultiplier: g.VideoRateMultiplier,
 		VideoPrice480P: b.float(g.VideoPrice480P), VideoPrice720P: b.float(g.VideoPrice720P), VideoPrice1080P: b.float(g.VideoPrice1080P),
 		WebSearchPricePerCall: b.float(g.WebSearchPricePerCall), SearchPricePer1k: b.float(g.SearchPricePer1k),
+		DeepSeekSearchPricePer1K: b.float(g.DeepSeekSearchPricePer1K), DeepSeekFetchPricePer1K: b.float(g.DeepSeekFetchPricePer1K),
 		GrokSafetyFeeEnabled: g.GrokSafetyFeeEnabled, GrokSafetyFee: b.float(g.GrokSafetyFee),
 		AudioRealtimePricePerMin: b.float(g.AudioRealtimePricePerMin), AudioTTSPricePerMillionChars: b.float(g.AudioTTSPricePerMillionChars), AudioSTTPricePerHour: b.float(g.AudioSTTPricePerHour),
 		LongContextPricingEnabled: g.LongContextPricingEnabled, FreeOpenAIFast: g.FreeOpenAIFast, FreeOpenAIUltrafast: g.FreeOpenAIUltrafast}

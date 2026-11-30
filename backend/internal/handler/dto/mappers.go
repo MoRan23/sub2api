@@ -151,29 +151,31 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 		return nil
 	}
 	out := &AdminGroup{
-		Group:                       groupFromServiceBase(g),
-		ForceOpenAIFast:             g.ForceOpenAIFast,
-		ForceOpenAIUltrafast:        g.ForceOpenAIUltrafast,
-		FreeOpenAIFast:              g.FreeOpenAIFast,
-		FreeOpenAIUltrafast:         g.FreeOpenAIUltrafast,
-		OpenAIDaybreakBlueEnabled:   g.OpenAIDaybreakBlueEnabled,
-		OpenAIDaybreakRedEnabled:    g.OpenAIDaybreakRedEnabled,
-		ProfitControlEnabled:        g.ProfitControlEnabled,
-		ProfitMinMargin:             g.ProfitMinMargin,
-		ProfitSafetyBuffer:          g.ProfitSafetyBuffer,
-		ModelPricing:                g.ModelPricing,
-		ModelRouting:                g.ModelRouting,
-		ModelRoutingEnabled:         g.ModelRoutingEnabled,
-		MCPXMLInject:                g.MCPXMLInject,
-		DefaultMappedModel:          g.DefaultMappedModel,
-		MessagesDispatchModelConfig: g.MessagesDispatchModelConfig,
-		ModelAllowlist:              g.ModelAllowlist,
-		CodexModelsManifestConfig:   g.CodexModelsManifestConfig,
-		SupportedModelScopes:        g.SupportedModelScopes,
-		AccountCount:                g.AccountCount,
-		ActiveAccountCount:          g.ActiveAccountCount,
-		RateLimitedAccountCount:     g.RateLimitedAccountCount,
-		SortOrder:                   g.SortOrder,
+		Group:                        groupFromServiceBase(g),
+		DeepSeekCyberCatalogOverride: g.DeepSeekCyberCatalogOverride,
+		DeepSeekCyberCatalogEligible: g.DeepSeekCyberCatalogEligible,
+		ForceOpenAIFast:              g.ForceOpenAIFast,
+		ForceOpenAIUltrafast:         g.ForceOpenAIUltrafast,
+		FreeOpenAIFast:               g.FreeOpenAIFast,
+		FreeOpenAIUltrafast:          g.FreeOpenAIUltrafast,
+		OpenAIDaybreakBlueEnabled:    g.OpenAIDaybreakBlueEnabled,
+		OpenAIDaybreakRedEnabled:     g.OpenAIDaybreakRedEnabled,
+		ProfitControlEnabled:         g.ProfitControlEnabled,
+		ProfitMinMargin:              g.ProfitMinMargin,
+		ProfitSafetyBuffer:           g.ProfitSafetyBuffer,
+		ModelPricing:                 g.ModelPricing,
+		ModelRouting:                 g.ModelRouting,
+		ModelRoutingEnabled:          g.ModelRoutingEnabled,
+		MCPXMLInject:                 g.MCPXMLInject,
+		DefaultMappedModel:           g.DefaultMappedModel,
+		MessagesDispatchModelConfig:  g.MessagesDispatchModelConfig,
+		ModelAllowlist:               g.ModelAllowlist,
+		CodexModelsManifestConfig:    g.CodexModelsManifestConfig,
+		SupportedModelScopes:         g.SupportedModelScopes,
+		AccountCount:                 g.AccountCount,
+		ActiveAccountCount:           g.ActiveAccountCount,
+		RateLimitedAccountCount:      g.RateLimitedAccountCount,
+		SortOrder:                    g.SortOrder,
 	}
 	if len(g.AccountGroups) > 0 {
 		out.AccountGroups = make([]AccountGroup, 0, len(g.AccountGroups))
@@ -224,6 +226,8 @@ func groupFromServiceBase(g *service.Group) Group {
 		VideoModelPrices:                g.VideoModelPrices,
 		WebSearchPricePerCall:           g.WebSearchPricePerCall,
 		SearchPricePer1k:                g.SearchPricePer1k,
+		DeepSeekSearchPricePer1K:        g.DeepSeekSearchPricePer1K,
+		DeepSeekFetchPricePer1K:         g.DeepSeekFetchPricePer1K,
 		GrokSafetyFeeEnabled:            g.GrokSafetyFeeEnabled,
 		GrokSafetyFee:                   g.GrokSafetyFee,
 		AudioRealtimePricePerMin:        g.AudioRealtimePricePerMin,
@@ -728,6 +732,7 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 	}
 	return UsageLog{
 		GrokSafetyRejection:       grokSafetyRejectionForUser(l.GrokSafetyRejection),
+		DeepSeekToolUsage:         deepSeekToolUsageForUser(l.DeepSeekToolUsage),
 		ID:                        l.ID,
 		UserID:                    l.UserID,
 		APIKeyID:                  l.APIKeyID,
@@ -842,6 +847,13 @@ func UsageLogFromServiceAdmin(l *service.UsageLog) *AdminUsageLog {
 		IPAddress:               l.IPAddress,
 		Account:                 AccountSummaryFromService(l.Account),
 	}
+}
+
+func deepSeekToolUsageForUser(u *service.DeepSeekToolUsage) *DeepSeekToolUsage {
+	if u == nil {
+		return nil
+	}
+	return &DeepSeekToolUsage{Operation: u.Operation, Count: u.Count, PricePer1K: u.PricePer1K, RateMultiplier: u.RateMultiplier}
 }
 
 func grokSafetyRejectionForUser(rejection *service.GrokSafetyRejection) *GrokSafetyRejection {

@@ -179,6 +179,21 @@ func (Group) Fields() []ent.Field {
 			Min(0).
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
 			Comment("搜索工具价格 per 1000 calls（web_search 等）"),
+		field.Float("deepseek_search_price_per_1k").
+			Optional().
+			Nillable().
+			Min(0).
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
+			Comment("DeepSeek Search USD per 1000 successful calls; null uses 5"),
+		field.Float("deepseek_fetch_price_per_1k").
+			Optional().
+			Nillable().
+			Min(0).
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
+			Comment("DeepSeek Fetch USD per 1000 successful calls; null uses 5"),
+		field.Bool("deepseek_cyber_catalog_override").
+			Default(false).
+			Comment("Opt-in DeepSeek Flash Cyber client model catalog override"),
 		field.Bool("grok_safety_fee_enabled").
 			Default(false).
 			Comment("仅 Grok 分组：对上游明确的安全拒绝收取固定费用"),

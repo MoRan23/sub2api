@@ -72,6 +72,11 @@ func (s *adminServiceImpl) GetGroup(ctx context.Context, id int64) (*Group, erro
 	if err := s.validateSimpleModeGroupAccess(group); err != nil {
 		return nil, err
 	}
+	eligible, err := s.deepSeekCyberCatalogEligible(ctx, id, group)
+	if err != nil {
+		return nil, err
+	}
+	group.DeepSeekCyberCatalogEligible = &eligible
 	return group, nil
 }
 
@@ -394,6 +399,9 @@ func normalizeUpdateGroupInputForSimpleMode(input *UpdateGroupInput) {
 }
 
 func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupInput) (*Group, error) {
+	if input.DeepSeekCyberCatalogOverride {
+		return nil, infraerrors.BadRequest("DEEPSEEK_CYBER_ACCOUNT_REQUIRED", "Create the group and bind a DeepSeek Flash Cyber account before enabling its catalog override")
+	}
 	if s.cfg != nil && s.cfg.RunMode == config.RunModeSimple && NormalizeGroupPlatform(input.Platform) == PlatformComposite {
 		return nil, infraerrors.BadRequest("SIMPLE_MODE_GROUP_NOT_BINDABLE", "composite groups are not supported in simple mode")
 	}
@@ -409,6 +417,10 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	}
 
 	platform := NormalizeGroupPlatform(input.Platform)
+	deepSeekSearchPrice, deepSeekFetchPrice, err := ResolveGroupDeepSeekToolPrices(platform, input.DeepSeekSearchPricePer1K, input.DeepSeekFetchPricePer1K, nil)
+	if err != nil {
+		return nil, err
+	}
 	grokSafetyFeeEnabled, grokSafetyFee, err := ResolveGroupGrokSafetyFee(platform, input.GrokSafetyFeeEnabled, input.GrokSafetyFee, nil)
 	if err != nil {
 		return nil, err
@@ -624,6 +636,8 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		VideoModelPrices:                NormalizeVideoModelPrices(input.VideoModelPrices),
 		WebSearchPricePerCall:           webSearchPricePerCall,
 		SearchPricePer1k:                searchPricePer1k,
+		DeepSeekSearchPricePer1K:        deepSeekSearchPrice,
+		DeepSeekFetchPricePer1K:         deepSeekFetchPrice,
 		GrokSafetyFeeEnabled:            grokSafetyFeeEnabled,
 		GrokSafetyFee:                   grokSafetyFee,
 		AudioRealtimePricePerMin:        audioRealtimePricePerMin,
@@ -982,6 +996,11 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.SearchPricePer1k != nil {
 		group.SearchPricePer1k = normalizePrice(input.SearchPricePer1k)
 	}
+	group.DeepSeekToolPricesUpdate = &GroupDeepSeekToolPricesUpdate{Search: input.DeepSeekSearchPricePer1K, Fetch: input.DeepSeekFetchPricePer1K}
+	group.DeepSeekSearchPricePer1K, group.DeepSeekFetchPricePer1K, err = ResolveGroupDeepSeekToolPrices(group.Platform, group.DeepSeekSearchPricePer1K, group.DeepSeekFetchPricePer1K, group.DeepSeekToolPricesUpdate)
+	if err != nil {
+		return nil, err
+	}
 	group.GrokSafetyFeeUpdate = &GroupGrokSafetyFeeUpdate{Enabled: input.GrokSafetyFeeEnabled, Fee: input.GrokSafetyFee}
 	group.GrokSafetyFeeEnabled, group.GrokSafetyFee, err = ResolveGroupGrokSafetyFee(group.Platform, group.GrokSafetyFeeEnabled, group.GrokSafetyFee, group.GrokSafetyFeeUpdate)
 	if err != nil {
@@ -1127,6 +1146,20 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 		if err := s.validateCodexModelsManifestConfig(ctx, id, group.CodexModelsManifestConfig); err != nil {
 			return nil, err
 		}
+	}
+
+	if input.DeepSeekCyberCatalogOverride != nil {
+		if *input.DeepSeekCyberCatalogOverride {
+			eligible, err := s.deepSeekCyberCatalogEligible(ctx, id, group, input.CopyAccountsFromGroupIDs...)
+			if err != nil {
+				return nil, err
+			}
+			if !eligible {
+				return nil, infraerrors.BadRequest("DEEPSEEK_CYBER_ACCOUNT_REQUIRED", "Bind an account supporting deepseek-flash-cyber before enabling its catalog override")
+			}
+		}
+		group.DeepSeekCyberCatalogOverride = *input.DeepSeekCyberCatalogOverride
+		group.DeepSeekCyberCatalogOverrideUpdate = input.DeepSeekCyberCatalogOverride
 	}
 
 	if err := s.groupRepo.Update(ctx, group); err != nil {

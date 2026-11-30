@@ -141,6 +141,8 @@ type Group struct {
 	// Codex alpha/search 网页搜索单次价格（USD/次）；null 表示使用默认价 0.01
 	WebSearchPricePerCall        *float64 `json:"web_search_price_per_call"`
 	SearchPricePer1k             *float64 `json:"search_price_per_1k"`
+	DeepSeekSearchPricePer1K     *float64 `json:"deepseek_search_price_per_1k"`
+	DeepSeekFetchPricePer1K      *float64 `json:"deepseek_fetch_price_per_1k"`
 	GrokSafetyFeeEnabled         bool     `json:"grok_safety_fee_enabled"`
 	GrokSafetyFee                *float64 `json:"grok_safety_fee"`
 	AudioRealtimePricePerMin     *float64 `json:"audio_realtime_price_per_min"`
@@ -179,6 +181,8 @@ type Group struct {
 // 注意：普通用户接口不得返回 model_routing/account_count/account_groups 等内部信息。
 type AdminGroup struct {
 	Group
+	DeepSeekCyberCatalogOverride bool  `json:"deepseek_cyber_catalog_override"`
+	DeepSeekCyberCatalogEligible *bool `json:"deepseek_cyber_catalog_eligible,omitempty"`
 	// ForceOpenAIFast 是管理端请求策略，用户侧分组 DTO 无需暴露。
 	ForceOpenAIFast      bool `json:"force_openai_fast"`
 	ForceOpenAIUltrafast bool `json:"force_openai_ultrafast"`
@@ -634,7 +638,15 @@ type GrokSafetyRejection struct {
 	HTTPStatus int     `json:"http_status"`
 }
 
+type DeepSeekToolUsage struct {
+	Operation      string  `json:"operation"`
+	Count          int     `json:"count"`
+	PricePer1K     float64 `json:"price_per_1k"`
+	RateMultiplier float64 `json:"rate_multiplier"`
+}
+
 type UsageLog struct {
+	DeepSeekToolUsage   *DeepSeekToolUsage   `json:"deepseek_tool_usage,omitempty"`
 	GrokSafetyRejection *GrokSafetyRejection `json:"grok_safety_rejection,omitempty"`
 	ID                  int64                `json:"id"`
 	UserID              int64                `json:"user_id"`

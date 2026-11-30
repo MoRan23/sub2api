@@ -25,6 +25,7 @@ func usageBillingSnapshotTestGroup() *Group {
 		VideoPrice480P: p(0.1), VideoPrice720P: p(0.2), VideoPrice1080P: p(0.4),
 		VideoModelPrices:      map[string]map[string]float64{"video": {"480p": 0.3, "720p": 0.5}},
 		WebSearchPricePerCall: p(0.02), SearchPricePer1k: p(5),
+		DeepSeekSearchPricePer1K: p(6), DeepSeekFetchPricePer1K: p(7),
 		AudioRealtimePricePerMin: p(6), AudioTTSPricePerMillionChars: p(7), AudioSTTPricePerHour: p(8),
 		LongContextPricingEnabled: true, FreeOpenAIFast: true, FreeOpenAIUltrafast: true,
 		ModelPricing: []ChannelModelPricing{{
@@ -94,7 +95,7 @@ func usageBillingSnapshotTestMutateGroup(g *Group) {
 	g.ImageRateMultiplier, g.VideoRateMultiplier = 999, 999
 	g.LongContextPricingEnabled, g.FreeOpenAIFast, g.FreeOpenAIUltrafast = false, false, false
 	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K,
-		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k,
+		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k, g.DeepSeekSearchPricePer1K, g.DeepSeekFetchPricePer1K,
 		g.AudioRealtimePricePerMin, g.AudioTTSPricePerMillionChars, g.AudioSTTPricePerHour)
 	usageBillingSnapshotTestMutateNested(g.ModelPricing, g.VideoModelPrices)
 }
@@ -107,7 +108,7 @@ func usageBillingSnapshotTestMutateAuthGroup(g *APIKeyAuthGroupSnapshot) {
 	g.ImageRateMultiplier, g.VideoRateMultiplier = 999, 999
 	g.LongContextPricingEnabled, g.FreeOpenAIFast, g.FreeOpenAIUltrafast = false, false, false
 	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K,
-		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k,
+		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k, g.DeepSeekSearchPricePer1K, g.DeepSeekFetchPricePer1K,
 		g.AudioRealtimePricePerMin, g.AudioTTSPricePerMillionChars, g.AudioSTTPricePerHour)
 	usageBillingSnapshotTestMutateNested(g.ModelPricing, g.VideoModelPrices)
 }

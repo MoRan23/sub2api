@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -200,6 +201,12 @@ func (_c *UsageLogCreate) SetNillableBillingMode(v *string) *UsageLogCreate {
 // SetGrokSafetyRejection sets the "grok_safety_rejection" field.
 func (_c *UsageLogCreate) SetGrokSafetyRejection(v map[string]interface{}) *UsageLogCreate {
 	_c.mutation.SetGrokSafetyRejection(v)
+	return _c
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (_c *UsageLogCreate) SetDeepseekToolUsage(v jsontext.Value) *UsageLogCreate {
+	_c.mutation.SetDeepseekToolUsage(v)
 	return _c
 }
 
@@ -1095,6 +1102,10 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(usagelog.FieldGrokSafetyRejection, field.TypeJSON, value)
 		_node.GrokSafetyRejection = value
 	}
+	if value, ok := _c.mutation.DeepseekToolUsage(); ok {
+		_spec.SetField(usagelog.FieldDeepseekToolUsage, field.TypeJSON, value)
+		_node.DeepseekToolUsage = value
+	}
 	if value, ok := _c.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)
 		_node.InputTokens = value
@@ -1629,6 +1640,24 @@ func (u *UsageLogUpsert) UpdateGrokSafetyRejection() *UsageLogUpsert {
 // ClearGrokSafetyRejection clears the value of the "grok_safety_rejection" field.
 func (u *UsageLogUpsert) ClearGrokSafetyRejection() *UsageLogUpsert {
 	u.SetNull(usagelog.FieldGrokSafetyRejection)
+	return u
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (u *UsageLogUpsert) SetDeepseekToolUsage(v jsontext.Value) *UsageLogUpsert {
+	u.Set(usagelog.FieldDeepseekToolUsage, v)
+	return u
+}
+
+// UpdateDeepseekToolUsage sets the "deepseek_tool_usage" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateDeepseekToolUsage() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldDeepseekToolUsage)
+	return u
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (u *UsageLogUpsert) ClearDeepseekToolUsage() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldDeepseekToolUsage)
 	return u
 }
 
@@ -2618,6 +2647,27 @@ func (u *UsageLogUpsertOne) UpdateGrokSafetyRejection() *UsageLogUpsertOne {
 func (u *UsageLogUpsertOne) ClearGrokSafetyRejection() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.ClearGrokSafetyRejection()
+	})
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (u *UsageLogUpsertOne) SetDeepseekToolUsage(v jsontext.Value) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetDeepseekToolUsage(v)
+	})
+}
+
+// UpdateDeepseekToolUsage sets the "deepseek_tool_usage" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateDeepseekToolUsage() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateDeepseekToolUsage()
+	})
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (u *UsageLogUpsertOne) ClearDeepseekToolUsage() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearDeepseekToolUsage()
 	})
 }
 
@@ -3879,6 +3929,27 @@ func (u *UsageLogUpsertBulk) UpdateGrokSafetyRejection() *UsageLogUpsertBulk {
 func (u *UsageLogUpsertBulk) ClearGrokSafetyRejection() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.ClearGrokSafetyRejection()
+	})
+}
+
+// SetDeepseekToolUsage sets the "deepseek_tool_usage" field.
+func (u *UsageLogUpsertBulk) SetDeepseekToolUsage(v jsontext.Value) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetDeepseekToolUsage(v)
+	})
+}
+
+// UpdateDeepseekToolUsage sets the "deepseek_tool_usage" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateDeepseekToolUsage() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateDeepseekToolUsage()
+	})
+}
+
+// ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
+func (u *UsageLogUpsertBulk) ClearDeepseekToolUsage() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearDeepseekToolUsage()
 	})
 }
 

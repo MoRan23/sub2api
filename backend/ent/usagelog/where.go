@@ -1175,6 +1175,16 @@ func GrokSafetyRejectionNotNil() predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldNotNull(FieldGrokSafetyRejection))
 }
 
+// DeepseekToolUsageIsNil applies the IsNil predicate on the "deepseek_tool_usage" field.
+func DeepseekToolUsageIsNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIsNull(FieldDeepseekToolUsage))
+}
+
+// DeepseekToolUsageNotNil applies the NotNil predicate on the "deepseek_tool_usage" field.
+func DeepseekToolUsageNotNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotNull(FieldDeepseekToolUsage))
+}
+
 // GroupIDEQ applies the EQ predicate on the "group_id" field.
 func GroupIDEQ(v int64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldGroupID, v))
