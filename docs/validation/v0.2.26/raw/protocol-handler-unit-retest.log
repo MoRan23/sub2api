@@ -1,0 +1,169 @@
+=== RUN   TestNormalizeCodexPageContextFirstMessage
+--- PASS: TestNormalizeCodexPageContextFirstMessage (0.00s)
+=== RUN   TestNormalizeCodexTerminalInfoIssue8991
+--- PASS: TestNormalizeCodexTerminalInfoIssue8991 (0.00s)
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/call_id_with_surrounding_whitespace
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/boolean_call_id
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/array_call_id
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/object_call_id
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/namespace_whitespace
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/namespace_case
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/boolean_output
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/numeric_output
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/object_output
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/name_prefix
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/name_case
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/unknown_context
+=== RUN   TestNormalizeCodexTerminalInfoBoundaries/other_type
+--- PASS: TestNormalizeCodexTerminalInfoBoundaries (0.01s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/call_id_with_surrounding_whitespace (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/boolean_call_id (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/array_call_id (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/object_call_id (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/namespace_whitespace (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/namespace_case (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/boolean_output (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/numeric_output (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/object_output (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/name_prefix (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/name_case (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/unknown_context (0.00s)
+    --- PASS: TestNormalizeCodexTerminalInfoBoundaries/other_type (0.00s)
+=== RUN   TestNormalizeCodexTerminalInfoEscapedName
+--- PASS: TestNormalizeCodexTerminalInfoEscapedName (0.00s)
+=== RUN   TestNormalizeCodexTerminalInfoPreservesUnrelatedResults
+--- PASS: TestNormalizeCodexTerminalInfoPreservesUnrelatedResults (0.00s)
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/browser_info
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/terminal_info
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/goal_objective
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/untrusted_context
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/untrusted_content
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/ide_context
+=== RUN   TestNormalizeCodexAdditionalUntrustedContext/proposed_plan
+--- PASS: TestNormalizeCodexAdditionalUntrustedContext (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/browser_info (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/terminal_info (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/goal_objective (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/untrusted_context (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/untrusted_content (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/ide_context (0.00s)
+    --- PASS: TestNormalizeCodexAdditionalUntrustedContext/proposed_plan (0.00s)
+=== RUN   TestNormalizeCodexAdditionalUntrustedContextPreservesRealAndMalformedOutputs
+--- PASS: TestNormalizeCodexAdditionalUntrustedContextPreservesRealAndMalformedOutputs (0.00s)
+=== RUN   TestNormalizeCodexAdditionalUntrustedContextBlankCallIDsAndMixedInput
+--- PASS: TestNormalizeCodexAdditionalUntrustedContextBlankCallIDsAndMixedInput (0.00s)
+=== RUN   TestNormalizeCodexAdditionalUntrustedContextRejectsDuplicateMembers
+--- PASS: TestNormalizeCodexAdditionalUntrustedContextRejectsDuplicateMembers (0.00s)
+=== RUN   TestNormalizeCodexProposedPlanChunks
+--- PASS: TestNormalizeCodexProposedPlanChunks (0.00s)
+=== RUN   TestNormalizeCodexAdditionalUntrustedContextBlankOutput
+--- PASS: TestNormalizeCodexAdditionalUntrustedContextBlankOutput (0.00s)
+=== RUN   TestNormalizeCodexPageContextPreservesHistoryAndToolValidation
+--- PASS: TestNormalizeCodexPageContextPreservesHistoryAndToolValidation (0.00s)
+=== RUN   TestNormalizeCodexPageContextMixedBootstrap
+--- PASS: TestNormalizeCodexPageContextMixedBootstrap (0.00s)
+=== RUN   TestNormalizeCodexPageContextMultipart
+--- PASS: TestNormalizeCodexPageContextMultipart (0.00s)
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/real_call
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/invalid_call_id
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/null_call_id
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_namespace
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/missing_namespace
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_tool
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_type
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/not_JSON
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/not_snapshot
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/wrong_page_id
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/duplicate_snapshot_key
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/part_without_header
+=== RUN   TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/part_out_of_range
+--- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems (0.01s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/real_call (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/invalid_call_id (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/null_call_id (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_namespace (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/missing_namespace (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_tool (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/other_type (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/not_JSON (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/not_snapshot (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/wrong_page_id (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/duplicate_snapshot_key (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/part_without_header (0.00s)
+    --- PASS: TestNormalizeCodexPageContextRejectsUnrelatedOrMalformedItems/part_out_of_range (0.00s)
+=== RUN   TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts
+2026/11/30 15:13:51 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/11/30 15:13:51 [OpenAI 自动透传] 命中自动透传分支: account=1 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:13:51 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=cd1488431f60
+2026/11/30 15:13:52 [OpenAI 自动透传] 命中自动透传分支: account=2 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:13:52 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=da436871e87f
+2026/11/30 15:13:52 [OpenAI 自动透传] 命中自动透传分支: account=3 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:13:52 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=8963a09d85c7
+--- PASS: TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts (1.01s)
+=== RUN   TestResponsesSolToolsSwitchAccount
+=== RUN   TestResponsesSolToolsSwitchAccount/stream=false
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/11/30 15:13:52 [OpenAI] Model mapping applied: public-alias -> gpt-6.1-sol (account: responses-account-2, isCodexCLI: false)
+2026/11/30 15:13:52 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=f8f9d51da0ac
+=== RUN   TestResponsesSolToolsSwitchAccount/stream=true
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/11/30 15:13:52 [OpenAI] Model mapping applied: public-alias -> gpt-6.1-sol (account: responses-account-2, isCodexCLI: false)
+2026/11/30 15:13:52 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=f8f9d51da0ac
+--- PASS: TestResponsesSolToolsSwitchAccount (0.01s)
+    --- PASS: TestResponsesSolToolsSwitchAccount/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsSwitchAccount/stream=true (0.00s)
+=== RUN   TestResponsesSolToolsFailoverExhausted
+=== RUN   TestResponsesSolToolsFailoverExhausted/json
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+=== RUN   TestResponsesSolToolsFailoverExhausted/stream_not_started
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+=== RUN   TestResponsesSolToolsFailoverExhausted/stream_keepalive
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+=== RUN   TestResponsesSolToolsFailoverExhausted/bounded
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+--- PASS: TestResponsesSolToolsFailoverExhausted (0.01s)
+    --- PASS: TestResponsesSolToolsFailoverExhausted/json (0.00s)
+    --- PASS: TestResponsesSolToolsFailoverExhausted/stream_not_started (0.00s)
+    --- PASS: TestResponsesSolToolsFailoverExhausted/stream_keepalive (0.00s)
+    --- PASS: TestResponsesSolToolsFailoverExhausted/bounded (0.00s)
+=== RUN   TestResponsesSolPlainTextStillUsesChatAccount
+2026/11/30 15:13:52 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+--- PASS: TestResponsesSolPlainTextStillUsesChatAccount (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_BareNormalClosureIsNotAccountFailure
+--- PASS: TestOpenAIWSIngressEndedByClient_BareNormalClosureIsNotAccountFailure (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_WrappedBareNormalClosureIsNotAccountFailure
+--- PASS: TestOpenAIWSIngressEndedByClient_WrappedBareNormalClosureIsNotAccountFailure (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_ClientCancelDuringTurnIsNotAccountFailure
+--- PASS: TestOpenAIWSIngressEndedByClient_ClientCancelDuringTurnIsNotAccountFailure (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_GatewayNormalClosureStillRecognised
+--- PASS: TestOpenAIWSIngressEndedByClient_GatewayNormalClosureStillRecognised (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_GoingAwayWithoutCancellationStillReported
+--- PASS: TestOpenAIWSIngressEndedByClient_GoingAwayWithoutCancellationStillReported (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure
+=== RUN   TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/upstream_policy_violation
+=== RUN   TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/upstream_internal_error
+=== RUN   TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/generic_read_failure
+--- PASS: TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/upstream_policy_violation (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/upstream_internal_error (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_AbnormalClosuresStillReportAccountFailure/generic_read_failure (0.00s)
+=== RUN   TestOpenAIWSIngressNetworkFailuresKeepFailureResponseWithoutAccountPenalty
+--- PASS: TestOpenAIWSIngressNetworkFailuresKeepFailureResponseWithoutAccountPenalty (0.00s)
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/status_=_StatusNormalClosure_and_reason_=_"client_done"
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/ingress_turn_3:_status_=_StatusNormalClosure_and_reason_=_""
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/openai_ws_client_close:_1000_websocket_idle_timeout:_context_deadline_exceeded
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/openai_ws_client_close:_1001_websocket_request_canceled:_context_canceled
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/status_=_StatusAbnormalClosure_and_reason_=_"connection_reset"
+=== RUN   TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/upstream_websocket_read_failed
+--- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/status_=_StatusNormalClosure_and_reason_=_"client_done" (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/ingress_turn_3:_status_=_StatusNormalClosure_and_reason_=_"" (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/openai_ws_client_close:_1000_websocket_idle_timeout:_context_deadline_exceeded (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/openai_ws_client_close:_1001_websocket_request_canceled:_context_canceled (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/status_=_StatusAbnormalClosure_and_reason_=_"connection_reset" (0.00s)
+    --- PASS: TestOpenAIWSIngressEndedByClient_MatchesCloseCodeReportedInLog/upstream_websocket_read_failed (0.00s)
+PASS

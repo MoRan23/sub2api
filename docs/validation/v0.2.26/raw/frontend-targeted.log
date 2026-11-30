@@ -1,0 +1,42 @@
+Summary excerpt from .tmp-merge-frontend-targeted.log; routine warnings and stack traces omitted.
+
+ RUN  v2.1.9 C:/Users/Admin/.codex/worktrees/merge-upstream-v0-2-22/sub2api/frontend
+ ✓ src/utils/__tests__/proxyGeo.spec.ts (7 tests) 6ms
+ ✓ src/components/common/__tests__/HelpTooltip.spec.ts (10 tests) 76ms
+ ✓ src/components/common/__tests__/ProxySelector.accountCount.spec.ts (3 tests) 55ms
+ ✓ src/components/admin/account/__tests__/AccountStatsModal.spec.ts (2 tests) 73ms
+ ✓ src/components/auth/__tests__/PendingOAuthCreateAccountForm.spec.ts (14 tests) 115ms
+ ✓ src/components/admin/usage/__tests__/UsageTable.spec.ts (41 tests) 258ms
+ ✓ src/views/admin/__tests__/ProxiesView.qualityGeo.spec.ts (2 tests) 23ms
+ ✓ src/views/admin/__tests__/ChannelsView.exposeResponseModel.spec.ts (3 tests) 166ms
+ ✓ src/views/admin/__tests__/ProxiesView.shadowsocks.spec.ts (5 tests) 180ms
+ ✓ src/views/admin/__tests__/RiskControlView.spec.ts (16 tests) 436ms
+ ✓ src/views/admin/__tests__/UsageView.spec.ts (16 tests) 313ms
+ ✓ src/views/admin/__tests__/AccountsView.autoRefreshRace.spec.ts (4 tests) 179ms
+ ✓ src/views/admin/__tests__/AccountsView.sparkShadow.spec.ts (14 tests) 268ms
+ ❯ src/views/admin/__tests__/AccountsView.lite.spec.ts (24 tests | 4 failed) 518ms
+   × admin AccountsView lite account list > loads proxies with account counts and passes them to create and edit modals 81ms
+     → expected undefined to deeply equal [ { id: 1, …(2) }, { id: 2, …(2) } ]
+   × admin AccountsView lite account list > reloads proxy account counts each time the create dialog opens and keeps them on failure 21ms
+     → expected undefined to deeply equal [ { id: 2, …(2) } ]
+   × admin AccountsView lite account list > applies an older proxy response when a newer refresh fails, but never lets it overwrite a newer one 18ms
+     → expected undefined to deeply equal [ { id: 1, …(2) } ]
+   × admin AccountsView lite account list > refreshes proxy account counts after accounts are created while the dialog stays open 17ms
+     → expected undefined to deeply equal [ { id: 2, …(2) } ]
+ ✓ src/i18n/__tests__/localeKeyCompleteness.spec.ts (3 tests) 44ms
+ FAIL  src/views/admin/__tests__/AccountsView.lite.spec.ts > admin AccountsView lite account list > loads proxies with account counts and passes them to create and edit modals
+AssertionError: expected undefined to deeply equal [ { id: 1, …(2) }, { id: 2, …(2) } ]
+ ❯ src/views/admin/__tests__/AccountsView.lite.spec.ts:209:84
+ FAIL  src/views/admin/__tests__/AccountsView.lite.spec.ts > admin AccountsView lite account list > reloads proxy account counts each time the create dialog opens and keeps them on failure
+AssertionError: expected undefined to deeply equal [ { id: 2, …(2) } ]
+ ❯ src/views/admin/__tests__/AccountsView.lite.spec.ts:230:44
+ FAIL  src/views/admin/__tests__/AccountsView.lite.spec.ts > admin AccountsView lite account list > applies an older proxy response when a newer refresh fails, but never lets it overwrite a newer one
+AssertionError: expected undefined to deeply equal [ { id: 1, …(2) } ]
+ ❯ src/views/admin/__tests__/AccountsView.lite.spec.ts:265:51
+ FAIL  src/views/admin/__tests__/AccountsView.lite.spec.ts > admin AccountsView lite account list > refreshes proxy account counts after accounts are created while the dialog stays open
+AssertionError: expected undefined to deeply equal [ { id: 2, …(2) } ]
+ ❯ src/views/admin/__tests__/AccountsView.lite.spec.ts:292:42
+ Test Files  1 failed | 14 passed (15)
+      Tests  4 failed | 160 passed (164)
+   Start at  14:53:24
+   Duration  14.80s (transform 16.64s, setup 3.52s, collect 44.20s, tests 2.71s, environment 35.19s, prepare 3.31s)

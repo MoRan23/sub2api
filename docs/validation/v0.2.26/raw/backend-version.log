@@ -1,0 +1,1 @@
+2026-11-30T15:10:01.108+0800	INFO	stdlog	Sub2API 0.2.26 (commit: unknown, built: unknown)	{"service": "sub2api", "env": "bootstrap", "legacy_stdlog": true}

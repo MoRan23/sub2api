@@ -1,0 +1,23 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/handler
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/1attempts/before-2         	     373	    864734 ns/op	  76.00 MB/s	  865529 B/op	     243 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/1attempts/after-2          	     429	    768667 ns/op	  85.50 MB/s	  864546 B/op	     241 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/5attempts/before-2         	     134	   2685248 ns/op	  24.48 MB/s	 3677610 B/op	     845 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/5attempts/after-2          	     477	    779922 ns/op	  84.27 MB/s	  865678 B/op	     241 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/15attempts/before-2        	      40	   8766983 ns/op	   7.50 MB/s	10722729 B/op	    2352 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/64KiB/15attempts/after-2         	     385	    957902 ns/op	  68.61 MB/s	  864061 B/op	     241 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/1attempts/before-2       	      30	  11876151 ns/op	  88.31 MB/s	13119849 B/op	     267 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/1attempts/after-2        	      31	  11656129 ns/op	  89.98 MB/s	13139352 B/op	     267 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/5attempts/before-2       	       9	  36528648 ns/op	  28.71 MB/s	56444650 B/op	     944 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/5attempts/after-2        	      32	  10822472 ns/op	  96.91 MB/s	13058379 B/op	     266 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/15attempts/before-2      	       3	 112145787 ns/op	   9.35 MB/s	165439312 B/op	    2672 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/1024KiB/15attempts/after-2       	      32	  10864245 ns/op	  96.53 MB/s	13189739 B/op	     264 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/1attempts/before-2       	       4	  75107801 ns/op	 111.69 MB/s	100745890 B/op	     292 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/1attempts/after-2        	       5	  70736605 ns/op	 118.59 MB/s	99066278 B/op	     287 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/5attempts/before-2       	       2	 270802026 ns/op	  30.98 MB/s	453299948 B/op	    1079 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/5attempts/after-2        	       5	  65583811 ns/op	 127.91 MB/s	100747220 B/op	     296 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/15attempts/before-2      	       1	 755331521 ns/op	  11.11 MB/s	1334681840 B/op	    3036 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/15attempts/after-2       	       5	  66383120 ns/op	 126.37 MB/s	99066395 B/op	     288 allocs/op
+PASS

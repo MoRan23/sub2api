@@ -1,0 +1,25 @@
+Summary excerpt from .tmp-merge-frontend-remaining.log; routine warnings and stack traces omitted.
+
+ RUN  v2.1.9 C:/Users/Admin/.codex/worktrees/merge-upstream-v0-2-22/sub2api/frontend
+ ✓ src/utils/__tests__/accountUsageRefresh.spec.ts (14 tests) 15ms
+ ✓ src/composables/__tests__/useModelWhitelist.spec.ts (27 tests) 12ms
+ ✓ src/components/account/__tests__/AccountTodayStatsCell.spec.ts (3 tests) 44ms
+ ✓ src/components/admin/usage/__tests__/UsageStatsCards.spec.ts (2 tests) 75ms
+ ✓ src/components/account/__tests__/UsageProgressBar.spec.ts (18 tests) 73ms
+ ✓ src/views/admin/ops/components/__tests__/OpsErrorDetailModal.spec.ts (9 tests) 105ms
+ ✓ src/views/auth/__tests__/MCPOAuthAuthorizeView.spec.ts (24 tests) 804ms
+ ✓ src/components/account/__tests__/AccountUsageCell.spec.ts (95 tests) 416ms
+ ✓ src/views/admin/__tests__/AccountsView.priorityColumn.spec.ts (3 tests) 102ms
+ ✓ src/views/admin/__tests__/AccountsView.schedulerScore.spec.ts (5 tests) 124ms
+ ✓ src/views/admin/__tests__/AccountsView.usageWindowsHint.spec.ts (5 tests) 138ms
+ ✓ src/views/admin/__tests__/AccountsView.bulkEdit.spec.ts (7 tests) 205ms
+ ❯ src/views/admin/__tests__/AccountsView.selectAllResults.spec.ts (5 tests | 1 failed) 196ms
+   × admin AccountsView select all filtered results > selects all matching IDs in one commit and clears the selection when filters change 30ms
+     → expected undefined to deeply equal [ Array(45) ]
+ FAIL  src/views/admin/__tests__/AccountsView.selectAllResults.spec.ts > admin AccountsView select all filtered results > selects all matching IDs in one commit and clears the selection when filters change
+AssertionError: expected undefined to deeply equal [ Array(45) ]
+ ❯ src/views/admin/__tests__/AccountsView.selectAllResults.spec.ts:237:44
+ Test Files  1 failed | 12 passed (13)
+      Tests  1 failed | 216 passed (217)
+   Start at  14:55:32
+   Duration  5.62s (transform 6.35s, setup 2.75s, collect 20.95s, tests 2.31s, environment 18.39s, prepare 2.50s)

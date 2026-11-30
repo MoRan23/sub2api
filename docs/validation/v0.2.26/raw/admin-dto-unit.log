@@ -1,0 +1,66 @@
+=== RUN   TestUsageLogFromService_IncludesOpenAIWSMode
+=== PAUSE TestUsageLogFromService_IncludesOpenAIWSMode
+=== RUN   TestUsageLogFromService_PreservesNativeCompactionAndStream
+=== PAUSE TestUsageLogFromService_PreservesNativeCompactionAndStream
+=== RUN   TestUsageLogFromService_PrefersRequestTypeForLegacyFields
+=== PAUSE TestUsageLogFromService_PrefersRequestTypeForLegacyFields
+=== RUN   TestUsageLogFromService_IncludesServiceTierForUserAndAdmin
+=== PAUSE TestUsageLogFromService_IncludesServiceTierForUserAndAdmin
+=== RUN   TestUsageLogFromService_UsesRequestedModelAndKeepsUpstreamAdminOnly
+=== PAUSE TestUsageLogFromService_UsesRequestedModelAndKeepsUpstreamAdminOnly
+=== RUN   TestUsageLogFromService_KeepsUserBillingAndIPWithoutAdminCostFields
+=== PAUSE TestUsageLogFromService_KeepsUserBillingAndIPWithoutAdminCostFields
+=== RUN   TestUsageLogFromService_UsersSeeRequestedReasoningEffortOnly
+=== PAUSE TestUsageLogFromService_UsersSeeRequestedReasoningEffortOnly
+=== RUN   TestUsageLogFromService_OmitsUpstreamReasoningEffortWhenUnmapped
+=== PAUSE TestUsageLogFromService_OmitsUpstreamReasoningEffortWhenUnmapped
+=== RUN   TestUsageLogFromService_FallsBackToLegacyModelWhenRequestedModelMissing
+=== PAUSE TestUsageLogFromService_FallsBackToLegacyModelWhenRequestedModelMissing
+=== RUN   TestUsageLogFromService_IncludesImageBillingMetadataForUserAndAdmin
+=== PAUSE TestUsageLogFromService_IncludesImageBillingMetadataForUserAndAdmin
+=== RUN   TestUsageLogFromService_PreservesHistoricalMissingImageSize
+=== PAUSE TestUsageLogFromService_PreservesHistoricalMissingImageSize
+=== RUN   TestUsageLogApplyResponseModel
+=== PAUSE TestUsageLogApplyResponseModel
+=== CONT  TestUsageLogFromService_IncludesOpenAIWSMode
+--- PASS: TestUsageLogFromService_IncludesOpenAIWSMode (0.00s)
+=== CONT  TestUsageLogApplyResponseModel
+=== RUN   TestUsageLogApplyResponseModel/prefers_upstream_response_model_and_hides_mapping_chain
+=== PAUSE TestUsageLogApplyResponseModel/prefers_upstream_response_model_and_hides_mapping_chain
+=== RUN   TestUsageLogApplyResponseModel/falls_back_to_upstream_model
+=== PAUSE TestUsageLogApplyResponseModel/falls_back_to_upstream_model
+=== RUN   TestUsageLogApplyResponseModel/falls_back_to_billing_model_when_requested_differs
+=== PAUSE TestUsageLogApplyResponseModel/falls_back_to_billing_model_when_requested_differs
+=== RUN   TestUsageLogApplyResponseModel/omitted_when_final_equals_requested
+=== PAUSE TestUsageLogApplyResponseModel/omitted_when_final_equals_requested
+=== CONT  TestUsageLogApplyResponseModel/prefers_upstream_response_model_and_hides_mapping_chain
+=== CONT  TestUsageLogFromService_UsesRequestedModelAndKeepsUpstreamAdminOnly
+=== CONT  TestUsageLogFromService_PreservesHistoricalMissingImageSize
+--- PASS: TestUsageLogFromService_PreservesHistoricalMissingImageSize (0.00s)
+=== CONT  TestUsageLogFromService_IncludesImageBillingMetadataForUserAndAdmin
+--- PASS: TestUsageLogFromService_IncludesImageBillingMetadataForUserAndAdmin (0.00s)
+=== CONT  TestUsageLogFromService_FallsBackToLegacyModelWhenRequestedModelMissing
+--- PASS: TestUsageLogFromService_FallsBackToLegacyModelWhenRequestedModelMissing (0.00s)
+=== CONT  TestUsageLogFromService_OmitsUpstreamReasoningEffortWhenUnmapped
+--- PASS: TestUsageLogFromService_UsesRequestedModelAndKeepsUpstreamAdminOnly (0.00s)
+=== CONT  TestUsageLogFromService_UsersSeeRequestedReasoningEffortOnly
+--- PASS: TestUsageLogFromService_UsersSeeRequestedReasoningEffortOnly (0.00s)
+=== CONT  TestUsageLogFromService_KeepsUserBillingAndIPWithoutAdminCostFields
+--- PASS: TestUsageLogFromService_KeepsUserBillingAndIPWithoutAdminCostFields (0.00s)
+=== CONT  TestUsageLogFromService_PreservesNativeCompactionAndStream
+--- PASS: TestUsageLogFromService_PreservesNativeCompactionAndStream (0.00s)
+--- PASS: TestUsageLogFromService_OmitsUpstreamReasoningEffortWhenUnmapped (0.00s)
+=== CONT  TestUsageLogFromService_PrefersRequestTypeForLegacyFields
+--- PASS: TestUsageLogFromService_PrefersRequestTypeForLegacyFields (0.00s)
+=== CONT  TestUsageLogFromService_IncludesServiceTierForUserAndAdmin
+--- PASS: TestUsageLogFromService_IncludesServiceTierForUserAndAdmin (0.00s)
+=== CONT  TestUsageLogApplyResponseModel/falls_back_to_billing_model_when_requested_differs
+=== CONT  TestUsageLogApplyResponseModel/falls_back_to_upstream_model
+=== CONT  TestUsageLogApplyResponseModel/omitted_when_final_equals_requested
+--- PASS: TestUsageLogApplyResponseModel (0.00s)
+    --- PASS: TestUsageLogApplyResponseModel/prefers_upstream_response_model_and_hides_mapping_chain (0.00s)
+    --- PASS: TestUsageLogApplyResponseModel/falls_back_to_billing_model_when_requested_differs (0.00s)
+    --- PASS: TestUsageLogApplyResponseModel/falls_back_to_upstream_model (0.00s)
+    --- PASS: TestUsageLogApplyResponseModel/omitted_when_final_equals_requested (0.00s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/handler/dto	0.030s

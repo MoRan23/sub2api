@@ -1,0 +1,100 @@
+{
+  "paired_benchmarks": 101,
+  "repeat_candidates": [
+    {
+      "suite": "apicompat",
+      "name": "BenchmarkCodex0172StandaloneBridge/text64KiB/Messages",
+      "baseline": [
+        383711.0,
+        429919.0,
+        41.0
+      ],
+      "current": [
+        417934.0,
+        429479.0,
+        41.0
+      ],
+      "delta_pct": [
+        8.91895202378874,
+        -0.10234486031089896,
+        0.0
+      ]
+    },
+    {
+      "suite": "service",
+      "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_5/sparse",
+      "baseline": [
+        7715892.0,
+        26228334.0,
+        372.0
+      ],
+      "current": [
+        8394025.0,
+        26228902.0,
+        374.0
+      ],
+      "delta_pct": [
+        8.788782943047924,
+        0.002165596945657988,
+        0.5376344086021501
+      ]
+    },
+    {
+      "suite": "service",
+      "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_5/sparse",
+      "baseline": [
+        7923939.0,
+        26268992.0,
+        380.0
+      ],
+      "current": [
+        8334414.0,
+        26269448.0,
+        381.0
+      ],
+      "delta_pct": [
+        5.180188792467999,
+        0.0017358869346839612,
+        0.2631578947368318
+      ]
+    },
+    {
+      "suite": "service",
+      "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse",
+      "baseline": [
+        11139397.0,
+        41956299.0,
+        87.0
+      ],
+      "current": [
+        12267732.0,
+        41956552.0,
+        88.0
+      ],
+      "delta_pct": [
+        10.129228718574268,
+        0.0006030083826047417,
+        1.1494252873563315
+      ]
+    },
+    {
+      "suite": "service",
+      "name": "BenchmarkContentModerationInputCPU/1MiB/image/shared",
+      "baseline": [
+        1540498.0,
+        1060704.0,
+        20.0
+      ],
+      "current": [
+        1668306.0,
+        1060704.0,
+        20.0
+      ],
+      "delta_pct": [
+        8.296537872817744,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+2026/11/30 07:16:56 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkCodex0169Compatibility/normalize/65536-2         	    8670	     46116 ns/op	1426.16 MB/s	    9708 B/op	     165 allocs/op
+BenchmarkCodex0169Compatibility/fingerprint/65536-2       	    7221	     46565 ns/op	1412.40 MB/s	    8330 B/op	     156 allocs/op
+BenchmarkCodex0169Compatibility/normalize/1048576-2       	     796	    436225 ns/op	2404.28 MB/s	    9705 B/op	     165 allocs/op
+BenchmarkCodex0169Compatibility/fingerprint/1048576-2     	     709	    444496 ns/op	2359.54 MB/s	    8328 B/op	     156 allocs/op
+BenchmarkCodex0169Compatibility/normalize/8388608-2       	     100	   3576985 ns/op	2345.23 MB/s	    9766 B/op	     165 allocs/op
+BenchmarkCodex0169Compatibility/fingerprint/8388608-2     	      92	   4001662 ns/op	2096.34 MB/s	    8389 B/op	     156 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/text/legacy-2     	      10	  31006746 ns/op	  33.82 MB/s	26841323 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/text/shared-2     	      58	   7407175 ns/op	 141.57 MB/s	 9282529 B/op	      12 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/image/legacy-2    	      15	  21114441 ns/op	  49.67 MB/s	10568754 B/op	      50 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/image/shared-2    	     220	   1668306 ns/op	 628.62 MB/s	 1060704 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/tool_tail/legacy-2         	     198	   1887882 ns/op	 555.47 MB/s	 2114016 B/op	       6 allocs/op
+BenchmarkContentModerationInputCPU/1MiB/tool_tail/shared-2         	     580	    624441 ns/op	1679.36 MB/s	     944 B/op	       2 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/text/legacy-2              	       2	 224006410 ns/op	  37.45 MB/s	214323424 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/text/shared-2              	       6	  54877207 ns/op	 152.86 MB/s	73999328 B/op	      12 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/image/legacy-2             	       2	 150186710 ns/op	  55.86 MB/s	83969612 B/op	      54 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/image/shared-2             	      25	  13134752 ns/op	 638.67 MB/s	 8400736 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/tool_tail/legacy-2         	      22	  14798921 ns/op	 566.84 MB/s	16794080 B/op	       6 allocs/op
+BenchmarkContentModerationInputCPU/8MiB/tool_tail/shared-2         	      76	   5522535 ns/op	1518.99 MB/s	     944 B/op	       2 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/text/legacy-2             	       1	 775582156 ns/op	  43.26 MB/s	857207008 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/text/shared-2             	       2	 207605696 ns/op	 161.63 MB/s	295920608 B/op	      12 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/image/legacy-2            	       1	 523288901 ns/op	  64.12 MB/s	335627752 B/op	      51 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/image/shared-2            	       7	  45664615 ns/op	 734.80 MB/s	33566560 B/op	      20 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/tool_tail/legacy-2        	       7	  49071066 ns/op	 683.79 MB/s	67125728 B/op	       6 allocs/op
+BenchmarkContentModerationInputCPU/32MiB/tool_tail/shared-2        	      18	  20238165 ns/op	1657.98 MB/s	     944 B/op	       2 allocs/op
+BenchmarkCodex0172TraceProjection/absent-2                         	13008727	        28.31 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCodex0172TraceProjection/valid-2                          	 2962021	       120.1 ns/op	      32 B/op	       2 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_1/legacy-2         	     166	   2163605 ns/op	 484.71 MB/s	 6469205 B/op	      95 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_1/sparse-2         	     208	   1655988 ns/op	 633.29 MB/s	 5245637 B/op	      74 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_5/legacy-2         	      31	  11181726 ns/op	 468.94 MB/s	32575652 B/op	     483 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_5/sparse-2         	      39	   8394025 ns/op	 624.68 MB/s	26229003 B/op	     374 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_15/legacy-2        	      10	  32558310 ns/op	 483.15 MB/s	97621224 B/op	    1448 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_15/sparse-2        	      14	  22451108 ns/op	 700.66 MB/s	78684515 B/op	    1114 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_1/legacy-2          	     147	   2379648 ns/op	 440.71 MB/s	 6498832 B/op	      98 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_1/sparse-2          	     184	   1849304 ns/op	 567.10 MB/s	 5253991 B/op	      76 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_5/legacy-2          	      31	  11159183 ns/op	 469.90 MB/s	32753362 B/op	     494 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_5/sparse-2          	      43	   8334414 ns/op	 629.16 MB/s	26269921 B/op	     383 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_15/legacy-2         	      10	  32471255 ns/op	 484.46 MB/s	96684807 B/op	    1455 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_15/sparse-2         	      14	  24727805 ns/op	 636.17 MB/s	78810797 B/op	    1153 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_1/legacy-2         	      20	  17337587 ns/op	 483.85 MB/s	54125910 B/op	     118 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_1/sparse-2         	      27	  11428291 ns/op	 734.03 MB/s	41948370 B/op	      87 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_5/legacy-2         	       4	  88605286 ns/op	 473.38 MB/s	268528926 B/op	     585 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_5/sparse-2         	       6	  55040959 ns/op	 762.05 MB/s	209741341 B/op	     437 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_15/legacy-2        	       2	 242915390 ns/op	 518.00 MB/s	788777624 B/op	    1674 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_15/sparse-2        	       2	 176400826 ns/op	 713.33 MB/s	629223868 B/op	    1311 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/legacy-2          	      21	  16434380 ns/op	 510.44 MB/s	52352558 B/op	     109 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse-2          	      33	  11401182 ns/op	 735.78 MB/s	41956552 B/op	      88 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_5/legacy-2          	       4	  81987044 ns/op	 511.59 MB/s	266464492 B/op	     563 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_5/sparse-2          	       6	  54526038 ns/op	 769.24 MB/s	209785076 B/op	     451 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_15/legacy-2         	       1	 345720711 ns/op	 363.97 MB/s	814088456 B/op	    1711 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_15/sparse-2         	       2	 165254037 ns/op	 761.44 MB/s	629347028 B/op	    1326 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/1_attempts/legacy-2              	      98	   4259310 ns/op	 246.30 MB/s	 6373411 B/op	     338 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/1_attempts/sources_only-2        	     262	   1461598 ns/op	 717.76 MB/s	 2128009 B/op	     167 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/5_attempts/legacy-2              	      15	  20321363 ns/op	 258.12 MB/s	31867117 B/op	    1692 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/5_attempts/sources_only-2        	      56	   6538843 ns/op	 802.19 MB/s	10640144 B/op	     838 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/8_attempts/legacy-2              	      10	  31844282 ns/op	 263.55 MB/s	50988133 B/op	    2714 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/8_attempts/sources_only-2        	      33	  10241631 ns/op	 819.46 MB/s	17024260 B/op	    1342 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/1_attempts/legacy-2              	      12	  27892419 ns/op	 300.77 MB/s	50414773 B/op	     348 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/1_attempts/sources_only-2        	      36	   9228528 ns/op	 909.04 MB/s	16808431 B/op	     170 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/5_attempts/legacy-2              	       3	 139335924 ns/op	 301.04 MB/s	252073258 B/op	    1736 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/5_attempts/sources_only-2        	       7	  46111616 ns/op	 909.65 MB/s	84042109 B/op	     852 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/8_attempts/legacy-2              	       2	 217722596 ns/op	 308.25 MB/s	403316916 B/op	    2776 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/8_attempts/sources_only-2        	       5	  73125643 ns/op	 917.77 MB/s	134467212 B/op	    1363 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/1_attempts/legacy-2             	       3	 111706899 ns/op	 300.38 MB/s	201409610 B/op	     347 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/1_attempts/sources_only-2       	       9	  35129837 ns/op	 955.17 MB/s	67140145 B/op	     171 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/5_attempts/legacy-2             	       1	 573988658 ns/op	 292.30 MB/s	1007046968 B/op	    1725 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/5_attempts/sources_only-2       	       2	 174787654 ns/op	 959.88 MB/s	335700008 B/op	     849 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/8_attempts/legacy-2             	       1	 864775401 ns/op	 310.42 MB/s	1611275864 B/op	    2766 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/8_attempts/sources_only-2       	       2	 283120664 ns/op	 948.15 MB/s	537120200 B/op	    1360 allocs/op
+BenchmarkOpenAIWSForwarderHotPath-2                                          	    4567	     72834 ns/op	   33181 B/op	     847 allocs/op
+BenchmarkOpenAIWSErrorEventFieldReuse-2                                      	  589490	       581.6 ns/op	     488 B/op	      13 allocs/op
+BenchmarkOpenAIWSPoolAcquire-2                                               	  304462	      1186 ns/op	     584 B/op	      10 allocs/op
+PASS

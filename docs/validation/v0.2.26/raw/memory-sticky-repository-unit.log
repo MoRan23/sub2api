@@ -1,0 +1,14 @@
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/missing_key_is_written
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/account_itself_only_refreshes
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/replaceable_account_is_replaced
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/third_account_is_left_alone
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/third_account_without_replaceables_is_left_alone
+--- PASS: TestGatewayCacheCompareAndBindSessionAccountID (0.02s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/missing_key_is_written (0.01s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/account_itself_only_refreshes (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/replaceable_account_is_replaced (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/third_account_is_left_alone (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/third_account_without_replaceables_is_left_alone (0.00s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/repository	0.064s

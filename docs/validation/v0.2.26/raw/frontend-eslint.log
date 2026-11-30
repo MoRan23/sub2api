@@ -1,0 +1,5 @@
+Execution metadata: FastCtx job j-hmin7d exited 0.
+Scope: 56 changed or untracked frontend/src TS/Vue files.
+Command: pnpm exec eslint "${lint_files[@]}"
+stdout/stderr: empty
+Full selection command is documented in ../frontend.md.

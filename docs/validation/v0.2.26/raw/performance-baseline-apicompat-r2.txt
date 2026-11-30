@@ -1,0 +1,13 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/pkg/apicompat
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkCodex0170ExistingChatBridge/64KiB-2         	     703	    508071 ns/op	 1271318 B/op	     161 allocs/op
+BenchmarkCodex0170ExistingChatBridge/1024KiB-2       	      46	   7727047 ns/op	18976294 B/op	     197 allocs/op
+BenchmarkCodex0172StandaloneBridge/text64KiB/Chat-2  	     685	    518937 ns/op	 1189531 B/op	      73 allocs/op
+BenchmarkCodex0172StandaloneBridge/text64KiB/Messages-2         	    1000	    362740 ns/op	  428986 B/op	      41 allocs/op
+BenchmarkCodex0172StandaloneBridge/text64KiB/MessagesWithPathMapping-2         	     532	    696511 ns/op	  646473 B/op	     100 allocs/op
+BenchmarkCodex0172StandaloneBridge/image256KiB/Chat-2                          	     145	   2479096 ns/op	 5641211 B/op	     146 allocs/op
+BenchmarkCodex0172StandaloneBridge/image256KiB/Messages-2                      	     211	   1702346 ns/op	 2276299 B/op	      72 allocs/op
+BenchmarkCodex0172StandaloneBridge/image256KiB/MessagesWithPathMapping-2       	     122	   2949736 ns/op	 3428408 B/op	     164 allocs/op
+PASS

@@ -1,0 +1,4 @@
+ok  	github.com/Wei-Shaw/sub2api/internal/pkg/openai	0.024s
+ok  	github.com/Wei-Shaw/sub2api/internal/pkg/apicompat	0.098s
+ok  	github.com/Wei-Shaw/sub2api/internal/pkg/codexcontext	0.009s
+ok  	github.com/Wei-Shaw/sub2api/internal/securityaudit	1.369s

@@ -1,0 +1,33 @@
+Summary excerpt from FastCtx j-b1j9jd (exit 0); asset inventory and long importer lists omitted.
+Command (frontend cwd): NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
+
+
+> sub2api-frontend@1.0.0 build C:\Users\Admin\.codex\worktrees\merge-upstream-v0-2-22\sub2api\frontend
+> pnpm run check:i18n && vue-tsc -b && vite build
+
+
+> sub2api-frontend@1.0.0 check:i18n C:\Users\Admin\.codex\worktrees\merge-upstream-v0-2-22\sub2api\frontend
+> vitest run src/i18n/__tests__/localeKeyCompleteness.spec.ts
+
+
+ RUN  v2.1.9 C:/Users/Admin/.codex/worktrees/merge-upstream-v0-2-22/sub2api/frontend
+
+ ✓ src/i18n/__tests__/localeKeyCompleteness.spec.ts (3 tests) 39ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  14:57:07
+   Duration  10.42s (transform 4.79s, setup 142ms, collect 8.33s, tests 39ms, environment 728ms, prepare 130ms)
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 11 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 1230 modules transformed.
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 18.40s

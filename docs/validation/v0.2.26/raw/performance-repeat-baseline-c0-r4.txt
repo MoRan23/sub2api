@@ -1,0 +1,6 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/pkg/apicompat
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkCodex0172StandaloneBridge/text64KiB/Messages-2         	    2005	    534292 ns/op	  429630 B/op	      41 allocs/op
+PASS

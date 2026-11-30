@@ -1,0 +1,69 @@
+2026/11/30 07:02:12 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestGetTodayStatsBatch_AttachesUpstreamErrorsWhenMonitoringEnabled
+--- PASS: TestGetTodayStatsBatch_AttachesUpstreamErrorsWhenMonitoringEnabled (0.00s)
+=== RUN   TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled
+=== RUN   TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled/unwired
+=== RUN   TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled/disabled
+--- PASS: TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled (0.00s)
+    --- PASS: TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled/unwired (0.00s)
+    --- PASS: TestGetTodayStatsBatch_OmitsUpstreamErrorsWhenMonitoringDisabled/disabled (0.00s)
+=== RUN   TestGetTodayStats_UpstreamErrorQueryFailureKeepsUsageStats
+2026/11/30 07:02:12 WARN account_today_upstream_errors_query_failed accounts=1 error=boom
+--- PASS: TestGetTodayStats_UpstreamErrorQueryFailureKeepsUsageStats (0.00s)
+=== RUN   TestGetAccountUsageStats_MergesDailyUpstreamErrors
+--- PASS: TestGetAccountUsageStats_MergesDailyUpstreamErrors (0.00s)
+=== RUN   TestGetAccountUsageStats_OmitsUpstreamErrorsWhenMonitoringDisabled
+--- PASS: TestGetAccountUsageStats_OmitsUpstreamErrorsWhenMonitoringDisabled (0.00s)
+=== RUN   TestChannelIsResponseModelExposed
+=== PAUSE TestChannelIsResponseModelExposed
+=== RUN   TestChannelService_ResponseModelExposedChannels
+=== PAUSE TestChannelService_ResponseModelExposedChannels
+=== RUN   TestUsageExportDownloadLeaseCloseAndCancellation
+=== RUN   TestUsageExportDownloadLeaseCloseAndCancellation/close
+=== RUN   TestUsageExportDownloadLeaseCloseAndCancellation/cancel
+=== RUN   TestUsageExportDownloadLeaseCloseAndCancellation/expired
+=== RUN   TestUsageExportDownloadLeaseCloseAndCancellation/renew-failed
+--- PASS: TestUsageExportDownloadLeaseCloseAndCancellation (0.01s)
+    --- PASS: TestUsageExportDownloadLeaseCloseAndCancellation/close (0.00s)
+    --- PASS: TestUsageExportDownloadLeaseCloseAndCancellation/cancel (0.00s)
+    --- PASS: TestUsageExportDownloadLeaseCloseAndCancellation/expired (0.00s)
+    --- PASS: TestUsageExportDownloadLeaseCloseAndCancellation/renew-failed (0.00s)
+=== RUN   TestUsageExportOwnerIsolation
+--- PASS: TestUsageExportOwnerIsolation (0.00s)
+=== RUN   TestUsageExportRawUserPasswordChangeRevokesOwner
+--- PASS: TestUsageExportRawUserPasswordChangeRevokesOwner (0.00s)
+=== RUN   TestUsageExportBoundedGeneration
+--- PASS: TestUsageExportBoundedGeneration (0.01s)
+=== RUN   TestUsageExportCancellationStopsQuery
+--- PASS: TestUsageExportCancellationStopsQuery (0.02s)
+=== RUN   TestUsageExportSizeLimitDoesNotProduceTruncatedSuccess
+--- PASS: TestUsageExportSizeLimitDoesNotProduceTruncatedSuccess (0.00s)
+=== RUN   TestUsageExportLostClaimDiscardsOwnFile
+--- PASS: TestUsageExportLostClaimDiscardsOwnFile (0.01s)
+=== RUN   TestUsageExportUncertainFinishRetainsPublishedFile
+2026/11/30 07:02:13 WARN usage export finish uncertain id=job error="connection closed during commit"
+--- PASS: TestUsageExportUncertainFinishRetainsPublishedFile (0.01s)
+=== RUN   TestUsageExportExpiredLeaseCannotStartWriting
+2026/11/30 07:02:13 WARN usage export failed id=expired error="context deadline exceeded"
+--- PASS: TestUsageExportExpiredLeaseCannotStartWriting (0.00s)
+=== RUN   TestUsageExportPreflightRejectsBeforeExactCount
+--- PASS: TestUsageExportPreflightRejectsBeforeExactCount (0.00s)
+=== RUN   TestUsageExportConcurrentCreateDoesNotRepeatCount
+--- PASS: TestUsageExportConcurrentCreateDoesNotRepeatCount (0.00s)
+=== RUN   TestUsageExportWriterStopsAfterCancellation
+--- PASS: TestUsageExportWriterStopsAfterCancellation (0.00s)
+=== RUN   TestUsageExportDownloadAuthorizesBeforeFileTransaction
+--- PASS: TestUsageExportDownloadAuthorizesBeforeFileTransaction (0.00s)
+=== RUN   TestUsageExportXLSXStreamsLiteralCells
+--- PASS: TestUsageExportXLSXStreamsLiteralCells (0.00s)
+=== RUN   TestUsageExportXLSXLimitsAndErrors
+--- PASS: TestUsageExportXLSXLimitsAndErrors (0.00s)
+=== RUN   TestUsageExportRowPreservesColumnsAndBilling
+--- PASS: TestUsageExportRowPreservesColumnsAndBilling (0.00s)
+=== RUN   TestUsageExportPrecisionMatchesBrowser
+--- PASS: TestUsageExportPrecisionMatchesBrowser (0.00s)
+=== CONT  TestChannelIsResponseModelExposed
+--- PASS: TestChannelIsResponseModelExposed (0.00s)
+=== CONT  TestChannelService_ResponseModelExposedChannels
+--- PASS: TestChannelService_ResponseModelExposedChannels (0.00s)
+PASS

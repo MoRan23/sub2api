@@ -1,0 +1,651 @@
+2026/11/30 07:07:34 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestResolveCompositeModelOwnershipKeepsProviderAccountsIsolated
+--- PASS: TestResolveCompositeModelOwnershipKeepsProviderAccountsIsolated (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipRequiresNonEmptyExactMappings
+--- PASS: TestResolveCompositeModelOwnershipRequiresNonEmptyExactMappings (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipAllowsSamePlatformAndRejectsCrossPlatformAliases
+--- PASS: TestResolveCompositeModelOwnershipAllowsSamePlatformAndRejectsCrossPlatformAliases (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipFlagsOpenAIGatewayOAuthClaimants
+--- PASS: TestResolveCompositeModelOwnershipFlagsOpenAIGatewayOAuthClaimants (0.00s)
+=== RUN   TestNewGatewayServiceWiresCompositeModelOwnershipResolver
+--- PASS: TestNewGatewayServiceWiresCompositeModelOwnershipResolver (0.00s)
+=== RUN   TestDetectModelPlatform
+=== RUN   TestDetectModelPlatform/claude
+=== RUN   TestDetectModelPlatform/anthropic_prefix
+=== RUN   TestDetectModelPlatform/gpt
+=== RUN   TestDetectModelPlatform/o_series
+=== RUN   TestDetectModelPlatform/embedding
+=== RUN   TestDetectModelPlatform/gemini
+=== RUN   TestDetectModelPlatform/gemini_models_prefix
+=== RUN   TestDetectModelPlatform/learnlm
+=== RUN   TestDetectModelPlatform/grok
+=== RUN   TestDetectModelPlatform/xai_prefix
+=== RUN   TestDetectModelPlatform/kimi
+=== RUN   TestDetectModelPlatform/kimi_code_bare_k3
+=== RUN   TestDetectModelPlatform/kimi_code_bare_k3_256k
+=== RUN   TestDetectModelPlatform/kimi_code_provider_prefix
+=== RUN   TestDetectModelPlatform/moonshot_prefix
+=== RUN   TestDetectModelPlatform/zhipu
+=== RUN   TestDetectModelPlatform/deepseek
+=== RUN   TestDetectModelPlatform/minimax
+=== RUN   TestDetectModelPlatform/minimax_prefix
+=== RUN   TestDetectModelPlatform/abab_legacy
+=== RUN   TestDetectModelPlatform/abab7_legacy
+=== RUN   TestDetectModelPlatform/jev
+=== RUN   TestDetectModelPlatform/typesafe_prefix
+=== RUN   TestDetectModelPlatform/abab_unrelated_namespace
+=== RUN   TestDetectModelPlatform/kimi_k31_pro
+=== RUN   TestDetectModelPlatform/kimi_k31_highspeed_qualified
+=== RUN   TestDetectModelPlatform/unknown_k31_alias
+=== RUN   TestDetectModelPlatform/unknown_k31_suffix
+=== RUN   TestDetectModelPlatform/unknown_k3_alias
+=== RUN   TestDetectModelPlatform/unknown
+--- PASS: TestDetectModelPlatform (0.01s)
+    --- PASS: TestDetectModelPlatform/claude (0.00s)
+    --- PASS: TestDetectModelPlatform/anthropic_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/gpt (0.00s)
+    --- PASS: TestDetectModelPlatform/o_series (0.00s)
+    --- PASS: TestDetectModelPlatform/embedding (0.00s)
+    --- PASS: TestDetectModelPlatform/gemini (0.00s)
+    --- PASS: TestDetectModelPlatform/gemini_models_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/learnlm (0.00s)
+    --- PASS: TestDetectModelPlatform/grok (0.00s)
+    --- PASS: TestDetectModelPlatform/xai_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi_code_bare_k3 (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi_code_bare_k3_256k (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi_code_provider_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/moonshot_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/zhipu (0.00s)
+    --- PASS: TestDetectModelPlatform/deepseek (0.00s)
+    --- PASS: TestDetectModelPlatform/minimax (0.00s)
+    --- PASS: TestDetectModelPlatform/minimax_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/abab_legacy (0.00s)
+    --- PASS: TestDetectModelPlatform/abab7_legacy (0.00s)
+    --- PASS: TestDetectModelPlatform/jev (0.00s)
+    --- PASS: TestDetectModelPlatform/typesafe_prefix (0.00s)
+    --- PASS: TestDetectModelPlatform/abab_unrelated_namespace (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi_k31_pro (0.00s)
+    --- PASS: TestDetectModelPlatform/kimi_k31_highspeed_qualified (0.00s)
+    --- PASS: TestDetectModelPlatform/unknown_k31_alias (0.00s)
+    --- PASS: TestDetectModelPlatform/unknown_k31_suffix (0.00s)
+    --- PASS: TestDetectModelPlatform/unknown_k3_alias (0.00s)
+    --- PASS: TestDetectModelPlatform/unknown (0.00s)
+=== RUN   TestQuotaPlatformCompositeUsesResolvedOrForceOnly
+--- PASS: TestQuotaPlatformCompositeUsesResolvedOrForceOnly (0.00s)
+=== RUN   TestCompositeGroupSchedulerHasAllCanonicalPlatformBuckets
+--- PASS: TestCompositeGroupSchedulerHasAllCanonicalPlatformBuckets (0.00s)
+=== RUN   TestCompositeConcretePlatformsIncludeCNProviders
+--- PASS: TestCompositeConcretePlatformsIncludeCNProviders (0.00s)
+=== RUN   TestFilterGrokFreeQuotaAccountsOnlyBlocksExplicitFreeOAuth
+2026/11/30 07:07:34 INFO grok_free_quota_soft_gate_blocked account_id=1 tokens=475000 gate_tokens=475000 limit_tokens=500000 window_hours=24
+--- PASS: TestFilterGrokFreeQuotaAccountsOnlyBlocksExplicitFreeOAuth (0.00s)
+=== RUN   TestFilterGrokFreeQuotaAccountsStatsFailureFailsOpen
+2026/11/30 07:07:34 WARN grok_free_quota_soft_gate_stats_failed account_count=1 window_hours=24 error="usage database unavailable"
+--- PASS: TestFilterGrokFreeQuotaAccountsStatsFailureFailsOpen (0.00s)
+=== RUN   TestFilterGrokFreeQuotaAccountsUnknownTierFailOpen
+--- PASS: TestFilterGrokFreeQuotaAccountsUnknownTierFailOpen (0.00s)
+=== RUN   TestFilterGrokFreeQuotaAccountsRecoversAfterRollingUsageFalls
+2026/11/30 07:07:34 INFO grok_free_quota_soft_gate_blocked account_id=1 tokens=490000 gate_tokens=475000 limit_tokens=500000 window_hours=24
+--- PASS: TestFilterGrokFreeQuotaAccountsRecoversAfterRollingUsageFalls (0.01s)
+=== RUN   TestResolveGrokFreeQuotaGateSettingsDefaultsToNinetyFivePercent
+--- PASS: TestResolveGrokFreeQuotaGateSettingsDefaultsToNinetyFivePercent (0.00s)
+=== RUN   TestIsExplicitGrokFreeOAuthAccount_OnlyExactFree
+=== PAUSE TestIsExplicitGrokFreeOAuthAccount_OnlyExactFree
+=== RUN   TestOpenAIAccountSchedulerLoadBalanceAppliesGrokFreeQuotaGate
+2026/11/30 07:07:34 INFO grok_free_quota_soft_gate_blocked account_id=1 tokens=480000 gate_tokens=475000 limit_tokens=500000 window_hours=24
+2026/11/30 07:07:34 INFO grok_free_quota_soft_gate_blocked account_id=1 tokens=480000 gate_tokens=475000 limit_tokens=500000 window_hours=24
+--- PASS: TestOpenAIAccountSchedulerLoadBalanceAppliesGrokFreeQuotaGate (0.01s)
+=== RUN   TestGrokFreeQuotaGateIsSchedulerOnlyAdminPathUnfiltered
+2026/11/30 07:07:34 INFO grok_free_quota_soft_gate_blocked account_id=9 tokens=500000 gate_tokens=475000 limit_tokens=500000 window_hours=24
+--- PASS: TestGrokFreeQuotaGateIsSchedulerOnlyAdminPathUnfiltered (0.01s)
+=== RUN   TestSweepGrokFreeQuotaGateCacheDropsStaleEntries
+--- PASS: TestSweepGrokFreeQuotaGateCacheDropsStaleEntries (0.00s)
+=== RUN   TestFilterGrokFreeQuotaAccountsEvictsDepartedAccounts
+--- PASS: TestFilterGrokFreeQuotaAccountsEvictsDepartedAccounts (0.01s)
+=== RUN   TestRefreshIfNeeded_Success
+--- PASS: TestRefreshIfNeeded_Success (0.00s)
+=== RUN   TestRefreshIfNeeded_UpdateCredentialsPreservesRateLimitState
+--- PASS: TestRefreshIfNeeded_UpdateCredentialsPreservesRateLimitState (0.00s)
+=== RUN   TestRefreshIfNeeded_LockHeld
+--- PASS: TestRefreshIfNeeded_LockHeld (0.00s)
+=== RUN   TestRefreshIfNeeded_LockErrorDegrades
+2026/11/30 07:07:34 WARN oauth_refresh_lock_failed_degraded account_id=3 cache_key=test:api:gemini error="redis down"
+--- PASS: TestRefreshIfNeeded_LockErrorDegrades (0.00s)
+=== RUN   TestRefreshIfNeeded_NoCacheNoLock
+--- PASS: TestRefreshIfNeeded_NoCacheNoLock (0.00s)
+=== RUN   TestRefreshIfNeeded_AlreadyRefreshed
+--- PASS: TestRefreshIfNeeded_AlreadyRefreshed (0.00s)
+=== RUN   TestRefreshIfNeeded_RefreshError
+--- PASS: TestRefreshIfNeeded_RefreshError (0.00s)
+=== RUN   TestRefreshIfNeeded_DBUpdateError
+2026/11/30 07:07:34 ERROR oauth_refresh_update_failed account_id=7 error="db connection lost"
+--- PASS: TestRefreshIfNeeded_DBUpdateError (0.00s)
+=== RUN   TestRefreshIfNeeded_GrokSuccessCASLetsConcurrentReauthorizationWin
+2026/11/30 07:07:34 INFO oauth_refresh_success_cas_skipped_stale_credentials account_id=70 platform=grok
+--- PASS: TestRefreshIfNeeded_GrokSuccessCASLetsConcurrentReauthorizationWin (0.00s)
+=== RUN   TestRefreshIfNeeded_GrokSuccessPersistenceFailureIsProviderContainment
+2026/11/30 07:07:34 ERROR oauth_refresh_update_failed account_id=71 platform=grok error="database unavailable"
+--- PASS: TestRefreshIfNeeded_GrokSuccessPersistenceFailureIsProviderContainment (0.00s)
+=== RUN   TestRefreshIfNeeded_GrokSuccessDurableRereadFailureIsProviderContainment
+--- PASS: TestRefreshIfNeeded_GrokSuccessDurableRereadFailureIsProviderContainment (0.00s)
+=== RUN   TestRefreshIfNeeded_DBRereadFails
+--- PASS: TestRefreshIfNeeded_DBRereadFails (0.00s)
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadNilFailsClosed
+--- PASS: TestRefreshIfNeeded_RequestPathDBRereadNilFailsClosed (0.00s)
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadInactiveFailsClosed
+--- PASS: TestRefreshIfNeeded_RequestPathDBRereadInactiveFailsClosed (0.00s)
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract/platform_changed
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract/type_changed
+--- PASS: TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract (0.00s)
+    --- PASS: TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract/platform_changed (0.00s)
+    --- PASS: TestRefreshIfNeeded_RequestPathDBRereadRevalidatesExecutorContract/type_changed (0.00s)
+=== RUN   TestRefreshIfNeeded_LocalLockWaitHonorsContext
+--- PASS: TestRefreshIfNeeded_LocalLockWaitHonorsContext (0.02s)
+=== RUN   TestRefreshIfNeeded_ReleasesDistributedLockAfterParentCancellation
+--- PASS: TestRefreshIfNeeded_ReleasesDistributedLockAfterParentCancellation (0.00s)
+=== RUN   TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh
+=== RUN   TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh/converted_to_API_key
+=== RUN   TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh/disabled
+--- PASS: TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh (0.00s)
+    --- PASS: TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh/converted_to_API_key (0.00s)
+    --- PASS: TestRefreshIfNeeded_RevalidatesFreshAccountBeforeRefresh/disabled (0.00s)
+=== RUN   TestRefreshIfNeeded_RequestPathDBRereadMissingGrokRefreshCredentialReturnsPermanentSignal
+--- PASS: TestRefreshIfNeeded_RequestPathDBRereadMissingGrokRefreshCredentialReturnsPermanentSignal (0.00s)
+=== RUN   TestRefreshIfNeeded_LateSuccessAfterDeadlineDoesNotPersist
+--- PASS: TestRefreshIfNeeded_LateSuccessAfterDeadlineDoesNotPersist (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAIEnrichmentTimeoutKeepsRotatedCredentials
+2026/11/30 07:07:34 WARN chatgpt_account_check_request_error error="context deadline exceeded"
+2026/11/30 07:07:34 WARN openai_privacy_request_error error="context deadline exceeded"
+--- PASS: TestRefreshIfNeeded_OpenAIEnrichmentTimeoutKeepsRotatedCredentials (0.02s)
+=== RUN   TestRefreshIfNeeded_OpenAILockLeaseReservesPersistenceBudget
+--- PASS: TestRefreshIfNeeded_OpenAILockLeaseReservesPersistenceBudget (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken
+=== RUN   TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken/1s
+=== RUN   TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken/19s
+--- PASS: TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken/1s (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAIShortLockLeaseDoesNotConsumeRefreshToken/19s (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext
+=== RUN   TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext/deadline
+=== RUN   TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext/parent_cancellation
+--- PASS: TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext (0.01s)
+    --- PASS: TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext/deadline (0.01s)
+    --- PASS: TestRefreshIfNeeded_OpenAILateSuccessPersistsWithBoundedContext/parent_cancellation (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAICASKeepsConcurrentReauthorization
+--- PASS: TestRefreshIfNeeded_OpenAICASKeepsConcurrentReauthorization (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider
+=== RUN   TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider/CAS_write
+=== RUN   TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider/durable_reread
+--- PASS: TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider/CAS_write (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAIPersistenceFailureContainsProvider/durable_reread (0.00s)
+=== RUN   TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist
+=== RUN   TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist/<nil>
+=== RUN   TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist/token_endpoint_failed
+--- PASS: TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist/<nil> (0.00s)
+    --- PASS: TestRefreshIfNeeded_OpenAICanceledWithoutSuccessfulCredentialsDoesNotPersist/token_endpoint_failed (0.00s)
+=== RUN   TestRefreshIfNeeded_NilCredentials
+--- PASS: TestRefreshIfNeeded_NilCredentials (0.00s)
+=== RUN   TestMergeCredentials_Basic
+--- PASS: TestMergeCredentials_Basic (0.00s)
+=== RUN   TestMergeCredentials_NilNew
+--- PASS: TestMergeCredentials_NilNew (0.00s)
+=== RUN   TestMergeCredentials_NilOld
+--- PASS: TestMergeCredentials_NilOld (0.00s)
+=== RUN   TestMergeCredentials_BothNil
+--- PASS: TestMergeCredentials_BothNil (0.00s)
+=== RUN   TestMergeCredentials_NewOverridesOld
+--- PASS: TestMergeCredentials_NewOverridesOld (0.00s)
+=== RUN   TestBuildClaudeAccountCredentials_Full
+--- PASS: TestBuildClaudeAccountCredentials_Full (0.00s)
+=== RUN   TestBuildClaudeAccountCredentials_Minimal
+--- PASS: TestBuildClaudeAccountCredentials_Minimal (0.00s)
+=== RUN   TestRefreshIfNeeded_InvalidGrantRaceRecovered
+2026/11/30 07:07:34 INFO oauth_refresh_race_recovered account_id=10 platform=anthropic
+--- PASS: TestRefreshIfNeeded_InvalidGrantRaceRecovered (0.00s)
+=== RUN   TestRefreshIfNeeded_InvalidGrantGenuine
+--- PASS: TestRefreshIfNeeded_InvalidGrantGenuine (0.00s)
+=== RUN   TestRefreshIfNeeded_InvalidGrantDBRereadFailsOnRecovery
+--- PASS: TestRefreshIfNeeded_InvalidGrantDBRereadFailsOnRecovery (0.00s)
+=== RUN   TestRefreshIfNeeded_LocalMutexSerializesConcurrent
+--- PASS: TestRefreshIfNeeded_LocalMutexSerializesConcurrent (0.05s)
+=== RUN   TestRefreshIfNeeded_LocalLockWaitHonorsContextCancellation
+2026/11/30 07:07:34 INFO oauth_refresh_success_cas_skipped_stale_credentials account_id=21 platform=grok
+--- PASS: TestRefreshIfNeeded_LocalLockWaitHonorsContextCancellation (0.03s)
+=== RUN   TestRefreshIfNeeded_ReleasesDistributedLockWithCleanupContext
+--- PASS: TestRefreshIfNeeded_ReleasesDistributedLockWithCleanupContext (0.00s)
+=== RUN   TestNewOAuthRefreshAPI_DefaultTTL
+--- PASS: TestNewOAuthRefreshAPI_DefaultTTL (0.00s)
+=== RUN   TestNewOAuthRefreshAPI_CustomTTL
+--- PASS: TestNewOAuthRefreshAPI_CustomTTL (0.00s)
+=== RUN   TestNewOAuthRefreshAPI_ZeroTTLUsesDefault
+--- PASS: TestNewOAuthRefreshAPI_ZeroTTLUsesDefault (0.00s)
+=== RUN   TestIsInvalidGrantError
+--- PASS: TestIsInvalidGrantError (0.00s)
+=== RUN   TestBackgroundRefreshPolicy_DefaultSkips
+--- PASS: TestBackgroundRefreshPolicy_DefaultSkips (0.00s)
+=== RUN   TestBackgroundRefreshPolicy_SuccessOverride
+--- PASS: TestBackgroundRefreshPolicy_SuccessOverride (0.00s)
+=== RUN   TestClaudeProviderRefreshPolicy
+--- PASS: TestClaudeProviderRefreshPolicy (0.00s)
+=== RUN   TestOpenAIProviderRefreshPolicy
+--- PASS: TestOpenAIProviderRefreshPolicy (0.00s)
+=== RUN   TestGeminiProviderRefreshPolicy
+--- PASS: TestGeminiProviderRefreshPolicy (0.00s)
+=== RUN   TestAntigravityProviderRefreshPolicy
+--- PASS: TestAntigravityProviderRefreshPolicy (0.00s)
+=== RUN   TestPricingSchedulerBlankRemoteURLDoesNotStart
+2026/11/30 07:07:34 [Pricing] Remote sync disabled: pricing remote URL is empty
+2026/11/30 07:07:34 [Pricing] Service stopped
+--- PASS: TestPricingSchedulerBlankRemoteURLDoesNotStart (0.00s)
+=== RUN   TestPricingNonEmptyInvalidRemoteURLStillReturnsValidationError
+--- PASS: TestPricingNonEmptyInvalidRemoteURLStillReturnsValidationError (0.00s)
+=== RUN   TestParsePricingData_ParsesPriorityAndServiceTierFields
+--- PASS: TestParsePricingData_ParsesPriorityAndServiceTierFields (0.00s)
+=== RUN   TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext
+=== RUN   TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/standard
+=== RUN   TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/fast
+=== RUN   TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/flex
+--- PASS: TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext (0.00s)
+    --- PASS: TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/standard (0.00s)
+    --- PASS: TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/fast (0.00s)
+    --- PASS: TestBillingServiceGPT6AstraUsesOfficialPricingAcrossTiersAndLongContext/flex (0.00s)
+=== RUN   TestGPT6AstraDedicatedFallbacksUseOfficialRates
+=== RUN   TestGPT6AstraDedicatedFallbacksUseOfficialRates/pricing_service
+=== RUN   TestGPT6AstraDedicatedFallbacksUseOfficialRates/billing_service
+2026/11/30 07:07:35 [Billing] Using fallback pricing for model: gpt-6-astra
+--- PASS: TestGPT6AstraDedicatedFallbacksUseOfficialRates (0.00s)
+    --- PASS: TestGPT6AstraDedicatedFallbacksUseOfficialRates/pricing_service (0.00s)
+    --- PASS: TestGPT6AstraDedicatedFallbacksUseOfficialRates/billing_service (0.00s)
+=== RUN   TestPricingServiceBareGPT6AliasUsesAstra
+--- PASS: TestPricingServiceBareGPT6AliasUsesAstra (0.00s)
+=== RUN   TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier
+=== RUN   TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-sol
+=== RUN   TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-terra
+=== RUN   TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-luna
+--- PASS: TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier (0.00s)
+    --- PASS: TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-sol (0.00s)
+    --- PASS: TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-terra (0.00s)
+    --- PASS: TestBillingService_GPT56CacheWritePricingUsesOfficialMultiplier/gpt-5.6-luna (0.00s)
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/standard
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/priority
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/flex
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/standard
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/priority
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/flex
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/standard
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/priority
+=== RUN   TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/flex
+--- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers (0.01s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/standard (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/priority (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-sol/flex (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/standard (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/priority (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-terra/flex (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/standard (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/priority (0.00s)
+    --- PASS: TestBillingService_GPT56UsesLongContextPricingAcrossModelsAndTiers/gpt-5.6-luna/flex (0.00s)
+=== RUN   TestBillingService_GPT56LongContextBoundaryIsExclusive
+--- PASS: TestBillingService_GPT56LongContextBoundaryIsExclusive (0.00s)
+=== RUN   TestPricingService_BareGPT56AliasDeterministicallyUsesSol
+--- PASS: TestPricingService_BareGPT56AliasDeterministicallyUsesSol (0.00s)
+=== RUN   TestPricingService_ProbeDefaultDoesNotChangeLegacyFallback
+2026/11/30 07:07:35 [Pricing] OpenAI fallback to default model gpt-unlisted -> gpt-5.4
+--- PASS: TestPricingService_ProbeDefaultDoesNotChangeLegacyFallback (0.00s)
+=== RUN   TestDefaultPricingIncludesOfficialGPT56Rates
+=== RUN   TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-sol
+=== RUN   TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-terra
+=== RUN   TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-luna
+--- PASS: TestDefaultPricingIncludesOfficialGPT56Rates (0.01s)
+    --- PASS: TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-sol (0.00s)
+    --- PASS: TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-terra (0.00s)
+    --- PASS: TestDefaultPricingIncludesOfficialGPT56Rates/gpt-5.6-luna (0.00s)
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-sol/pricing_service
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-sol/billing_service
+2026/11/30 07:07:35 [Billing] Using fallback pricing for model: gpt-5.6-sol
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-terra/pricing_service
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-terra/billing_service
+2026/11/30 07:07:35 [Billing] Using fallback pricing for model: gpt-5.6-terra
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-luna/pricing_service
+=== RUN   TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-luna/billing_service
+2026/11/30 07:07:35 [Billing] Using fallback pricing for model: gpt-5.6-luna
+--- PASS: TestGPT56DedicatedFallbacksUseOfficialRates (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-sol/pricing_service (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-sol/billing_service (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-terra/pricing_service (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-terra/billing_service (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-luna/pricing_service (0.00s)
+    --- PASS: TestGPT56DedicatedFallbacksUseOfficialRates/gpt-5.6-luna/billing_service (0.00s)
+=== RUN   TestParsePricingData_KeepsImageOnlyPricing
+--- PASS: TestParsePricingData_KeepsImageOnlyPricing (0.00s)
+=== RUN   TestBillingService_GetModelPricing_FailsClosedForImageOnlyEntries
+--- PASS: TestBillingService_GetModelPricing_FailsClosedForImageOnlyEntries (0.00s)
+=== RUN   TestPricingService_MergesFallbackOnlyModels
+2026/11/30 07:07:35 [Pricing] Merged 1 fallback-only models
+--- PASS: TestPricingService_MergesFallbackOnlyModels (0.00s)
+=== RUN   TestGetModelPricing_Gpt53CodexSparkUsesGpt51CodexPricing
+2026/11/30 07:07:35 [Pricing][SparkBilling] gpt-5.3-codex-spark -> gpt-5.1-codex billing
+--- PASS: TestGetModelPricing_Gpt53CodexSparkUsesGpt51CodexPricing (0.00s)
+=== RUN   TestGetModelPricing_Gpt53CodexFallbackStillUsesGpt52Codex
+--- PASS: TestGetModelPricing_Gpt53CodexFallbackStillUsesGpt52Codex (0.00s)
+=== RUN   TestGetModelPricing_OpenAIFallbackMatchedLoggedAsInfo
+{"level":"INFO","time":"2026-11-30T07:07:35.039Z","msg":"[Pricing] OpenAI fallback matched gpt-5.3-codex -> gpt-5.2-codex","service":"sub2api","env":"test","component":"service.pricing"}
+--- PASS: TestGetModelPricing_OpenAIFallbackMatchedLoggedAsInfo (0.00s)
+=== RUN   TestGetModelPricing_Gpt54UsesStaticFallbackWhenRemoteMissing
+{"level":"INFO","time":"2026-11-30T07:07:35.041Z","msg":"[Pricing] OpenAI fallback matched gpt-5.4 -> gpt-5.4(static)","service":"sub2api","env":"test","component":"service.pricing"}
+--- PASS: TestGetModelPricing_Gpt54UsesStaticFallbackWhenRemoteMissing (0.00s)
+=== RUN   TestGetModelPricing_OpenAICompactAliasUsesStaticFallback
+{"level":"INFO","time":"2026-11-30T07:07:35.042Z","msg":"[Pricing] OpenAI fallback matched gpt-5.5 -> gpt-5.4(static)","service":"sub2api","env":"test","component":"service.pricing"}
+--- PASS: TestGetModelPricing_OpenAICompactAliasUsesStaticFallback (0.00s)
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-high
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-low
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-medium
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-tiered
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-high
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-low
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-medium
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-tiered
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-high
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-low
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-medium
+=== RUN   TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-tiered
+--- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing (0.01s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-high (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-low (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-medium (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.6-flash-tiered (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-high (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-low (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-medium (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.7-flash-tiered (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-high (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-low (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-medium (0.00s)
+    --- PASS: TestPricingService_GeminiFlashThinkingTiersUseBasePricing/gemini-3.8-flash-tiered (0.00s)
+=== RUN   TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence
+=== RUN   TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.6-flash
+=== RUN   TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.7-flash
+=== RUN   TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.8-flash
+--- PASS: TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence (0.00s)
+    --- PASS: TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.6-flash (0.00s)
+    --- PASS: TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.7-flash (0.00s)
+    --- PASS: TestPricingService_GeminiFlashTierSpecificPricingTakesPrecedence/gemini-3.8-flash (0.00s)
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash
+{"level":"WARN","time":"2026-11-30T07:07:35.053Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.6-flash","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-high
+{"level":"WARN","time":"2026-11-30T07:07:35.054Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.6-flash-high","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-low
+{"level":"WARN","time":"2026-11-30T07:07:35.055Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.6-flash-low","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-medium
+{"level":"WARN","time":"2026-11-30T07:07:35.056Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.6-flash-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-tiered
+{"level":"WARN","time":"2026-11-30T07:07:35.057Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.6-flash-tiered","service":"sub2api","env":"test","legacy_stdlog":true}
+--- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable (0.00s)
+    --- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash (0.00s)
+    --- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-high (0.00s)
+    --- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-low (0.00s)
+    --- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-medium (0.00s)
+    --- PASS: TestBillingService_Gemini36FlashThinkingTierFallbacksAreBillable/gemini-3.6-flash-tiered (0.00s)
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-high
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-low
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-medium
+=== RUN   TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-tiered
+--- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing (0.00s)
+    --- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash (0.00s)
+    --- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-high (0.00s)
+    --- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-low (0.00s)
+    --- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-medium (0.00s)
+    --- PASS: TestPricingService_Gemini37FlashThinkingTiersUseBasePricing/gemini-3.7-flash-tiered (0.00s)
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash
+{"level":"WARN","time":"2026-11-30T07:07:35.063Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.7-flash","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-high
+{"level":"WARN","time":"2026-11-30T07:07:35.064Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.7-flash-high","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-low
+{"level":"WARN","time":"2026-11-30T07:07:35.065Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.7-flash-low","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-medium
+{"level":"WARN","time":"2026-11-30T07:07:35.068Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.7-flash-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-tiered
+{"level":"WARN","time":"2026-11-30T07:07:35.069Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.7-flash-tiered","service":"sub2api","env":"test","legacy_stdlog":true}
+--- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable (0.01s)
+    --- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash (0.00s)
+    --- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-high (0.00s)
+    --- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-low (0.00s)
+    --- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-medium (0.00s)
+    --- PASS: TestBillingService_Gemini37FlashThinkingTierFallbacksAreBillable/gemini-3.7-flash-tiered (0.00s)
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-high
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-low
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-medium
+=== RUN   TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-tiered
+--- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing (0.00s)
+    --- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash (0.00s)
+    --- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-high (0.00s)
+    --- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-low (0.00s)
+    --- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-medium (0.00s)
+    --- PASS: TestPricingService_Gemini38FlashThinkingTiersUseBasePricing/gemini-3.8-flash-tiered (0.00s)
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash
+{"level":"WARN","time":"2026-11-30T07:07:35.074Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.8-flash","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-high
+{"level":"WARN","time":"2026-11-30T07:07:35.075Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.8-flash-high","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-low
+{"level":"WARN","time":"2026-11-30T07:07:35.076Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.8-flash-low","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-medium
+{"level":"WARN","time":"2026-11-30T07:07:35.076Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.8-flash-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-tiered
+{"level":"WARN","time":"2026-11-30T07:07:35.077Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-3.8-flash-tiered","service":"sub2api","env":"test","legacy_stdlog":true}
+--- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable (0.00s)
+    --- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash (0.00s)
+    --- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-high (0.00s)
+    --- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-low (0.00s)
+    --- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-medium (0.00s)
+    --- PASS: TestBillingService_Gemini38FlashThinkingTierFallbacksAreBillable/gemini-3.8-flash-tiered (0.00s)
+=== RUN   TestDefaultPricingIncludesGemini36FlashRates
+=== RUN   TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash
+=== RUN   TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash-low
+=== RUN   TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash-high
+--- PASS: TestDefaultPricingIncludesGemini36FlashRates (0.01s)
+    --- PASS: TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash (0.00s)
+    --- PASS: TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash-low (0.00s)
+    --- PASS: TestDefaultPricingIncludesGemini36FlashRates/gemini-3.6-flash-high (0.00s)
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-high
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-low
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-medium
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/models/gemini-4-argon-high
+=== RUN   TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/projects/p/locations/global/publishers/google/models/gemini-4-argon
+--- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-high (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-low (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/gemini-4-argon-medium (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/models/gemini-4-argon-high (0.00s)
+    --- PASS: TestPricingService_Gemini4ArgonThinkingTiersUseBasePricing/projects/p/locations/global/publishers/google/models/gemini-4-argon (0.00s)
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon
+{"level":"WARN","time":"2026-11-30T07:07:35.091Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-high
+{"level":"WARN","time":"2026-11-30T07:07:35.091Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon-high","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-low
+{"level":"WARN","time":"2026-11-30T07:07:35.092Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon-low","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-medium
+{"level":"WARN","time":"2026-11-30T07:07:35.093Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/models/gemini-4-argon
+{"level":"WARN","time":"2026-11-30T07:07:35.094Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: models/gemini-4-argon","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-cyber-permissive
+{"level":"WARN","time":"2026-11-30T07:07:35.095Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon-cyber-permissive","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-cyber
+{"level":"WARN","time":"2026-11-30T07:07:35.096Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-argon-cyber","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4ArgonFallbacksAreBillable/publishers/google/models/gemini-4-argon-cyber-permissive
+{"level":"WARN","time":"2026-11-30T07:07:35.097Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: publishers/google/models/gemini-4-argon-cyber-permissive","service":"sub2api","env":"test","legacy_stdlog":true}
+--- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable (0.01s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-high (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-low (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-medium (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/models/gemini-4-argon (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-cyber-permissive (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/gemini-4-argon-cyber (0.00s)
+    --- PASS: TestBillingService_Gemini4ArgonFallbacksAreBillable/publishers/google/models/gemini-4-argon-cyber-permissive (0.00s)
+=== RUN   TestDefaultPricingIncludesGemini4ArgonRates
+=== RUN   TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon
+=== RUN   TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon-high
+=== RUN   TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon-cyber-permissive
+--- PASS: TestDefaultPricingIncludesGemini4ArgonRates (0.01s)
+    --- PASS: TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon (0.00s)
+    --- PASS: TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon-high (0.00s)
+    --- PASS: TestDefaultPricingIncludesGemini4ArgonRates/gemini-4-argon-cyber-permissive (0.00s)
+=== RUN   TestBillingService_Gemini4HydrogenFallbackIsBillable
+=== RUN   TestBillingService_Gemini4HydrogenFallbackIsBillable/gemini-4-hydrogen/
+{"level":"WARN","time":"2026-11-30T07:07:35.107Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: gemini-4-hydrogen","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4HydrogenFallbackIsBillable/models/gemini-4-hydrogen/
+{"level":"WARN","time":"2026-11-30T07:07:35.108Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: models/gemini-4-hydrogen","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4HydrogenFallbackIsBillable/projects/p/locations/global/publishers/google/models/gemini-4-hydrogen/
+{"level":"WARN","time":"2026-11-30T07:07:35.109Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: projects/p/locations/global/publishers/google/models/gemini-4-hydrogen","service":"sub2api","env":"test","legacy_stdlog":true}
+=== RUN   TestBillingService_Gemini4HydrogenFallbackIsBillable/gemini-4-hydrogen/priority
+--- PASS: TestBillingService_Gemini4HydrogenFallbackIsBillable (0.00s)
+    --- PASS: TestBillingService_Gemini4HydrogenFallbackIsBillable/gemini-4-hydrogen/ (0.00s)
+    --- PASS: TestBillingService_Gemini4HydrogenFallbackIsBillable/models/gemini-4-hydrogen/ (0.00s)
+    --- PASS: TestBillingService_Gemini4HydrogenFallbackIsBillable/projects/p/locations/global/publishers/google/models/gemini-4-hydrogen/ (0.00s)
+    --- PASS: TestBillingService_Gemini4HydrogenFallbackIsBillable/gemini-4-hydrogen/priority (0.00s)
+=== RUN   TestDefaultPricingIncludesGemini4HydrogenRates
+--- PASS: TestDefaultPricingIncludesGemini4HydrogenRates (0.01s)
+=== RUN   TestDefaultPricingIncludesGrok47FastRates
+=== RUN   TestDefaultPricingIncludesGrok47FastRates/grok-4.7-fast
+=== RUN   TestDefaultPricingIncludesGrok47FastRates/xai/grok-4.7-fast
+--- PASS: TestDefaultPricingIncludesGrok47FastRates (0.01s)
+    --- PASS: TestDefaultPricingIncludesGrok47FastRates/grok-4.7-fast (0.00s)
+    --- PASS: TestDefaultPricingIncludesGrok47FastRates/xai/grok-4.7-fast (0.00s)
+=== RUN   TestDefaultPricingUsesCurrentCodexAutoReviewBaseRates
+--- PASS: TestDefaultPricingUsesCurrentCodexAutoReviewBaseRates (0.01s)
+=== RUN   TestGetModelPricing_Gpt54MiniUsesDedicatedStaticFallbackWhenRemoteMissing
+{"level":"INFO","time":"2026-11-30T07:07:35.130Z","msg":"[Pricing] OpenAI fallback matched gpt-5.4-mini -> gpt-5.4-mini(static)","service":"sub2api","env":"test","component":"service.pricing"}
+--- PASS: TestGetModelPricing_Gpt54MiniUsesDedicatedStaticFallbackWhenRemoteMissing (0.00s)
+=== RUN   TestGetModelPricing_Gpt54NanoUsesDedicatedStaticFallbackWhenRemoteMissing
+{"level":"INFO","time":"2026-11-30T07:07:35.131Z","msg":"[Pricing] OpenAI fallback matched gpt-5.4-nano -> gpt-5.4-nano(static)","service":"sub2api","env":"test","component":"service.pricing"}
+--- PASS: TestGetModelPricing_Gpt54NanoUsesDedicatedStaticFallbackWhenRemoteMissing (0.00s)
+=== RUN   TestGetModelPricing_ImageModelDoesNotFallbackToTextModel
+{"level":"WARN","time":"2026-11-30T07:07:35.133Z","msg":"[Pricing] OpenAI image fallback matched gpt-image-3 -> gpt-image-2","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+--- PASS: TestGetModelPricing_ImageModelDoesNotFallbackToTextModel (0.00s)
+=== RUN   TestParsePricingData_PreservesPriorityAndServiceTierFields
+--- PASS: TestParsePricingData_PreservesPriorityAndServiceTierFields (0.00s)
+=== RUN   TestParsePricingData_PreservesServiceTierPriorityFields
+--- PASS: TestParsePricingData_PreservesServiceTierPriorityFields (0.00s)
+=== RUN   TestListModelNamesByProvider_ReturnsMatchingModels
+--- PASS: TestListModelNamesByProvider_ReturnsMatchingModels (0.00s)
+=== RUN   TestListModelNamesByProvider_CaseInsensitive
+--- PASS: TestListModelNamesByProvider_CaseInsensitive (0.00s)
+=== RUN   TestListModelNamesByProvider_NoMatch
+--- PASS: TestListModelNamesByProvider_NoMatch (0.00s)
+=== RUN   TestListModelNamesByProvider_EmptyCatalog
+--- PASS: TestListModelNamesByProvider_EmptyCatalog (0.00s)
+=== RUN   TestParsePricingData_DerivesLongContextFromAboveTierFields
+{"level":"WARN","time":"2026-11-30T07:07:35.139Z","msg":"[Pricing] Warning: 1 model(s) carry cache above-tier prices without a base cache price; that cache item bills at $0 until the catalog/override supplies the base: cache-only-above(cache_read_input_token_cost_above_272k_tokens)","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.140Z","msg":"[Pricing] Warning: 1 model(s) derive a one-sided long-context ladder (surcharge on only input or only output); base prices and above-tier prices likely come from different price versions: multi-threshold(input x2.00, output x1.00)","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+--- PASS: TestParsePricingData_DerivesLongContextFromAboveTierFields (0.00s)
+=== RUN   TestGetModelPricing_XAIThresholdInclusive
+--- PASS: TestGetModelPricing_XAIThresholdInclusive (0.00s)
+=== RUN   TestParsePricingData_ExplicitZeroThresholdDisablesLadder
+--- PASS: TestParsePricingData_ExplicitZeroThresholdDisablesLadder (0.00s)
+=== RUN   TestParsePricingData_WarnsOrphanCacheTierFields
+{"level":"WARN","time":"2026-11-30T07:07:35.144Z","msg":"[Pricing] Warning: 3 model(s) carry cache above-tier prices without a base cache price; that cache item bills at $0 until the catalog/override supplies the base: gemini-orphan(cache_creation_input_token_cost_above_200k_tokens), hourly-tier-orphan(cache_creation_input_token_cost_above_1hr_above_200k_tokens), priority-variant-orphan(cache_creation_input_token_cost_above_272k_tokens_priority)","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+--- PASS: TestParsePricingData_WarnsOrphanCacheTierFields (0.00s)
+=== RUN   TestParsePricingData_WarnsLopsidedLongContextLadder
+{"level":"WARN","time":"2026-11-30T07:07:35.146Z","msg":"[Pricing] Warning: 1 model(s) derive a one-sided long-context ladder (surcharge on only input or only output); base prices and above-tier prices likely come from different price versions: mixed-versions(input x1.60, output x1.00)","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+--- PASS: TestParsePricingData_WarnsLopsidedLongContextLadder (0.00s)
+=== RUN   TestDefaultCatalogSnapshot_CacheTierContract
+--- PASS: TestDefaultCatalogSnapshot_CacheTierContract (0.01s)
+=== RUN   TestCalculateCost_PartialLongContextMultiplierDefaultsToOne
+=== RUN   TestCalculateCost_PartialLongContextMultiplierDefaultsToOne/only_input_multiplier
+=== RUN   TestCalculateCost_PartialLongContextMultiplierDefaultsToOne/only_output_multiplier
+--- PASS: TestCalculateCost_PartialLongContextMultiplierDefaultsToOne (0.00s)
+    --- PASS: TestCalculateCost_PartialLongContextMultiplierDefaultsToOne/only_input_multiplier (0.00s)
+    --- PASS: TestCalculateCost_PartialLongContextMultiplierDefaultsToOne/only_output_multiplier (0.00s)
+=== RUN   TestCalculateCost_ClaudeSonnetCatalogLadderIsDataDriven
+--- PASS: TestCalculateCost_ClaudeSonnetCatalogLadderIsDataDriven (0.00s)
+=== RUN   TestPricingService_AntigravityClaude55TiersUseBaseModelPricing
+--- PASS: TestPricingService_AntigravityClaude55TiersUseBaseModelPricing (0.00s)
+=== RUN   TestBillingService_AntigravityClaude55TierFallbacksUseBaseRates
+{"level":"WARN","time":"2026-11-30T07:07:35.161Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-opus-5-5-high","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.161Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-opus-5-5","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.162Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-sonnet-5-5-high","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.162Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-sonnet-5-5","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.163Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-opus-5-5-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.163Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-sonnet-5-5-medium","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.163Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-opus-5-5-low","service":"sub2api","env":"test","legacy_stdlog":true}
+{"level":"WARN","time":"2026-11-30T07:07:35.164Z","logger":"stdlog","msg":"[Billing] Using fallback pricing for model: claude-sonnet-5-5-low","service":"sub2api","env":"test","legacy_stdlog":true}
+--- PASS: TestBillingService_AntigravityClaude55TierFallbacksUseBaseRates (0.00s)
+=== RUN   TestKimiK31BundledPricing
+{"level":"WARN","time":"2026-11-30T07:07:35.174Z","msg":"[Pricing] Merged 224 fallback-only models","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+=== RUN   TestKimiK31BundledPricing/k3.1-pro
+=== RUN   TestKimiK31BundledPricing/k3.1-pro-highspeed
+--- PASS: TestKimiK31BundledPricing (0.01s)
+    --- PASS: TestKimiK31BundledPricing/k3.1-pro (0.00s)
+    --- PASS: TestKimiK31BundledPricing/k3.1-pro-highspeed (0.00s)
+=== RUN   TestKimiK31RemotePricingOverridesBundledDefaults
+=== RUN   TestKimiK31RemotePricingOverridesBundledDefaults/k3.1-pro
+{"level":"WARN","time":"2026-11-30T07:07:35.185Z","msg":"[Pricing] Merged 223 fallback-only models","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+=== RUN   TestKimiK31RemotePricingOverridesBundledDefaults/k3.1-pro-highspeed
+{"level":"WARN","time":"2026-11-30T07:07:35.195Z","msg":"[Pricing] Merged 223 fallback-only models","service":"sub2api","env":"test","component":"service.pricing","legacy_printf":true}
+--- PASS: TestKimiK31RemotePricingOverridesBundledDefaults (0.02s)
+    --- PASS: TestKimiK31RemotePricingOverridesBundledDefaults/k3.1-pro (0.01s)
+    --- PASS: TestKimiK31RemotePricingOverridesBundledDefaults/k3.1-pro-highspeed (0.01s)
+=== RUN   TestHandleUpstreamError_ZhipuFrequency429UsesShortCooldown
+{"level":"INFO","time":"2026-11-30T07:07:35.197Z","logger":"slog","msg":"cn_coding_plan_frequency_429","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","handling":"short_429_cooldown"}
+{"level":"WARN","time":"2026-11-30T07:07:35.197Z","logger":"slog","msg":"rate_limit_429_fallback_used","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","reason":"no_reset_time","using_default":"5s"}
+--- PASS: TestHandleUpstreamError_ZhipuFrequency429UsesShortCooldown (0.00s)
+=== RUN   TestHandleUpstreamError_ZhipuOverload1305UsesShortCooldown
+{"level":"INFO","time":"2026-11-30T07:07:35.199Z","logger":"slog","msg":"cn_coding_plan_frequency_429","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","handling":"short_429_cooldown"}
+{"level":"WARN","time":"2026-11-30T07:07:35.199Z","logger":"slog","msg":"rate_limit_429_fallback_used","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","reason":"no_reset_time","using_default":"5s"}
+--- PASS: TestHandleUpstreamError_ZhipuOverload1305UsesShortCooldown (0.00s)
+=== RUN   TestHandleUpstreamError_ZhipuFrequency429WithExhaustedSnapshotKeepsWindowCooldown
+{"level":"INFO","time":"2026-11-30T07:07:35.201Z","logger":"slog","msg":"cn_coding_plan_rate_limited","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","reset_at":"2026-11-30T09:07:35.000Z"}
+--- PASS: TestHandleUpstreamError_ZhipuFrequency429WithExhaustedSnapshotKeepsWindowCooldown (0.00s)
+=== RUN   TestHandleUpstreamError_ZhipuQuotaWorded429KeepsWindowCooldown
+{"level":"INFO","time":"2026-11-30T07:07:35.202Z","logger":"slog","msg":"cn_coding_plan_rate_limited","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","reset_at":"2026-11-30T09:07:35.000Z"}
+--- PASS: TestHandleUpstreamError_ZhipuQuotaWorded429KeepsWindowCooldown (0.00s)
+=== RUN   TestHandleUpstreamError_ZhipuInsufficientBalance429StillTempUnschedulable
+{"level":"INFO","time":"2026-11-30T07:07:35.203Z","logger":"slog","msg":"cn_provider_insufficient_balance","service":"sub2api","env":"test","account_id":701,"platform":"zhipu","until":"2026-11-30T07:27:35.203Z"}
+--- PASS: TestHandleUpstreamError_ZhipuInsufficientBalance429StillTempUnschedulable (0.00s)
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/zhipu_frequency_wording
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/generic_too_many_requests
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/openai_style_rate_limit
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/quota_wording_wins
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/usage_limit_wording_wins
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/insufficient_balance_wins
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/unrelated_error
+=== RUN   TestCNProviderResponseIndicatesFrequencyLimit/empty_body
+--- PASS: TestCNProviderResponseIndicatesFrequencyLimit (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/zhipu_frequency_wording (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/generic_too_many_requests (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/openai_style_rate_limit (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/quota_wording_wins (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/usage_limit_wording_wins (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/insufficient_balance_wins (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/unrelated_error (0.00s)
+    --- PASS: TestCNProviderResponseIndicatesFrequencyLimit/empty_body (0.00s)
+=== RUN   TestCNProviderQuotaSnapshotNearExhausted
+--- PASS: TestCNProviderQuotaSnapshotNearExhausted (0.00s)
+=== CONT  TestIsExplicitGrokFreeOAuthAccount_OnlyExactFree
+--- PASS: TestIsExplicitGrokFreeOAuthAccount_OnlyExactFree (0.00s)
+PASS

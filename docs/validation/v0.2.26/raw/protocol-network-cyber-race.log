@@ -1,0 +1,418 @@
+2026/11/30 07:07:18 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestHandleUpstreamTransportError_TransientFailsOverWithoutEviction
+--- PASS: TestHandleUpstreamTransportError_TransientFailsOverWithoutEviction (0.00s)
+=== RUN   TestHandleUpstreamTransportError_AttributesEventTimeProxy
+=== RUN   TestHandleUpstreamTransportError_AttributesEventTimeProxy/managed_proxy
+=== RUN   TestHandleUpstreamTransportError_AttributesEventTimeProxy/direct
+--- PASS: TestHandleUpstreamTransportError_AttributesEventTimeProxy (0.00s)
+    --- PASS: TestHandleUpstreamTransportError_AttributesEventTimeProxy/managed_proxy (0.00s)
+    --- PASS: TestHandleUpstreamTransportError_AttributesEventTimeProxy/direct (0.00s)
+=== RUN   TestHandleUpstreamTransportError_ConnectionRefusedDoesNotCoolAccount
+--- PASS: TestHandleUpstreamTransportError_ConnectionRefusedDoesNotCoolAccount (0.00s)
+=== RUN   TestHandleUpstreamTransportError_ClientCanceledNoFailover
+--- PASS: TestHandleUpstreamTransportError_ClientCanceledNoFailover (0.00s)
+=== RUN   TestHandleUpstreamTransportError_UpstreamDeadlineStillFailsOver
+--- PASS: TestHandleUpstreamTransportError_UpstreamDeadlineStillFailsOver (0.00s)
+=== RUN   TestGeminiForwardNative_TransientTransportErrorFailsOverWithoutRetry
+--- PASS: TestGeminiForwardNative_TransientTransportErrorFailsOverWithoutRetry (0.00s)
+=== RUN   TestGeminiForwardNative_ConnectionRefusedDoesNotCoolAccount
+--- PASS: TestGeminiForwardNative_ConnectionRefusedDoesNotCoolAccount (0.00s)
+=== RUN   TestGeminiForwardNative_ClientCanceledReturnsOriginalError
+--- PASS: TestGeminiForwardNative_ClientCanceledReturnsOriginalError (0.00s)
+=== RUN   TestGeminiForwardNative_CountTokensTransportErrorFallsBackToEstimate
+--- PASS: TestGeminiForwardNative_CountTokensTransportErrorFallsBackToEstimate (0.00s)
+=== RUN   TestGeminiForward_TransportErrorFailsOverWithoutRetry
+--- PASS: TestGeminiForward_TransportErrorFailsOverWithoutRetry (0.00s)
+=== RUN   TestGeminiForwardAsChatCompletions_TransportErrorFailsOverWithoutRetry
+--- PASS: TestGeminiForwardAsChatCompletions_TransportErrorFailsOverWithoutRetry (0.00s)
+=== RUN   TestCodexEngineCyberPolicyContract
+=== RUN   TestCodexEngineCyberPolicyContract/HTTP_rejection
+=== RUN   TestCodexEngineCyberPolicyContract/intermediary_502_still_recognizes_exact_cyber_code
+=== RUN   TestCodexEngineCyberPolicyContract/failed_SSE_has_semantic_400_and_actual_usage
+=== RUN   TestCodexEngineCyberPolicyContract/bare_error_waits_for_authoritative_terminal_usage
+=== RUN   TestCodexEngineCyberPolicyContract/bare_error_EOF
+=== RUN   TestCodexEngineCyberPolicyContract/message_cannot_promote_native_error
+=== RUN   TestCodexEngineCyberPolicyContract/message_cannot_promote_streamed_native_error
+--- PASS: TestCodexEngineCyberPolicyContract (0.01s)
+    --- PASS: TestCodexEngineCyberPolicyContract/HTTP_rejection (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/intermediary_502_still_recognizes_exact_cyber_code (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/failed_SSE_has_semantic_400_and_actual_usage (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/bare_error_waits_for_authoritative_terminal_usage (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/bare_error_EOF (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/message_cannot_promote_native_error (0.00s)
+    --- PASS: TestCodexEngineCyberPolicyContract/message_cannot_promote_streamed_native_error (0.00s)
+=== RUN   TestCodexEngineCyberTerminalClosesBodyWithoutWaitingForEOF
+--- PASS: TestCodexEngineCyberTerminalClosesBodyWithoutWaitingForEOF (0.00s)
+=== RUN   TestMarkAndGetOpsCyberPolicy
+--- PASS: TestMarkAndGetOpsCyberPolicy (0.00s)
+=== RUN   TestMarkOpsCyberPolicyFirstWins
+--- PASS: TestMarkOpsCyberPolicyFirstWins (0.00s)
+=== RUN   TestMarkOpsCyberPolicyNilContext
+--- PASS: TestMarkOpsCyberPolicyNilContext (0.00s)
+=== RUN   TestClearOpsCyberPolicy_AllowsRemark
+--- PASS: TestClearOpsCyberPolicy_AllowsRemark (0.00s)
+=== RUN   TestDetectOpenAICyberPolicy
+=== RUN   TestDetectOpenAICyberPolicy/top-level_error
+=== RUN   TestDetectOpenAICyberPolicy/response-wrapped
+=== RUN   TestDetectOpenAICyberPolicy/case-insensitive
+=== RUN   TestDetectOpenAICyberPolicy/content_policy_not_cyber
+=== RUN   TestDetectOpenAICyberPolicy/safety_message_not_cyber
+=== RUN   TestDetectOpenAICyberPolicy/empty
+=== RUN   TestDetectOpenAICyberPolicy/upstream_error
+--- PASS: TestDetectOpenAICyberPolicy (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/top-level_error (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/response-wrapped (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/case-insensitive (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/content_policy_not_cyber (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/safety_message_not_cyber (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/empty (0.00s)
+    --- PASS: TestDetectOpenAICyberPolicy/upstream_error (0.00s)
+=== RUN   TestForwardAsChatCompletions_BufferedCyberPolicyNoFailover
+2026/11/30 07:07:18 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=39b3714ec0c6
+--- PASS: TestForwardAsChatCompletions_BufferedCyberPolicyNoFailover (0.01s)
+=== RUN   TestForwardAsChatCompletions_StreamCyberPolicyDropsResult
+2026/11/30 07:07:18 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=39b3714ec0c6
+--- PASS: TestForwardAsChatCompletions_StreamCyberPolicyDropsResult (0.01s)
+=== RUN   TestForwardAsAnthropic_BufferedCyberPolicyNoFailover
+2026/11/30 07:07:18 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=368da5e13230
+--- PASS: TestForwardAsAnthropic_BufferedCyberPolicyNoFailover (0.01s)
+=== RUN   TestForwardAsAnthropic_StreamCyberPolicyNoFailover
+2026/11/30 07:07:18 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=368da5e13230
+--- PASS: TestForwardAsAnthropic_StreamCyberPolicyNoFailover (0.01s)
+=== RUN   TestOpenAIPassthroughReadFailurePreservesTransportCause
+=== RUN   TestOpenAIPassthroughReadFailurePreservesTransportCause/unexpected_EOF
+=== RUN   TestOpenAIPassthroughReadFailurePreservesTransportCause/HTTP2_reset
+=== RUN   TestOpenAIPassthroughReadFailurePreservesTransportCause/protocol_error
+=== RUN   TestOpenAIPassthroughReadFailurePreservesTransportCause/after_output_does_not_replay
+2026/11/30 07:07:18 [OpenAI passthrough] 流读取异常中断: account=1 request_id=request-id err=unexpected EOF
+--- PASS: TestOpenAIPassthroughReadFailurePreservesTransportCause (0.00s)
+    --- PASS: TestOpenAIPassthroughReadFailurePreservesTransportCause/unexpected_EOF (0.00s)
+    --- PASS: TestOpenAIPassthroughReadFailurePreservesTransportCause/HTTP2_reset (0.00s)
+    --- PASS: TestOpenAIPassthroughReadFailurePreservesTransportCause/protocol_error (0.00s)
+    --- PASS: TestOpenAIPassthroughReadFailurePreservesTransportCause/after_output_does_not_replay (0.00s)
+=== RUN   TestResponsesSolToolsCapabilityFailover
+=== RUN   TestResponsesSolToolsCapabilityFailover/function/stream=false
+=== RUN   TestResponsesSolToolsCapabilityFailover/function/stream=true
+=== RUN   TestResponsesSolToolsCapabilityFailover/custom/stream=false
+=== RUN   TestResponsesSolToolsCapabilityFailover/custom/stream=true
+=== RUN   TestResponsesSolToolsCapabilityFailover/namespace/stream=false
+=== RUN   TestResponsesSolToolsCapabilityFailover/namespace/stream=true
+=== RUN   TestResponsesSolToolsCapabilityFailover/additional/stream=false
+=== RUN   TestResponsesSolToolsCapabilityFailover/additional/stream=true
+=== RUN   TestResponsesSolToolsCapabilityFailover/native/stream=false
+=== RUN   TestResponsesSolToolsCapabilityFailover/native/stream=true
+--- PASS: TestResponsesSolToolsCapabilityFailover (0.01s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/function/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/function/stream=true (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/custom/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/custom/stream=true (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/namespace/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/namespace/stream=true (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/additional/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/additional/stream=true (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/native/stream=false (0.00s)
+    --- PASS: TestResponsesSolToolsCapabilityFailover/native/stream=true (0.00s)
+=== RUN   TestResponsesInvalidReasoningDoesNotFailover
+=== RUN   TestResponsesInvalidReasoningDoesNotFailover/gpt-6.1-sol
+=== RUN   TestResponsesInvalidReasoningDoesNotFailover/gpt-6.1-terra
+--- PASS: TestResponsesInvalidReasoningDoesNotFailover (0.00s)
+    --- PASS: TestResponsesInvalidReasoningDoesNotFailover/gpt-6.1-sol (0.00s)
+    --- PASS: TestResponsesInvalidReasoningDoesNotFailover/gpt-6.1-terra (0.00s)
+=== RUN   TestResponsesTerraToolsCapabilityFailover
+--- PASS: TestResponsesTerraToolsCapabilityFailover (0.00s)
+=== RUN   TestResponsesSolToolsWithoutSelectorStillReturns400
+--- PASS: TestResponsesSolToolsWithoutSelectorStillReturns400 (0.00s)
+=== RUN   TestOpenAIStreamReadTransportClassification
+=== RUN   TestOpenAIStreamReadTransportClassification/TCP_EOF
+=== RUN   TestOpenAIStreamReadTransportClassification/HTTP2_reset
+=== RUN   TestOpenAIStreamReadTransportClassification/timeout
+=== RUN   TestOpenAIStreamReadTransportClassification/clean_missing_terminal
+=== RUN   TestOpenAIStreamReadTransportClassification/unknown_failure
+--- PASS: TestOpenAIStreamReadTransportClassification (0.00s)
+    --- PASS: TestOpenAIStreamReadTransportClassification/TCP_EOF (0.00s)
+    --- PASS: TestOpenAIStreamReadTransportClassification/HTTP2_reset (0.00s)
+    --- PASS: TestOpenAIStreamReadTransportClassification/timeout (0.00s)
+    --- PASS: TestOpenAIStreamReadTransportClassification/clean_missing_terminal (0.00s)
+    --- PASS: TestOpenAIStreamReadTransportClassification/unknown_failure (0.00s)
+=== RUN   TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown
+=== RUN   TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/network_reset
+=== RUN   TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/HTTP2_reset
+=== RUN   TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/integrity_failure_still_applies_rule
+2026/11/30 07:07:18 INFO account_temp_unschedulable account_id=77 until=2026-11-30T07:37:18.968Z rule_index=0 rule_scope=account status_code=502
+--- PASS: TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown (0.00s)
+    --- PASS: TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/network_reset (0.00s)
+    --- PASS: TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/HTTP2_reset (0.00s)
+    --- PASS: TestOpenAIImagesReadFailureDoesNotApplySynthetic502Cooldown/integrity_failure_still_applies_rule (0.00s)
+=== RUN   TestOpenAIStreamTransportFailoverSkipsAccountSideEffects
+--- PASS: TestOpenAIStreamTransportFailoverSkipsAccountSideEffects (0.00s)
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/dial_timeout
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/dial_EOF
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/real_HTTP_502
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/real_HTTP_429
+=== RUN   TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/unknown_dial_error
+--- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence (0.00s)
+    --- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/dial_timeout (0.00s)
+    --- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/dial_EOF (0.00s)
+    --- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/real_HTTP_502 (0.00s)
+    --- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/real_HTTP_429 (0.00s)
+    --- PASS: TestOpenAIWSTransportFailurePreservesHTTPHandshakeEvidence/unknown_dial_error (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=true
+--- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount (0.01s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=true (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=true
+--- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=true (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ProxyFailureDoesNotCoolAccount
+--- PASS: TestHandleOpenAIUpstreamTransportError_ProxyFailureDoesNotCoolAccount (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_TransientFailsOverWithoutEviction
+--- PASS: TestHandleOpenAIUpstreamTransportError_TransientFailsOverWithoutEviction (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ContextCanceled_NoFailoverNoEviction
+--- PASS: TestHandleOpenAIUpstreamTransportError_ContextCanceled_NoFailoverNoEviction (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_WrappedContextCanceled_NoFailover
+--- PASS: TestHandleOpenAIUpstreamTransportError_WrappedContextCanceled_NoFailover (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_DeadlineExceeded_StillFailsOver
+--- PASS: TestHandleOpenAIUpstreamTransportError_DeadlineExceeded_StillFailsOver (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/timeout
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/protocol
+--- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/timeout (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/protocol (0.00s)
+=== RUN   TestForwardAsRawChatCompletions_TransportErrorFailsOver
+--- PASS: TestForwardAsRawChatCompletions_TransportErrorFailsOver (0.00s)
+=== RUN   TestForwardAsRawChatCompletions_RecordsProxyPerAccountAttempt
+--- PASS: TestForwardAsRawChatCompletions_RecordsProxyPerAccountAttempt (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_RecordsOllamaActivityOnly
+--- PASS: TestHandleOpenAIUpstreamTransportError_RecordsOllamaActivityOnly (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ContextCanceledSkipsOllamaActivity
+--- PASS: TestHandleOpenAIUpstreamTransportError_ContextCanceledSkipsOllamaActivity (0.00s)
+=== RUN   TestHandleOpenAIAccountUpstreamError_RecordsOllamaActivityOnly
+--- PASS: TestHandleOpenAIAccountUpstreamError_RecordsOllamaActivityOnly (0.00s)
+=== RUN   TestIsUpstreamNetworkError
+=== RUN   TestIsUpstreamNetworkError/nil
+=== RUN   TestIsUpstreamNetworkError/DNS
+=== RUN   TestIsUpstreamNetworkError/DNS_timeout
+=== RUN   TestIsUpstreamNetworkError/TCP_wrapped
+=== RUN   TestIsUpstreamNetworkError/connection_reset
+=== RUN   TestIsUpstreamNetworkError/connection_aborted
+=== RUN   TestIsUpstreamNetworkError/broken_pipe
+=== RUN   TestIsUpstreamNetworkError/no_route
+=== RUN   TestIsUpstreamNetworkError/network_unreachable
+=== RUN   TestIsUpstreamNetworkError/timeout
+=== RUN   TestIsUpstreamNetworkError/deadline
+=== RUN   TestIsUpstreamNetworkError/cancel
+=== RUN   TestIsUpstreamNetworkError/wrapped_cancel
+=== RUN   TestIsUpstreamNetworkError/EOF
+=== RUN   TestIsUpstreamNetworkError/unexpected_EOF
+=== RUN   TestIsUpstreamNetworkError/closed_connection
+=== RUN   TestIsUpstreamNetworkError/TLS_record
+=== RUN   TestIsUpstreamNetworkError/TLS_certificate
+=== RUN   TestIsUpstreamNetworkError/certificate_hostname
+=== RUN   TestIsUpstreamNetworkError/socks_proxy_authentication
+=== RUN   TestIsUpstreamNetworkError/HTTP_proxy
+=== RUN   TestIsUpstreamNetworkError/raw_dial_failure
+=== RUN   TestIsUpstreamNetworkError/raw_response_header_timeout
+=== RUN   TestIsUpstreamNetworkError/HTTP2_reset
+=== RUN   TestIsUpstreamNetworkError/raw_EOF
+=== RUN   TestIsUpstreamNetworkError/invalid_grant
+=== RUN   TestIsUpstreamNetworkError/HTTP_502_text
+=== RUN   TestIsUpstreamNetworkError/HTTP_503_body
+=== RUN   TestIsUpstreamNetworkError/HTTP_EOF_body
+=== RUN   TestIsUpstreamNetworkError/HTTP_TLS_body
+=== RUN   TestIsUpstreamNetworkError/HTTP_error_with_network_prose
+=== RUN   TestIsUpstreamNetworkError/HTTP_wrapper_with_network_cause
+=== RUN   TestIsUpstreamNetworkError/actual_HTTP_502
+=== RUN   TestIsUpstreamNetworkError/synthetic_502
+=== RUN   TestIsUpstreamNetworkError/protocol_truncation
+=== RUN   TestIsUpstreamNetworkError/invalid_JSON
+--- PASS: TestIsUpstreamNetworkError (0.02s)
+    --- PASS: TestIsUpstreamNetworkError/nil (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/DNS (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/DNS_timeout (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/TCP_wrapped (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/connection_reset (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/connection_aborted (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/broken_pipe (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/no_route (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/network_unreachable (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/timeout (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/deadline (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/cancel (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/wrapped_cancel (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/EOF (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/unexpected_EOF (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/closed_connection (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/TLS_record (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/TLS_certificate (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/certificate_hostname (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/socks_proxy_authentication (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_proxy (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/raw_dial_failure (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/raw_response_header_timeout (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP2_reset (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/raw_EOF (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/invalid_grant (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_502_text (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_503_body (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_EOF_body (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_TLS_body (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_error_with_network_prose (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/HTTP_wrapper_with_network_cause (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/actual_HTTP_502 (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/synthetic_502 (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/protocol_truncation (0.00s)
+    --- PASS: TestIsUpstreamNetworkError/invalid_JSON (0.00s)
+=== RUN   TestMarkUpstreamTransportFailure
+--- PASS: TestMarkUpstreamTransportFailure (0.00s)
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/apikey/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/oauth/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}
+=== RUN   TestCyberPolicySkipsAccountErrorPolicies/setup-token/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}}
+--- PASS: TestCyberPolicySkipsAccountErrorPolicies (0.04s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/400/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/400/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/401/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/401/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/403/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/403/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/404/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/404/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/429/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/429/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/500/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/500/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/502/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/502/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/504/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/504/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/apikey/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/oauth/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/529/{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}} (0.00s)
+    --- PASS: TestCyberPolicySkipsAccountErrorPolicies/setup-token/529/{"response":{"error":{"code":"cyber_policy","message":"model_not_found;_account_suspended;_rate_limit"}}} (0.00s)
+=== RUN   TestStreamTimeoutDoesNotTouchSettingsOrAccountState
+=== RUN   TestStreamTimeoutDoesNotTouchSettingsOrAccountState/temp_unsched
+=== RUN   TestStreamTimeoutDoesNotTouchSettingsOrAccountState/error
+--- PASS: TestStreamTimeoutDoesNotTouchSettingsOrAccountState (0.00s)
+    --- PASS: TestStreamTimeoutDoesNotTouchSettingsOrAccountState/temp_unsched (0.00s)
+    --- PASS: TestStreamTimeoutDoesNotTouchSettingsOrAccountState/error (0.00s)
+PASS

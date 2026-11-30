@@ -1,0 +1,7 @@
+2026/11/30 07:22:36 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse-2         	      98	  10670152 ns/op	 786.19 MB/s	41957641 B/op	      92 allocs/op
+PASS

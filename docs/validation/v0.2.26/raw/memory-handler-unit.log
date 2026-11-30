@@ -1,0 +1,313 @@
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/new_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/new_binding_after_disconnect
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/refresh_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/refresh_after_disconnect
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/different_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/forward_failed
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Forward] Upstream error (non-retryable): Account=9401() Status=400 RequestID= Body={"type":"error","error":{"type":"invalid_request_error","message":"invalid input"}}
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/bound_by_another_request_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/deleted_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_away_and_back_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_missing_binding_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO profit_control_activity group_id=9400 platform=anthropic threshold=0.5 installs_total=1 veto_threshold_total=0 veto_invalid_account_rate_total=0 refresh_failure_total=0
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_failed_start_lookup_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_bound_to_the_failed_account
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 force_cache_billing: 1 input_tokens → cache_read_input_tokens (account=9499)
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 force_cache_billing: 1 input_tokens → cache_read_input_tokens (account=9499)
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_rebound_by_another_request_during_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_to_the_failed_account_during_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=false
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=2
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/new_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/new_binding_after_disconnect
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/refresh_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/refresh_after_disconnect
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/different_binding
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/forward_failed
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Forward] Upstream error (non-retryable): Account=9401() Status=400 RequestID= Body={"type":"error","error":{"type":"invalid_request_error","message":"invalid input"}}
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/bound_by_another_request_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/deleted_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_away_and_back_during_forward
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_missing_binding_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_failed_start_lookup_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9499 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_bound_to_the_failed_account
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 force_cache_billing: 12 input_tokens → cache_read_input_tokens (account=9499)
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=prefetch model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 force_cache_billing: 12 input_tokens → cache_read_input_tokens (account=9499)
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_rebound_by_another_request_during_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+=== RUN   TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_to_the_failed_account_during_failover
+2026/11/30 15:01:22 INFO sticky.hash_source source=message_content_fallback hash=3cgoum3hm053 content_len=37
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=0 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=0
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9401 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Anthropic Passthrough] Upstream error (failover): Account=9401() Status=500 RequestID= Body={"type":"error","error":{"type":"api_error","message":"upstream boom"}}
+2026/11/30 15:01:22 WARN account_upstream_error account_id=9401 status_code=500
+2026/11/30 15:01:22 INFO sticky.scheduler_entry group_id=9400 session_hash=3cgoum3h sticky_account_id=9401 sticky_source=cache model=claude-sonnet-4.5 load_batch=false has_concurrency_svc=false excluded_count=1
+2026/11/30 15:01:22 [Anthropic 自动透传] 命中 API Key 透传分支: account=9499 name= model=claude-sonnet-4.5 stream=true
+2026/11/30 15:01:22 [Billing] Using fallback pricing for model: claude-sonnet-4.5
+2026/11/30 15:01:22 [SIMPLE MODE] Usage recorded (not billed): user=9403, tokens=19
+--- PASS: TestGatewayMessagesStickyWritebackAfterForward (0.22s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/new_binding (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/new_binding_after_disconnect (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/refresh_binding (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/refresh_after_disconnect (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/different_binding (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/forward_failed (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_during_forward (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/bound_by_another_request_during_forward (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/deleted_during_forward (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_away_and_back_during_forward (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_missing_binding_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_failed_start_lookup_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_bound_to_the_failed_account (0.02s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/profit_gate_rebound_by_another_request_during_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/buffered/rebound_to_the_failed_account_during_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/new_binding (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/new_binding_after_disconnect (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/refresh_binding (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/refresh_after_disconnect (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/different_binding (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/forward_failed (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_during_forward (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/bound_by_another_request_during_forward (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/deleted_during_forward (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_away_and_back_during_forward (0.00s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_missing_binding_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_failed_start_lookup_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_bound_to_the_failed_account (0.02s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/profit_gate_rebound_by_another_request_during_failover (0.01s)
+    --- PASS: TestGatewayMessagesStickyWritebackAfterForward/streaming/rebound_to_the_failed_account_during_failover (0.01s)
+=== RUN   TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts
+2026/11/30 15:01:22 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/11/30 15:01:22 [OpenAI 自动透传] 命中自动透传分支: account=1 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:01:22 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=cd1488431f60
+2026/11/30 15:01:23 [OpenAI 自动透传] 命中自动透传分支: account=2 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:01:23 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=da436871e87f
+2026/11/30 15:01:23 [OpenAI 自动透传] 命中自动透传分支: account=3 name=passthrough-keepalive type=oauth model=gpt-5.1 stream=true
+2026/11/30 15:01:23 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=8963a09d85c7
+--- PASS: TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts (1.02s)
+PASS
