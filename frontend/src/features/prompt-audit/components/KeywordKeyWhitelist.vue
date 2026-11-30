@@ -1,7 +1,7 @@
 <template>
   <div>
-    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ t(scope === 'combination' ? 'admin.promptAudit.combination.whitelistTitle' : 'admin.promptAudit.keywordWhitelist.title') }}</h3>
-    <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t(scope === 'combination' ? 'admin.promptAudit.combination.whitelistDescription' : 'admin.promptAudit.keywordWhitelist.description') }}</p>
+    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ t(headingKeys.title) }}</h3>
+    <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t(headingKeys.description) }}</p>
     <div class="mt-3 flex items-end gap-2">
       <label class="min-w-0 flex-1 text-sm text-gray-700 dark:text-dark-200">
         {{ t('admin.promptAudit.keywordWhitelist.searchUsers') }}
@@ -68,9 +68,14 @@ import { useI18n } from 'vue-i18n'
 import { getKeywordWhitelistIdentities, listKeywordWhitelistKeys, listKeywordWhitelistUsers } from '../api'
 import type { PromptKeywordKeyOption, PromptKeywordUserOption, PromptKeywordWhitelistIdentity, PromptKeywordWhitelistKey } from '../types'
 
-const props = withDefaults(defineProps<{ modelValue: PromptKeywordWhitelistKey[]; scope?: 'global' | 'combination' }>(), { scope: 'global' })
+const props = withDefaults(defineProps<{ modelValue: PromptKeywordWhitelistKey[]; scope?: 'global' | 'combination' | 'no-ban' }>(), { scope: 'global' })
 const emit = defineEmits<{ (event: 'update:modelValue', value: PromptKeywordWhitelistKey[]): void }>()
 const { t } = useI18n()
+const headingKeys = computed(() => ({
+  global: { title: 'admin.promptAudit.keywordWhitelist.title', description: 'admin.promptAudit.keywordWhitelist.description' },
+  combination: { title: 'admin.promptAudit.combination.whitelistTitle', description: 'admin.promptAudit.combination.whitelistDescription' },
+  'no-ban': { title: 'admin.promptAudit.noBanWhitelist.title', description: 'admin.promptAudit.noBanWhitelist.description' },
+})[props.scope])
 const pageSize = 20
 const search = ref('')
 const users = ref<PromptKeywordUserOption[]>([])

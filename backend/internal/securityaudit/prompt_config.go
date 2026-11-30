@@ -78,6 +78,7 @@ type storageConfig struct {
 	KeywordAllGroups          bool                  `json:"keyword_all_groups"`
 	KeywordGroupIDs           []int64               `json:"keyword_group_ids"`
 	KeywordWhitelistKeys      []KeywordWhitelistKey `json:"keyword_whitelist_keys"`
+	NoBanWhitelistKeys        []KeywordWhitelistKey `json:"no_ban_whitelist_keys"`
 	CBRNBlockingEnabled       bool                  `json:"cbrn_blocking_enabled"`
 	CBRNTopicRules            []string              `json:"cbrn_topic_rules"`
 	CBRNIntentRules           []string              `json:"cbrn_intent_rules"`
@@ -130,6 +131,7 @@ type ActiveConfig struct {
 	KeywordAllGroups          bool
 	KeywordGroupIDs           []int64
 	KeywordWhitelistKeys      []KeywordWhitelistKey
+	NoBanWhitelistKeys        []KeywordWhitelistKey
 	CBRNBlockingEnabled       bool
 	CBRNTopicRules            []string
 	CBRNIntentRules           []string
@@ -181,6 +183,7 @@ type PublicConfig struct {
 	KeywordAllGroups          bool                  `json:"keyword_all_groups"`
 	KeywordGroupIDs           []int64               `json:"keyword_group_ids"`
 	KeywordWhitelistKeys      []KeywordWhitelistKey `json:"keyword_whitelist_keys"`
+	NoBanWhitelistKeys        []KeywordWhitelistKey `json:"no_ban_whitelist_keys"`
 	CBRNBlockingEnabled       bool                  `json:"cbrn_blocking_enabled"`
 	CBRNBlockingActive        bool                  `json:"cbrn_blocking_active"`
 	CBRNTopicRules            []string              `json:"cbrn_topic_rules"`
@@ -233,6 +236,7 @@ type UpdateConfigRequest struct {
 	KeywordAllGroups          *bool                  `json:"keyword_all_groups"`
 	KeywordGroupIDs           []int64                `json:"keyword_group_ids"`
 	KeywordWhitelistKeys      *[]KeywordWhitelistKey `json:"keyword_whitelist_keys"`
+	NoBanWhitelistKeys        *[]KeywordWhitelistKey `json:"no_ban_whitelist_keys"`
 	CBRNBlockingEnabled       *bool                  `json:"cbrn_blocking_enabled"`
 	CBRNTopicRules            *[]string              `json:"cbrn_topic_rules"`
 	CBRNIntentRules           *[]string              `json:"cbrn_intent_rules"`
@@ -264,6 +268,7 @@ func DefaultStorageConfig() storageConfig {
 		KeywordAllGroups:          true,
 		KeywordGroupIDs:           []int64{},
 		KeywordWhitelistKeys:      []KeywordWhitelistKey{},
+		NoBanWhitelistKeys:        []KeywordWhitelistKey{},
 		CBRNTopicRules:            defaultCBRNTopicRules(),
 		CBRNIntentRules:           defaultCBRNIntentRules(),
 		StorePassEvents:           false,
@@ -355,6 +360,7 @@ func normalizeStorageConfig(cfg *storageConfig) {
 	cfg.GroupIDs = canonicalInt64s(cfg.GroupIDs)
 	cfg.KeywordGroupIDs = canonicalInt64s(cfg.KeywordGroupIDs)
 	cfg.KeywordWhitelistKeys = canonicalKeywordWhitelistKeys(cfg.KeywordWhitelistKeys)
+	cfg.NoBanWhitelistKeys = canonicalKeywordWhitelistKeys(cfg.NoBanWhitelistKeys)
 	normalizeLocalRuleConfig(cfg)
 	cfg.CBRNTopicRules = canonicalBlockedKeywords(cfg.CBRNTopicRules)
 	cfg.CBRNIntentRules = canonicalBlockedKeywords(cfg.CBRNIntentRules)
@@ -407,6 +413,9 @@ func normalizeLocalRuleConfig(cfg *storageConfig) {
 func validateStorageConfig(cfg storageConfig) error {
 	normalizeLocalRuleConfig(&cfg)
 	if err := validateKeywordWhitelistKeys(cfg.KeywordWhitelistKeys); err != nil {
+		return err
+	}
+	if err := validateKeywordWhitelistKeys(cfg.NoBanWhitelistKeys); err != nil {
 		return err
 	}
 	if cfg.BlockingEnabled && !cfg.Enabled {
@@ -497,6 +506,11 @@ func validateUpdateConfigRequest(req UpdateConfigRequest) error {
 	}
 	if req.KeywordWhitelistKeys != nil {
 		if err := validateKeywordWhitelistKeys(*req.KeywordWhitelistKeys); err != nil {
+			return err
+		}
+	}
+	if req.NoBanWhitelistKeys != nil {
+		if err := validateKeywordWhitelistKeys(*req.NoBanWhitelistKeys); err != nil {
 			return err
 		}
 	}
@@ -716,6 +730,7 @@ func PublicFromStorage(cfg storageConfig, riskControlEnabled bool, invalidTokenE
 		OtherKeywords:          append([]string{}, cfg.OtherKeywords...),
 		KeywordAllGroups:       cfg.KeywordAllGroups, KeywordGroupIDs: keywordGroupIDs, StorePassEvents: cfg.StorePassEvents,
 		KeywordWhitelistKeys: append([]KeywordWhitelistKey{}, cfg.KeywordWhitelistKeys...),
+		NoBanWhitelistKeys:   append([]KeywordWhitelistKey{}, cfg.NoBanWhitelistKeys...),
 		CBRNBlockingEnabled:  cfg.CBRNBlockingEnabled,
 		CBRNBlockingActive:   riskControlEnabled && cfg.CBRNBlockingEnabled && len(cfg.CBRNTopicRules) > 0 && len(cfg.CBRNIntentRules) > 0,
 		CBRNTopicRules:       append([]string{}, cfg.CBRNTopicRules...), CBRNIntentRules: append([]string{}, cfg.CBRNIntentRules...),
@@ -766,6 +781,7 @@ func ActiveFromStorage(cfg storageConfig, riskControlEnabled bool, encryptor Sec
 		KeywordAllGroups:       cfg.KeywordAllGroups,
 		KeywordGroupIDs:        append([]int64(nil), cfg.KeywordGroupIDs...),
 		KeywordWhitelistKeys:   append([]KeywordWhitelistKey{}, cfg.KeywordWhitelistKeys...),
+		NoBanWhitelistKeys:     append([]KeywordWhitelistKey{}, cfg.NoBanWhitelistKeys...),
 		CBRNBlockingEnabled:    cfg.CBRNBlockingEnabled,
 		CBRNTopicRules:         append([]string{}, cfg.CBRNTopicRules...), CBRNIntentRules: append([]string{}, cfg.CBRNIntentRules...),
 		CombinationPolicies: policies,
@@ -827,6 +843,7 @@ func changeSummary(cfg storageConfig) string {
 		KeywordGroupCount        int    `json:"keyword_group_count"`
 		KeywordGroupHash         string `json:"keyword_group_hash"`
 		KeywordWhitelistKeyCount int    `json:"keyword_whitelist_key_count"`
+		NoBanWhitelistKeyCount   int    `json:"no_ban_whitelist_key_count"`
 		CBRNBlockingEnabled      bool   `json:"cbrn_blocking_enabled"`
 		CBRNTopicRuleCount       int    `json:"cbrn_topic_rule_count"`
 		CBRNIntentRuleCount      int    `json:"cbrn_intent_rule_count"`
@@ -848,7 +865,8 @@ func changeSummary(cfg storageConfig) string {
 		WarningEmailEnabled: cfg.WarningEmailEnabled, WarningEmailWindow: cfg.WarningEmailWindowMinutes,
 		AutoBanEnabled: cfg.AutoBanEnabled, ViolationWindow: cfg.ViolationWindowHours, BanThreshold: cfg.BanThreshold,
 		KeywordAllGroups: cfg.KeywordAllGroups, KeywordGroupCount: len(cfg.KeywordGroupIDs), KeywordWhitelistKeyCount: len(cfg.KeywordWhitelistKeys),
-		CBRNBlockingEnabled: cfg.CBRNBlockingEnabled, CBRNTopicRuleCount: len(cfg.CBRNTopicRules), CBRNIntentRuleCount: len(cfg.CBRNIntentRules),
+		NoBanWhitelistKeyCount: len(cfg.NoBanWhitelistKeys),
+		CBRNBlockingEnabled:    cfg.CBRNBlockingEnabled, CBRNTopicRuleCount: len(cfg.CBRNTopicRules), CBRNIntentRuleCount: len(cfg.CBRNIntentRules),
 		CBRNTopicRuleHash: blockedKeywordsHash(cfg.CBRNTopicRules), CBRNIntentRuleHash: blockedKeywordsHash(cfg.CBRNIntentRules),
 		CombinationPolicyCount: len(cfg.CombinationPolicies), CombinationPolicyHash: combinationPoliciesHash(cfg.CombinationPolicies),
 		StorePassEvents: cfg.StorePassEvents, EndpointCount: len(cfg.Endpoints), ScannerCount: len(cfg.Scanners), AllGroups: cfg.AllGroups, GroupCount: len(cfg.GroupIDs),

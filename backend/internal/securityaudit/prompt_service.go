@@ -307,6 +307,7 @@ func (s *PromptService) checkCombinations(ctx context.Context, req Request, cfg 
 func (s *PromptService) recordEnforced(ctx context.Context, req Request, snapshot PromptSnapshot, cfg ActiveConfig, result *NormalizedResult, kind, groupName string, started time.Time) (*EnforcementOutcome, error) {
 	policy := EnforcementPolicy{
 		AutoBanEnabled:       cfg.AutoBanEnabled,
+		NoBanWhitelisted:     cfg.NoBanWhitelistsKey(req.UserID, req.APIKeyID),
 		ViolationWindowHours: cfg.ViolationWindowHours,
 		BanThreshold:         cfg.BanThreshold,
 		EmailOnHit:           cfg.WarningEmailEnabled,

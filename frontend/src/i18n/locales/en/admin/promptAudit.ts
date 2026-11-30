@@ -4,6 +4,10 @@ export default {
     description: 'Review user input asynchronously or block it synchronously through OpenAI-compatible Qwen3Guard nodes. Full prompts are stored with events for admin review.',
     configVersion: 'Config version v{version}',
     tabs: { config: 'Configuration', events: 'Events' },
+    noBanWhitelist: {
+      title: 'No-ban API key allowlist',
+      description: 'Jailbreak and combination hits for the selected user and key are still blocked, recorded and counted, with emails sent according to settings, but cannot trigger an automatic ban. Other keys keep normal enforcement. Blocking exemptions take precedence.',
+    },
     keywordWhitelist: {
       title: 'Global local-rule API key allowlist',
       description: 'Select a user, then a specific API key owned by that user. This global allowlist is checked first: an exact user + key match skips keyword and all topic-intent combination blocking. Other keys and Guard audit keep their own checks.',
@@ -97,7 +101,7 @@ export default {
     },
     enforcement: {
       countSummary: 'Recorded {count} / {threshold} hits within {hours} hours',
-      reasons: { cycle_reset: 'A new counting cycle has started', already_active: 'The user is already active' },
+      reasons: { no_ban_whitelist: 'Matched the no-ban allowlist', cycle_reset: 'A new counting cycle has started', already_active: 'The user is already active' },
       title: 'Warnings and automatic bans', description: 'Jailbreak and combination blocks count per user. Other keyword blocks do not count. Defaults: warning email enabled with a 5-minute window; automatic ban enabled after 10 violations within 24 hours.',
       warningEmailEnabled: 'Send warning emails', warningEmailWindowMinutes: 'Warning email window (minutes)', autoBanEnabled: 'Automatically disable users', violationWindowHours: 'Violation counting window (hours)', banThreshold: 'Violations before automatic ban',
       eventTitle: 'Enforcement', snapshotHint: 'Counts, window and ban outcome are recorded at the time of this event. User status and the unban action reflect the current user.',

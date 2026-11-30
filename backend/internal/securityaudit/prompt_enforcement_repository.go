@@ -135,12 +135,15 @@ func (r *PostgreSQLRepository) RecordEnforcedBlocking(ctx context.Context, input
 		return nil, err
 	}
 	outcome := &EnforcementOutcome{Recorded: newHit, Counted: newHit && counting, Kind: kind, ViolationCount: count, WindowHours: policy.ViolationWindowHours, BanThreshold: policy.BanThreshold, Epoch: epoch.Int64, UserStatus: userStatus, EmailStatus: "not_requested"}
+	if policy.NoBanWhitelisted {
+		outcome.Reason = "no_ban_whitelist"
+	}
 	if !counting {
 		outcome.Reason = "cycle_reset"
 	}
 	owned := ownedRevision.Valid && ownedRevision.Int64 == revision.Int64
 	autoBan := false
-	if userStatus == "active" && userRole != "admin" && policy.AutoBanEnabled && count >= policy.BanThreshold && counting && newHit {
+	if userStatus == "active" && userRole != "admin" && policy.AutoBanEnabled && !policy.NoBanWhitelisted && count >= policy.BanThreshold && counting && newHit {
 		autoBan = true
 	}
 	if userStatus == "disabled" && owned {

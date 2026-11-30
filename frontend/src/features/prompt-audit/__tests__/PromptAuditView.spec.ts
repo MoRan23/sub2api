@@ -123,6 +123,30 @@ describe('PromptAuditView', () => {
     wrapper.unmount()
   })
 
+  it('saves and resets no-ban entries without changing bypass entries', async () => {
+    const original = { ...baseConfig(), keyword_whitelist_keys: [{ user_id: 1, api_key_id: 11 }], no_ban_whitelist_keys: [{ user_id: 1, api_key_id: 12 }] }
+    mocks.getConfig.mockResolvedValue(original)
+    mocks.updateConfig.mockResolvedValue({ ...original, no_ban_whitelist_keys: [], config_version: 8 })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="tab-config"]').trigger('click')
+    const policy = wrapper.getComponent(PolicyStub)
+    policy.vm.$emit('update:draft', { ...policy.props('draft'), no_ban_whitelist_keys: [] })
+    await flushPromises()
+    const reset = wrapper.findAll('button').find(button => button.text() === 'common.reset')!
+    await reset.trigger('click')
+    expect(policy.props('draft')).toMatchObject({ keyword_whitelist_keys: original.keyword_whitelist_keys, no_ban_whitelist_keys: original.no_ban_whitelist_keys })
+    expect(wrapper.get('[data-test="save-config"]').attributes('disabled')).toBeDefined()
+    policy.vm.$emit('update:draft', { ...policy.props('draft'), no_ban_whitelist_keys: [] })
+    await flushPromises()
+    await wrapper.get('[data-test="save-config"]').trigger('click')
+    await flushPromises()
+    expect(mocks.updateConfig).toHaveBeenCalledWith(expect.objectContaining({ keyword_whitelist_keys: original.keyword_whitelist_keys, no_ban_whitelist_keys: [] }))
+    expect(policy.props('draft')).toMatchObject({ config_version: 8, no_ban_whitelist_keys: [] })
+    expect(wrapper.get('[data-test="save-config"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
   it('starts config, runtime, groups, and events loads independently', async () => {
     mocks.getRuntime.mockRejectedValue(new Error('runtime offline'))
     const wrapper = mountView()

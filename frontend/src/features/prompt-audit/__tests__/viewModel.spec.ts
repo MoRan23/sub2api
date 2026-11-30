@@ -95,6 +95,22 @@ describe('Prompt Audit view model', () => {
     expect(configToDraft({ ...saved, keyword_whitelist_keys: null } as unknown as PromptAuditConfig).keyword_whitelist_keys).toEqual([])
   })
 
+  it('round-trips the independent no-ban list, tracks changes and clears it explicitly', () => {
+    const pair = { user_id: 7, api_key_id: 12, key: 'secret-not-in-config' }
+    const saved = { ...config(), keyword_whitelist_keys: [{ user_id: 7, api_key_id: 11 }], no_ban_whitelist_keys: [pair] }
+    const draft = configToDraft(saved)
+    expect(draft.no_ban_whitelist_keys).toEqual([{ user_id: 7, api_key_id: 12 }])
+    expect(buildUpdateRequest(draft).no_ban_whitelist_keys).toEqual([{ user_id: 7, api_key_id: 12 }])
+    const previous = draftFingerprint(draft)
+    draft.no_ban_whitelist_keys[0]!.api_key_id = 13
+    expect(saved.no_ban_whitelist_keys[0]!.api_key_id).toBe(12)
+    expect(draftFingerprint(draft)).not.toBe(previous)
+    draft.no_ban_whitelist_keys = []
+    expect(buildUpdateRequest(draft)).toMatchObject({ no_ban_whitelist_keys: [], keyword_whitelist_keys: [{ user_id: 7, api_key_id: 11 }] })
+    expect(configToDraft(config()).no_ban_whitelist_keys).toEqual([])
+    expect(configToDraft({ ...saved, no_ban_whitelist_keys: null }).no_ban_whitelist_keys).toEqual([])
+  })
+
   it('clones each combination allowlist, saves only IDs, and clears only the edited group', () => {
     const pair = { user_id: 7, api_key_id: 12, key_name: 'display-only', key: 'secret-must-not-copy' }
     const policy = { id: 'government', name: 'Existing government rule', enabled: true, topic_rules: ['regex:(?i)\\.gov'], intent_rules: ['attack'], keyword_whitelist_keys: [pair] }

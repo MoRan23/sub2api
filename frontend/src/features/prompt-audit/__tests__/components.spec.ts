@@ -70,7 +70,7 @@ describe('Prompt Audit components', () => {
   it('supports group search, stale configured groups, nine scanners, and bounded worker inputs', async () => {
     const draft: PromptAuditDraft = {
       enabled: true, blocking_enabled: false, blocking_latest_turn_only: false, keyword_blocking_enabled: false, keyword_blocking_active: false, blocked_keywords: [], store_pass_events: false, effective_mode: 'async_audit', strategy: 'priority',
-      keyword_all_groups: false, keyword_group_ids: [2, 100], keyword_whitelist_keys: [],
+      keyword_all_groups: false, keyword_group_ids: [2, 100], keyword_whitelist_keys: [], no_ban_whitelist_keys: [],
       jailbreak_keywords: [], other_keywords: [], warning_email_enabled: true, warning_email_window_minutes: 5,
       auto_ban_enabled: true, violation_window_hours: 24, ban_threshold: 10,
       combination_policies: [], combination_templates: [],
@@ -143,13 +143,14 @@ describe('Prompt Audit components', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('keyword error')
   })
 
-  it('places the global allowlist first and isolates its updates from each combination', async () => {
+  it('keeps global, no-ban and combination allowlists independent', async () => {
     const globalPair = { user_id: 1, api_key_id: 11 }
+    const noBanPair = { user_id: 1, api_key_id: 12 }
     const firstPair = { user_id: 2, api_key_id: 22 }
     const secondPair = { user_id: 3, api_key_id: 33 }
     const draft = configToDraft({
       enabled: false, blocking_enabled: false, blocking_latest_turn_only: false, keyword_blocking_enabled: false, keyword_blocking_active: false,
-      keyword_all_groups: true, keyword_group_ids: [], keyword_whitelist_keys: [globalPair], store_pass_events: false, effective_mode: 'off', strategy: 'priority',
+      keyword_all_groups: true, keyword_group_ids: [], keyword_whitelist_keys: [globalPair], no_ban_whitelist_keys: [noBanPair], store_pass_events: false, effective_mode: 'off', strategy: 'priority',
       worker_count: 4, queue_capacity: 100, scanners: [], all_groups: true, group_ids: [], endpoints: [], config_version: 1, updated_at: '', updated_by: 1, change_summary: '',
       combination_policies: [
         { id: 'first', name: 'First', enabled: true, topic_rules: ['topic'], intent_rules: ['intent'], keyword_whitelist_keys: [firstPair] },
@@ -158,8 +159,8 @@ describe('Prompt Audit components', () => {
     })
     const wrapper = mount(PolicyPanel, { props: { draft, groups: [] }, global: { stubs: { KeywordKeyWhitelist: true } } })
     let selectors = wrapper.findAllComponents(KeywordKeyWhitelist)
-    expect(selectors.map((selector) => selector.props('modelValue'))).toEqual([[globalPair], [firstPair], [secondPair]])
-    expect(selectors.map((selector) => selector.props('scope'))).toEqual(['global', 'combination', 'combination'])
+    expect(selectors.map((selector) => selector.props('modelValue'))).toEqual([[globalPair], [noBanPair], [firstPair], [secondPair]])
+    expect(selectors.map((selector) => selector.props('scope'))).toEqual(['global', 'no-ban', 'combination', 'combination'])
     const accept = async () => {
       const updated = wrapper.emitted('update:draft')!.at(-1)![0] as PromptAuditDraft
       await wrapper.setProps({ draft: updated })
@@ -167,10 +168,12 @@ describe('Prompt Audit components', () => {
       return updated
     }
     selectors[1]!.vm.$emit('update:modelValue', [])
-    expect(await accept()).toMatchObject({ keyword_whitelist_keys: [globalPair], combination_policies: [{ keyword_whitelist_keys: [] }, { keyword_whitelist_keys: [secondPair] }] })
+    expect(await accept()).toMatchObject({ keyword_whitelist_keys: [globalPair], no_ban_whitelist_keys: [], combination_policies: [{ keyword_whitelist_keys: [firstPair] }, { keyword_whitelist_keys: [secondPair] }] })
+    selectors[2]!.vm.$emit('update:modelValue', [])
+    expect(await accept()).toMatchObject({ keyword_whitelist_keys: [globalPair], no_ban_whitelist_keys: [], combination_policies: [{ keyword_whitelist_keys: [] }, { keyword_whitelist_keys: [secondPair] }] })
     selectors[0]!.vm.$emit('update:modelValue', [])
     expect(await accept()).toMatchObject({ keyword_whitelist_keys: [], combination_policies: [{ keyword_whitelist_keys: [] }, { keyword_whitelist_keys: [secondPair] }] })
-    selectors[2]!.vm.$emit('update:modelValue', [firstPair, secondPair])
+    selectors[3]!.vm.$emit('update:modelValue', [firstPair, secondPair])
     expect(await accept()).toMatchObject({ keyword_whitelist_keys: [], combination_policies: [{ keyword_whitelist_keys: [] }, { keyword_whitelist_keys: [firstPair, secondPair] }] })
     wrapper.unmount()
   })

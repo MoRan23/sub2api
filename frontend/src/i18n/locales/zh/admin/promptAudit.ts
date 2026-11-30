@@ -4,6 +4,10 @@ export default {
     description: '通过 OpenAI 兼容 Qwen3Guard 节点异步复核或同步阻止用户输入；事件的完整提示词会入库保存，仅供管理员复核。',
     configVersion: '配置版本 v{version}',
     tabs: { config: '配置', events: '事件' },
+    noBanWhitelist: {
+      title: '不封号白名单 Key',
+      description: '所选用户与 Key 命中破甲或组合规则时，仍拦截、记录和计数，并按邮件设置通知，但不自动封号。其他 Key 照常处罚；免拦截白名单优先生效。',
+    },
     keywordWhitelist: {
       title: '本地拦截规则全局白名单 Key',
       description: '先选择用户，再选择该用户的具体 API Key。优先检查此全局白名单：精确命中用户与 Key 后，跳过关键词和所有主题意图组合拦截。同一用户的其他 Key 和 Guard 审核照常检查。',
@@ -97,7 +101,7 @@ export default {
     },
     enforcement: {
       countSummary: '当时 {count} / {threshold} 次 · {hours} 小时内',
-      reasons: { cycle_reset: '已开启新的统计周期', already_active: '用户已处于正常状态' },
+      reasons: { no_ban_whitelist: '命中不封号白名单', cycle_reset: '已开启新的统计周期', already_active: '用户已处于正常状态' },
       title: '警告与自动封禁', description: '破甲及组合拦截按用户累计，其他关键字不计入。默认开启警告邮件，邮件窗口为 5 分钟；默认开启自动封禁，24 小时内累计 10 次后封禁。',
       warningEmailEnabled: '发送警告邮件', warningEmailWindowMinutes: '警告邮件窗口（分钟）', autoBanEnabled: '自动停用用户', violationWindowHours: '违规统计窗口（小时）', banThreshold: '自动封禁次数阈值',
       eventTitle: '处置信息', snapshotHint: '次数、窗口及封禁结果记录于本次事件发生时；用户状态及快捷解封权限反映当前状态。',

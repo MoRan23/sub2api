@@ -28,10 +28,10 @@ describe('keyword key allowlist', () => {
     api.identities.mockReset().mockImplementation(async (keys: PromptKeywordWhitelistKey[]) => keys.map((key) => ({ ...key, user_email: 'alice@example.test', username: 'Alice', key_name: 'key-one', available: true })))
   })
 
-  it('requires one user and one owned key, and saves only their IDs', async () => {
-    const wrapper = mount(KeywordKeyWhitelist, { props: { modelValue: [] } })
+  it.each(['global', 'no-ban'] as const)('requires one user and one owned key for %s, and saves only their IDs', async (scope) => {
+    const wrapper = mount(KeywordKeyWhitelist, { props: { modelValue: [], scope } })
     expect(api.users).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('admin.promptAudit.keywordWhitelist.description')
+    expect(wrapper.text()).toContain(scope === 'no-ban' ? 'admin.promptAudit.noBanWhitelist.description' : 'admin.promptAudit.keywordWhitelist.description')
     await chooseUser(wrapper)
     expect(wrapper.get('[data-test="user"]').text()).toContain('alice@example.test / Alice')
     expect(api.keys).toHaveBeenCalledWith(1, 1)

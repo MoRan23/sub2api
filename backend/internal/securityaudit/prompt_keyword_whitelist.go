@@ -94,3 +94,16 @@ func (cfg ActiveConfig) KeywordWhitelistsKey(userID, apiKeyID int64) bool {
 	}
 	return false
 }
+
+// NoBanWhitelistsKey suppresses automatic account suspension, not local matching.
+func (cfg ActiveConfig) NoBanWhitelistsKey(userID, apiKeyID int64) bool {
+	if userID <= 0 || apiKeyID <= 0 {
+		return false
+	}
+	for _, value := range cfg.NoBanWhitelistKeys {
+		if value.UserID == userID && value.APIKeyID == apiKeyID {
+			return true
+		}
+	}
+	return false
+}

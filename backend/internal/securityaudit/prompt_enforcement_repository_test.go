@@ -462,3 +462,72 @@ func TestPromptEnforcementMailCleanupSkipsLockedExhaustedRows(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT sent_at IS NOT NULL FROM prompt_audit_enforcement_notifications WHERE id=$1`, exhaustedID).Scan(&closed))
 	require.True(t, closed)
 }
+
+func TestPromptEnforcementNoBanWhitelistRecordsCountsAndWarning(t *testing.T) {
+	db, repo, userID := openEnforcementDB(t)
+	ctx := context.Background()
+	now := repo.clock.Now()
+	input := enforcementInput(userID, "no-ban-1", now)
+	input.Snapshot.APIKeyID = 1
+	input.Policy.NoBanWhitelisted = true
+	input.Policy.BanThreshold = 2
+	for i := 1; i <= 3; i++ {
+		input.RequestKey = fmt.Sprintf("no-ban-%d", i)
+		input.Kind = "jailbreak"
+		if i == 2 {
+			input.Kind = "combination"
+		}
+		out, err := repo.RecordEnforcedBlocking(ctx, input)
+		require.NoError(t, err)
+		require.True(t, out.Recorded)
+		require.True(t, out.Counted)
+		require.Equal(t, i, out.ViolationCount)
+		require.Equal(t, "no_ban_whitelist", out.Reason)
+		require.Equal(t, "active", out.UserStatus)
+		require.Equal(t, "queued", out.EmailStatus)
+		require.False(t, out.AutoBanned)
+		require.False(t, out.UserChanged)
+	}
+	input.Policy.NoBanWhitelisted = false
+	duplicate, err := repo.RecordEnforcedBlocking(ctx, input)
+	require.NoError(t, err)
+	require.Equal(t, 3, duplicate.ViolationCount)
+	require.Equal(t, "no_ban_whitelist", duplicate.Reason, "duplicate preserves committed exemption")
+	require.False(t, duplicate.AutoBanned)
+	var hits, events, invalidations int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM prompt_audit_enforcement_hits`).Scan(&hits))
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM prompt_audit_events`).Scan(&events))
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM auth_cache_invalidation_outbox`).Scan(&invalidations))
+	require.Equal(t, 3, hits)
+	require.Equal(t, 3, events)
+	require.Zero(t, invalidations)
+	notice, err := repo.ClaimEnforcementNotification(ctx, "sender", now, time.Minute)
+	require.NoError(t, err)
+	require.Nil(t, notice, "no-ban hits retain the configured merge window even above threshold")
+	notice, err = repo.ClaimEnforcementNotification(ctx, "sender", now.Add(5*time.Minute), time.Minute)
+	require.NoError(t, err)
+	require.NotNil(t, notice)
+	require.False(t, notice.AutoBanned)
+	require.Equal(t, 3, notice.HitCount)
+	require.Equal(t, 3, notice.ViolationCount)
+	require.NoError(t, repo.CompleteEnforcementNotification(ctx, notice.ID, notice.ClaimVersion, now.Add(5*time.Minute)))
+	input.RequestKey = "normal-key"
+	input.Snapshot.APIKeyID = 2
+	normal, err := repo.RecordEnforcedBlocking(ctx, input)
+	require.NoError(t, err)
+	require.Equal(t, 4, normal.ViolationCount)
+	require.True(t, normal.AutoBanned, "a non-whitelisted key still follows the configured user-level threshold")
+	require.True(t, normal.UserChanged)
+	require.Empty(t, normal.Reason)
+
+	repo.clock = fixedClock{now: now.Add(time.Second)}
+	_, err = repo.UnbanPromptUser(ctx, userID)
+	require.NoError(t, err)
+	input.RequestKey = "late-no-ban"
+	input.Policy.NoBanWhitelisted = true
+	late, err := repo.RecordEnforcedBlocking(ctx, input)
+	require.NoError(t, err)
+	require.Equal(t, "cycle_reset", late.Reason)
+	require.False(t, late.Counted)
+	require.Equal(t, "not_requested", late.EmailStatus)
+}

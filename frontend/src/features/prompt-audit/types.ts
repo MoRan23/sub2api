@@ -78,6 +78,7 @@ export interface PromptAuditConfig {
   keyword_all_groups: boolean
   keyword_group_ids: number[]
   keyword_whitelist_keys: PromptKeywordWhitelistKey[]
+  no_ban_whitelist_keys?: PromptKeywordWhitelistKey[] | null
   store_pass_events: boolean
   effective_mode: PromptAuditMode
   strategy: 'priority'
@@ -94,6 +95,7 @@ export interface PromptAuditConfig {
 }
 
 export interface PromptAuditDraft extends Omit<PromptAuditConfig, 'endpoints'> {
+  no_ban_whitelist_keys: PromptKeywordWhitelistKey[]
   jailbreak_keywords: string[]
   other_keywords: string[]
   warning_email_enabled: boolean
@@ -123,6 +125,7 @@ export interface PromptAuditUpdateRequest {
   keyword_all_groups: boolean
   keyword_group_ids: number[]
   keyword_whitelist_keys: PromptKeywordWhitelistKey[]
+  no_ban_whitelist_keys: PromptKeywordWhitelistKey[]
   store_pass_events: boolean
   strategy: 'priority'
   worker_count: number

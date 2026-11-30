@@ -72,6 +72,13 @@
             class="mt-5 border-t border-gray-100 pt-5 dark:border-dark-800"
             @update:model-value="patch({ keyword_whitelist_keys: $event })"
           />
+          <KeywordKeyWhitelist
+            :model-value="draft.no_ban_whitelist_keys"
+            scope="no-ban"
+            data-test="no-ban-whitelist"
+            class="mt-5 border-t border-gray-100 pt-5 dark:border-dark-800"
+            @update:model-value="patch({ no_ban_whitelist_keys: $event })"
+          />
         </fieldset>
 
         <CombinationPolicyList v-model="combinationPolicies" :templates="draft.combination_templates" />

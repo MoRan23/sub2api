@@ -37,7 +37,7 @@ const canUnban = computed(() => !!props.event.enforcement?.can_unban && props.ev
 const keywordLabel = computed(() => t(`admin.promptAudit.enforcement.keywordKinds.${props.event.keyword_kind === 'jailbreak' || props.event.keyword_kind === 'other' ? props.event.keyword_kind : 'unknown'}`))
 const reasonLabel = computed(() => {
   const reason = props.event.enforcement?.reason || ''
-  return reason === 'cycle_reset' || reason === 'already_active' ? t(`admin.promptAudit.enforcement.reasons.${reason}`) : reason
+  return reason === 'cycle_reset' || reason === 'already_active' || reason === 'no_ban_whitelist' ? t(`admin.promptAudit.enforcement.reasons.${reason}`) : reason
 })
 const rows = computed(() => {
   const state = props.event.enforcement

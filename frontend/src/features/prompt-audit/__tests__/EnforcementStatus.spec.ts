@@ -58,6 +58,17 @@ describe('Prompt audit enforcement details', () => {
     expect(view.emitted().unban).toEqual([[42]])
   })
 
+  it.each(['en', 'zh'] as const)('translates the no-ban reason in %s while retaining counts and email status', (locale) => {
+    const messages = locale === 'zh' ? chinese : english
+    const value = state({ auto_banned: false, user_status: 'active', can_unban: false, email_status: 'queued', reason: 'no_ban_whitelist' })
+    render(EnforcementStatus, { props: { event: event(value) }, global: {
+      plugins: [createI18n({ legacy: false, locale, messages: { [locale]: { admin: messages } } })],
+    } })
+    expect(screen.getByText(messages.promptAudit.enforcement.reasons.no_ban_whitelist, { exact: false })).toBeTruthy()
+    expect(screen.getByText(messages.promptAudit.enforcement.emailStatuses.queued)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('shows frozen counts and current state, then emits the exact user to unban', async () => {
     const view = display(event(state()))
     expect(screen.getByText('Jailbreak')).toBeTruthy()

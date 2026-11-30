@@ -11,6 +11,7 @@ This document describes enforcement for keyword categories and combination rules
 | `warning_email_enabled` | `true` | Create warning-mail tasks for new jailbreak / combination hits |
 | `warning_email_window_minutes` | `5` | Fixed email aggregation window, 1–60 minutes |
 | `auto_ban_enabled` | `true` | Disable ordinary users when a new hit reaches the threshold |
+| `no_ban_whitelist_keys` | `[]` | Up to 1,000 exact user-plus-API-Key pairs exempt from automatic suspension; blocking, recording, counting, and configured warning emails continue |
 | `violation_window_hours` | `24` | Rolling counting window, 1–720 hours |
 | `ban_threshold` | `10` | Automatic-ban threshold, 1–10,000 hits |
 
@@ -34,6 +35,23 @@ Counts are aggregated per user across their API Keys and the two enforced catego
 By default, the tenth hit in the current counting cycle's rolling 24-hour window disables the user. Saving policy settings does not retrospectively ban users: the next qualifying new hit evaluates the current threshold. Administrator-role users are still blocked, recorded, and counted, but this feature does not automatically disable them. Users already disabled for another reason are not taken over by prompt auditing.
 
 The audit event, hit ledger, user status, and email task commit in one transaction. If the transaction fails, the request remains blocked and the response reports that the recorded count is unavailable. It does not claim a successful record or ban. The server also freezes the request start time: a request that began before unbanning but finishes afterward is recorded without contributing to the new cycle.
+
+## No-ban whitelist
+
+Under **No-ban whitelist Keys**, search for a user and select a specific API Key owned by that user. This list is separate from the existing local-rule bypass whitelist: the original list still skips local matching, while the new list retains jailbreak and combination blocking and prevents the selected Key's hit from automatically disabling the user.
+
+- Matching requires both the user and Key. Other Keys owned by the same user retain normal enforcement.
+- Hits still contribute to the user's violation count. A whitelisted Key cannot trigger suspension even above the threshold; a later hit from a non-whitelisted Key still evaluates the user's complete rolling count.
+- Warning emails retain the existing `warning_email_enabled` switch and fixed aggregation window. Ordinary keyword and external Guard notification behavior is unchanged.
+- Enforcement history stores `no_ban_whitelist` as the reason, displayed as **No-ban whitelist**. Existing matching exemptions take precedence; requests without a local rule hit do not generate violation emails.
+- Saving validates ownership and excludes deleted Keys. Omitting `no_ban_whitelist_keys` preserves it; `[]` clears it. It uses the existing settings JSON without a new database migration.
+- Saving this list does not reactivate disabled users or erase counts. Use the existing unban action when needed.
+
+### Validation (2026-12-01)
+
+Seven new backend regression tests pass, covering configuration and ownership, exact Key matching, exemption above the threshold, email aggregation, idempotence, and cycle reset. Database cases ran against isolated PostgreSQL and the targeted `-race` checks pass. All 85 related frontend tests (including locale keys), type checking, targeted ESLint, the production frontend build, and the backend build pass. The existing client rejection message is unchanged.
+
+The broader suite still fails `TestPromptEnforcementBoundedMailRetriesAndReferencedHistoryRetention:435` on a cleanup count (expected 1, actual 2). Restoring the backend sources to baseline `568d11e0b` through a Go overlay reproduces it. The existing cleanup behavior and assertion are unchanged. No deployment or real email delivery was performed.
 
 ## Switches and history
 

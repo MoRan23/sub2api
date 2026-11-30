@@ -12,6 +12,7 @@ var ErrEnforcementNotificationLeaseLost = errors.New("prompt enforcement notific
 
 type EnforcementPolicy struct {
 	AutoBanEnabled       bool
+	NoBanWhitelisted     bool
 	ViolationWindowHours int
 	BanThreshold         int
 	EmailOnHit           bool

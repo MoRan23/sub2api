@@ -57,6 +57,7 @@ export function configToDraft(config: PromptAuditConfig): PromptAuditDraft {
     keyword_all_groups: config.keyword_all_groups ?? config.all_groups ?? true,
     keyword_group_ids: [...(config.keyword_group_ids ?? config.group_ids ?? [])],
     keyword_whitelist_keys: (config.keyword_whitelist_keys ?? []).map(({ user_id, api_key_id }) => ({ user_id, api_key_id })),
+    no_ban_whitelist_keys: (config.no_ban_whitelist_keys ?? []).map(({ user_id, api_key_id }) => ({ user_id, api_key_id })),
     group_ids: [...(config.group_ids ?? [])],
     scanners: [...(config.scanners ?? [])],
     endpoints: (config.endpoints ?? []).map((endpoint) => ({
@@ -108,6 +109,7 @@ export function buildUpdateRequest(draft: PromptAuditDraft): PromptAuditUpdateRe
     keyword_all_groups: draft.keyword_all_groups,
     keyword_group_ids: draft.keyword_all_groups ? [] : [...draft.keyword_group_ids].sort((a, b) => a - b),
     keyword_whitelist_keys: (draft.keyword_whitelist_keys ?? []).map(({ user_id, api_key_id }) => ({ user_id, api_key_id })),
+    no_ban_whitelist_keys: (draft.no_ban_whitelist_keys ?? []).map(({ user_id, api_key_id }) => ({ user_id, api_key_id })),
     store_pass_events: draft.store_pass_events,
     strategy: 'priority',
     worker_count: Number(draft.worker_count),
