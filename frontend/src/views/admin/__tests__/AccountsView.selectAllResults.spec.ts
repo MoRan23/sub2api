@@ -36,7 +36,7 @@ vi.mock('@/api/admin', () => ({
       bulkUpdate: vi.fn()
     },
     proxies: {
-      getAll: getAllProxies
+      getAllWithCount: getAllProxies
     },
     groups: {
       getAll: getAllGroups
@@ -121,7 +121,11 @@ const mountView = () => mount(AccountsView, {
       ImportDataModal: true,
       ReAuthAccountModal: true,
       AccountTestModal: true,
-      AccountCandyTestModal: true,
+      AccountCandyTestModal: {
+        name: 'AccountCandyTestModal',
+        props: ['show', 'accountIds'],
+        template: '<div />'
+      },
       AccountStatsModal: true,
       ScheduledTestsPanel: true,
       SyncFromCrsModal: true,

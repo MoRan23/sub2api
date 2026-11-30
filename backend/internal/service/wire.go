@@ -265,6 +265,7 @@ func ProvideAccountUsageService(
 	tlsFPProfileService *TLSFingerprintProfileService,
 	openAIGatewayService *OpenAIGatewayService,
 	settingService *SettingService,
+	opsService *OpsService,
 ) *AccountUsageService {
 	service := NewAccountUsageService(
 		accountRepo,
@@ -282,6 +283,9 @@ func ProvideAccountUsageService(
 	service.agentIdentityWS = openAIGatewayService
 	service.openAIGatewayService = openAIGatewayService
 	service.settingService = settingService
+	if opsService != nil {
+		service.opsMonitoring = opsService
+	}
 	return service
 }
 

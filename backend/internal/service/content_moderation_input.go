@@ -380,13 +380,16 @@ func (collector moderationTextCollector) collectContentObject(fields map[string]
 	addModerationImage(images, imageURL.String())
 	addModerationImage(images, fields["url"].String())
 	source := moderationObjectFields(fields["source"])
+	sourceURL := source["url"].String()
 	sourceData, data := source["data"].String(), fields["data"].String()
 	sourceMediaType, sourceMediaTypeCamel := source["media_type"].String(), source["mediaType"].String()
 	if duplicate := fields["$duplicate:source"]; duplicate.Exists() {
+		sourceURL = duplicate.Get("source.url").String()
 		sourceData = duplicate.Get("source.data").String()
 		sourceMediaType = duplicate.Get("source.media_type").String()
 		sourceMediaTypeCamel = duplicate.Get("source.mediaType").String()
 	}
+	addModerationImage(images, sourceURL)
 	addModerationImageData(images, sourceMediaType, sourceData)
 	addModerationImageData(images, sourceMediaTypeCamel, sourceData)
 	addModerationImageData(images, fields["media_type"].String(), data)

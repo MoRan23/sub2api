@@ -113,14 +113,14 @@ func usageExportModelCursor(requested, fallback string) string {
 	return model
 }
 
-// Exports need four labels, never credentials, user metadata, subscriptions or
+// Exports need display labels, never credentials, private metadata, subscriptions or
 // the nested account graph loaded for interactive usage detail responses.
 func (r *usageLogRepository) hydrateUsageExportLabels(ctx context.Context, logs []service.UsageLog) error {
 	if len(logs) == 0 {
 		return nil
 	}
 	ids := collectUsageLogIDs(logs)
-	users, e := r.client.User.Query().Where(dbuser.IDIn(ids.userIDs...)).Select(dbuser.FieldID, dbuser.FieldEmail).All(mixins.SkipSoftDelete(ctx))
+	users, e := r.client.User.Query().Where(dbuser.IDIn(ids.userIDs...)).Select(dbuser.FieldID, dbuser.FieldEmail, dbuser.FieldUsername).All(mixins.SkipSoftDelete(ctx))
 	if e != nil {
 		return e
 	}
@@ -138,7 +138,7 @@ func (r *usageLogRepository) hydrateUsageExportLabels(ctx context.Context, logs 
 	}
 	um := make(map[int64]*service.User, len(users))
 	for _, v := range users {
-		um[v.ID] = &service.User{ID: v.ID, Email: v.Email}
+		um[v.ID] = &service.User{ID: v.ID, Email: v.Email, Username: v.Username}
 	}
 	km := make(map[int64]*service.APIKey, len(keys))
 	for _, v := range keys {

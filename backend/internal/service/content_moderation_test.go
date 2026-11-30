@@ -2214,7 +2214,7 @@ func TestContentModerationCheck_WhitelistObserveModeAllowsThenRecords(t *testing
 }
 
 func TestContentModerationAuditOnly_FreezesRequestConfig(t *testing.T) {
-	svc := &ContentModerationService{asyncQueue: make(chan contentModerationTask, 1)}
+	svc := NewContentModerationService(nil, nil, nil, nil, nil, nil, nil, nil)
 	cfg := defaultContentModerationConfig()
 	cfg.BlockedKeywords = []string{"original"}
 	cfg.ContentModerationWhitelistUserIDs = []int64{1001}
@@ -2222,11 +2222,12 @@ func TestContentModerationAuditOnly_FreezesRequestConfig(t *testing.T) {
 	content := ContentModerationInput{Text: "original"}
 
 	svc.enqueueAuditOnly(ContentModerationCheckInput{UserID: 1001, GroupID: &groupID}, cfg, content, content.Hash())
+	require.Len(t, svc.asyncQueueOf(), 1, "the first whitelist audit must initialize the lazy queue")
 	cfg.BlockedKeywords[0] = "mutated"
 	cfg.ContentModerationWhitelistUserIDs[0] = 2002
 	groupID = 9
 
-	task := <-svc.asyncQueue
+	task := <-svc.asyncQueueOf()
 	require.True(t, task.auditOnly)
 	require.Equal(t, []string{"original"}, task.config.BlockedKeywords)
 	require.Equal(t, []int64{1001}, task.config.ContentModerationWhitelistUserIDs)

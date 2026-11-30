@@ -51,7 +51,7 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		row[1] = "<&>中文\r\n\x00_x000A_"
 		row[2] = int64(123)
 		row[3] = 4.5
-		row[36] = "last"
+		row[37] = "last"
 		require.NoError(t, writer.WriteRow(row))
 		require.NoError(t, writer.Close())
 		require.NoError(t, writer.Close())
@@ -61,8 +61,8 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		require.Contains(t, sheet, `_x0000__x005F_x000A_`)
 		require.Contains(t, sheet, `<c r="C2"><v>123</v></c>`)
 		require.Contains(t, sheet, `<c r="D2"><v>4.5</v></c>`)
-		require.Contains(t, sheet, `<c r="AK2" t="inlineStr">`)
-		require.Contains(t, sheet, `<autoFilter ref="A1:AK2"/>`)
+		require.Contains(t, sheet, `<c r="AL2" t="inlineStr">`)
+		require.Contains(t, sheet, `<autoFilter ref="A1:AL2"/>`)
 		require.NotContains(t, sheet, `<f>`)
 		require.Error(t, writer.WriteRow(row))
 	}
@@ -92,7 +92,7 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	mismatch, accountRate, accountStats, firstToken := true, 0.0, 2.0, 1234
 	log := &UsageLog{
 		CreatedAt: time.Date(2026, 11, 16, 1, 2, 3, 400, time.UTC),
-		User:      &User{Email: "user@example.invalid"}, APIKey: &APIKey{Name: "key"}, Account: &Account{Name: "account"}, Group: &Group{Name: "group"},
+		User:      &User{Email: "user@example.invalid", Username: "  Alice \t"}, APIKey: &APIKey{Name: "key"}, Account: &Account{Name: "account"}, Group: &Group{Name: "group"},
 		Model: "stored", RequestedModel: "public", UpstreamModel: &upstream, UpstreamResponseModel: &responseModel, UpstreamModelMismatch: &mismatch,
 		RequestedReasoningEffort: &requested, ReasoningEffort: &actual, InboundEndpoint: &inbound, RequestType: RequestTypeStream,
 		InputTokens: 1, OutputTokens: 2, CacheReadTokens: 3, CacheCreationTokens: 4,
@@ -102,26 +102,32 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	}
 	row := usageExportRow(log, UsageExportSpec{Language: "en", Timezone: "Asia/Tokyo"})
 	require.Len(t, row, usageExportColumnCount)
+	require.Len(t, row, 38)
+	require.Equal(t, "Username", usageExportHeaders("en")[2])
+	require.Equal(t, "用户名", usageExportHeaders("zh")[2])
 	require.Equal(t, "2026-11-16T01:02:03.0000004Z", row[0])
-	require.Equal(t, []any{"public", "mapped", "actual-model", "Yes", "Max", "XHigh", "group"}, row[4:11])
-	require.Equal(t, []any{1, 2, 3, 4}, row[14:18])
-	require.Equal(t, []any{"0.000001", "0.000002", "0.000003", "0.000005"}, row[18:22])
-	require.Equal(t, []any{"0.000", "0.000", "1.000000", "0.700000", "0.200000"}, row[22:27])
-	require.Equal(t, firstToken, row[27])
-	require.Equal(t, "", row[28])
-	require.Equal(t, []any{"0.50000000", "0.20000000", "up-client"}, row[34:37])
+	require.Equal(t, []any{"user@example.invalid", "Alice", "key", "account"}, row[1:5])
+	require.Equal(t, []any{"public", "mapped", "actual-model", "Yes", "Max", "XHigh", "group"}, row[5:12])
+	require.Equal(t, []any{1, 2, 3, 4}, row[15:19])
+	require.Equal(t, []any{"0.000001", "0.000002", "0.000003", "0.000005"}, row[19:23])
+	require.Equal(t, []any{"0.000", "0.000", "1.000000", "0.700000", "0.200000"}, row[23:28])
+	require.Equal(t, firstToken, row[28])
+	require.Equal(t, "", row[29])
+	require.Equal(t, []any{"0.50000000", "0.20000000", "up-client"}, row[35:38])
 	log.GrokSafetyRejection = nil
 	log.AccountStatsCost = nil
 	log.AccountRateMultiplier = nil
 	log.RequestedReasoningEffort = nil
 	log.ReasoningEffort = nil
+	log.User.Username = " \t "
 	row = usageExportRow(log, UsageExportSpec{Language: "zh"})
-	require.Equal(t, "是", row[7])
-	require.Equal(t, "-", row[8])
+	require.Equal(t, "", row[2])
+	require.Equal(t, "是", row[8])
 	require.Equal(t, "-", row[9])
-	require.Equal(t, "流式", row[13])
-	require.Equal(t, "1.000000", row[26])
-	require.Equal(t, []any{"", "", "", ""}, row[33:])
+	require.Equal(t, "-", row[10])
+	require.Equal(t, "流式", row[14])
+	require.Equal(t, "1.000000", row[27])
+	require.Equal(t, []any{"", "", "", ""}, row[34:])
 }
 
 func TestUsageExportPrecisionMatchesBrowser(t *testing.T) {

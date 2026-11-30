@@ -98,7 +98,7 @@ func TestPreparedPromptAdditionalContextIsOwnedAndNotUserIntent(t *testing.T) {
 		CombinationPolicies: []CombinationPolicy{{ID: "garden", Name: "garden", Enabled: true, TopicRules: []string{"orchid"}, IntentRules: []string{"prune"}}},
 	}, true, prefixEncryptor{})
 	require.NoError(t, err)
-	for _, name := range []string{"browser_info", "goal_objective", "untrusted_context"} {
+	for _, name := range []string{"browser_info", "terminal_info", "goal_objective", "untrusted_context"} {
 		for _, user := range []string{"prune it", "read context", ""} {
 			t.Run(name+"/"+user, func(t *testing.T) {
 				items := []any{}

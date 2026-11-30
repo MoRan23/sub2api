@@ -7,7 +7,7 @@ import (
 )
 
 func TestUntrustedOutputSharesForwardAndAuditBoundary(t *testing.T) {
-	for _, name := range []string{"browser_info", "goal_objective", "untrusted_context"} {
+	for _, name := range []string{"browser_info", "terminal_info", "goal_objective", "untrusted_context"} {
 		t.Run(name, func(t *testing.T) {
 			for _, tc := range []struct {
 				kind, namespace, output string

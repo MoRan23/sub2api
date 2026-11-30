@@ -316,9 +316,10 @@ func TestContentModerationAuditOnlyReminderEvidenceIsBounded(t *testing.T) {
 	input.Body = reminderTestBody(t, input.Protocol, []string{"<system-reminder>" + strings.Repeat("a", maxModerationInputRunes+1) + " secret-token</system-reminder>"})
 	content := ExtractContentModerationInput(input.Protocol, input.Body)
 	require.True(t, content.IsEmpty())
-	svc := &ContentModerationService{asyncQueue: make(chan contentModerationTask, 1)}
+	svc := NewContentModerationService(nil, nil, nil, nil, nil, nil, nil, nil)
 	svc.enqueueAuditOnly(input, cfg, content, content.Hash())
-	task := <-svc.asyncQueue
+	require.Len(t, svc.asyncQueueOf(), 1)
+	task := <-svc.asyncQueueOf()
 	require.Nil(t, task.input.Body)
 	require.Equal(t, "secret-token", task.matchedKeyword)
 	require.LessOrEqual(t, len([]rune(task.keywordExcerpt)), maxModerationExcerptRunes)

@@ -77,11 +77,11 @@ var instructionsGPT51 string
 //go:embed instructions_gpt5_2.txt
 var instructionsGPT52 string
 
-// Current templates below are copied from model_messages.instructions_template
-// in openai/codex codex-rs/models-manager/models.json at
-// e742db9f7ba98e63e502b310857d49d047888518 (Codex 0.165.0). The three GPT-5.6
+// Mainstream templates below match model_messages.instructions_template in
+// openai/codex codex-rs/models-manager/models.json at rust-v0.172.0. The three GPT-5.6
 // variants and codex-auto-review share one template. GPT-6.1 Terra explicitly
 // shares Astra's identical main template; its other policies remain independent.
+// Daybreak keeps its existing local templates.
 // Synthetic catalogs, account probes, and Responses requests without client
 // instructions use the same model-specific templates.
 //
@@ -93,9 +93,6 @@ var instructionsGPT56 string
 
 //go:embed instructions_gpt6_astra.txt
 var instructionsGPT6Astra string
-
-//go:embed instructions_gpt6_1_sol.txt
-var instructionsGPT61Sol string
 
 //go:embed instructions_gpt6_sol.txt
 var instructionsGPT6Sol string
@@ -109,7 +106,8 @@ var instructionsDaybreakBlue string
 //go:embed instructions_daybreak_red.txt
 var instructionsDaybreakRed string
 
-// Complete descriptors from the 2026-11-17 Codex catalog (client 0.169.0).
+// Complete descriptors from the 2026-11-17 Codex catalog (client 0.169.0),
+// with instruction templates synced to rust-v0.172.0.
 // They describe models, not the selected account's authorization.
 //
 //go:embed codex_gpt62_sol.json
@@ -136,9 +134,12 @@ func codexInstructionsTemplate(metadata []byte) string {
 
 // CodexGPT61SolMetadata is the complete official descriptor from openai/codex
 // e742db9f7ba98e63e502b310857d49d047888518, codex-rs/models-manager/models.json.
+// Its instruction template is synced to rust-v0.172.0 and decoded once below.
 //
 //go:embed codex_gpt61_sol.json
 var CodexGPT61SolMetadata []byte
+
+var instructionsGPT61Sol = codexInstructionsTemplate(CodexGPT61SolMetadata)
 
 // CodexGPT61TerraMetadata preserves the upstream descriptor as a reference for
 // catalog compatibility checks. Runtime defaults use the local bundled catalog

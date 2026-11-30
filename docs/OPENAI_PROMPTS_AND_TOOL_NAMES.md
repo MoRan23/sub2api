@@ -12,11 +12,12 @@ Python 保留名兼容补丁已移除：不再把 `python` 自动改成 `python_
 
 账号连接测试、compact 测试、服务端合成模型目录与业务缺省指令共用按模型选择的官方模板。糖果测试继续使用专用题目指令。
 
-当前官方目录与模板固定自 [openai/codex 的 models.json，提交 e742db9f7ba98e63e502b310857d49d047888518](https://github.com/openai/codex/blob/e742db9f7ba98e63e502b310857d49d047888518/codex-rs/models-manager/models.json)，对应本地 Codex 源码版本 0.165.0，共 12 个模型。`model_messages.instructions_template` 按模型单独嵌入：
+主流模型的主模板同步自 [openai/codex rust-v0.172.0 的 models.json](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/models-manager/models.json)。模型目录的其他元数据继续保留原快照与本地覆盖；Daybreak Blue/Red 和旧版 `instructions.txt` 保留既有模板。主模板来源如下：
 
 | 模型 | 本地模板 |
 | --- | --- |
-| GPT-6.1 Sol | `instructions_gpt6_1_sol.txt` |
+| GPT-6.2 Sol / Astra | 各自 `codex_gpt62_*.json` 的 `model_messages.instructions_template`，包初始化时解析一次 |
+| GPT-6.1 Sol | `codex_gpt61_sol.json` 的 `model_messages.instructions_template`，包初始化时解析一次 |
 | GPT-6.1 Terra | `instructions_gpt6_astra.txt`（与 Astra 主模板逐字相同，显式复用） |
 | GPT-6 Astra | `instructions_gpt6_astra.txt` |
 | GPT-6 Sol | `instructions_gpt6_sol.txt` |
@@ -44,7 +45,7 @@ GPT-6.1 Sol 同样默认使用 `low` 及上述六档推理。其官方默认上�
 
 这份快照用于补齐目录默认值，不替换账号模型映射、分组名单或路由能力判断。官方目录的套餐可见性、退役／升级提示及 WebSocket 偏好不改变本项目的可见模型和传输选择。无账号能力证据时继续使用 text-only、关闭搜索和 Lite；官方 OAuth 的 GPT-6 系列可按账号路径声明 Lite，API Key 的 GPT-6.1 Sol / Terra 及 GPT-6 系列继续使用完整 Responses。已有上游模型元数据和提示词优先，配置中的自定义上下文不会被静态默认值覆盖。此次不修改价格或已保存账号配置。
 
-更新快照时，从固定提交读取官方 `models.json`，仅移除各条目 `model_messages.instructions_template` 后保存 JSON，其余源字段保留；主模板按本表单独复制。服务端只投影自身支持的字段及本地路由策略，不执行目录中的任何指令。
+更新模型目录元数据快照时，从固定提交读取官方 `models.json`，仅移除各条目 `model_messages.instructions_template` 后保存到 `openai_codex_model_defaults.json`，其余源字段保留。主模板按本表更新：GPT-6.1 Sol 和 GPT-6.2 从各自完整 JSON 描述符读取，其余使用对应文本文件。服务端只投影自身支持的字段及本地路由策略，不执行目录中的任何指令。
 
 OpenCode 导出配置移除 GPT-5.4 主模型及 Mini 条目；GPT-6.1 Sol 尚未增加 OpenCode 预设，待其官方输出上限明确后再补齐，避免猜测该客户端所需的额度配置。
 

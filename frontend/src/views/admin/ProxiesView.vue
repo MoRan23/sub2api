@@ -191,7 +191,12 @@
                 :alt="row.country || row.country_code"
                 class="h-4 w-6 rounded-sm"
               />
-              <ProxyGeoDetails :geo="row" />
+              <div class="min-w-0">
+                <ProxyGeoDetails :geo="row" />
+                <span v-if="row.ip_address" class="break-all font-mono text-xs text-gray-500 dark:text-gray-400">
+                  {{ row.ip_address }}
+                </span>
+              </div>
             </div>
           </template>
 
@@ -250,7 +255,12 @@
           </template>
 
           <template #cell-created_at="{ row }">
-            <span class="text-xs text-gray-600 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</span>
+            <div class="flex flex-col text-xs">
+              <span class="text-gray-600 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</span>
+              <span v-if="row.latency_checked_at" class="text-gray-500 dark:text-gray-400">
+                {{ t('admin.proxies.lastCheckedAt', { time: formatDateTime(row.latency_checked_at) }) }}
+              </span>
+            </div>
           </template>
 
           <template #cell-status="{ value }">
@@ -1472,6 +1482,18 @@ const applyLatencyResult = (
   const target = proxies.value.find((proxy) => proxy.id === proxyId)
   if (!target) return
   applyProxyProbeResult(target, result)
+  target.latency_checked_at = new Date().toISOString()
+}
+
+const applyQualityLatencyResult = (proxyId: number, result: ProxyQualityCheckResult) => {
+  const baseStep = result.items.find((item) => item.target === 'base_connectivity')
+  applyLatencyResult(proxyId, {
+    ...result,
+    success: baseStep?.status === 'pass',
+    latency_ms: result.base_latency_ms,
+    message: result.summary,
+    ip_address: result.exit_ip
+  })
 }
 
 const summarizeQualityStatus = (result: ProxyQualityCheckResult): Proxy['quality_status'] => {
@@ -1555,16 +1577,7 @@ const handleQualityCheck = async (proxy: Proxy) => {
     qualityReport.value = result
     showQualityReportDialog.value = true
 
-    const baseStep = result.items.find((item) => item.target === 'base_connectivity')
-    if (baseStep) {
-      applyLatencyResult(proxy.id, {
-        ...result,
-        success: baseStep.status === 'pass',
-        latency_ms: result.base_latency_ms,
-        message: result.summary,
-        ip_address: result.exit_ip
-      })
-    }
+    applyQualityLatencyResult(proxy.id, result)
     applyQualityResult(proxy.id, result)
 
     appStore.showSuccess(
@@ -1596,19 +1609,7 @@ const runBatchProxyQualityChecks = async (ids: number[]) => {
       startQualityCheckingProxy(current)
       try {
         const result = await adminAPI.proxies.checkProxyQuality(current)
-        const target = proxies.value.find((proxy) => proxy.id === current)
-        if (target) {
-          const baseStep = result.items.find((item) => item.target === 'base_connectivity')
-          if (baseStep) {
-            applyLatencyResult(current, {
-              ...result,
-              success: baseStep.status === 'pass',
-              latency_ms: result.base_latency_ms,
-              message: result.summary,
-              ip_address: result.exit_ip
-            })
-          }
-        }
+        applyQualityLatencyResult(current, result)
         applyQualityResult(current, result)
         if (result.challenge_count > 0) {
           challenge++
