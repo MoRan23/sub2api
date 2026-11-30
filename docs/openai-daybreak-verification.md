@@ -37,3 +37,18 @@ go test -tags=integration ./internal/repository -run 'TestAccountRepoSuite/TestD
   - 原有身份或历史兼容断言不符；替换回本次修改前的七个转发文件后仍以相同方式失败。
 
 相关本地诊断日志保存在 `.git/daybreak-*-baseline*.log`，不纳入交付代码。
+
+## 2026-11-30：Codex 菜单可见性修复
+
+模拟上游将 Blue 标为 `visibility: hide`，验证精确账号映射、精确分组白名单和固定来源能返回 `list`；泛匹配和普通目录发现仍保留 `hide`，不可路由模型仍被过滤。覆盖官方目录、公开目录与内置回退、原生 Sol 描述保留、源目录不变及 ETag 304。
+
+使用 Go 1.27.4、`GOEXPERIMENT=greenteagc,jsonv2`，以下检查均通过：
+
+```sh
+go test -p 1 -tags=unit ./internal/service -run 'TestOpenAIGroupCatalog|TestUserCatalogBundledOfficialSnapshotIsComplete|TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields|TestUserCatalogCyberDescriptorsPreserveDeclaredCapabilities' -count=1 -timeout=5m
+CGO_ENABLED=0 go build -buildvcs=false -p 1 -trimpath -o /tmp/sub2-daybreak-blue-visibility ./cmd/server
+```
+
+本次仅修改后端目录投影及文档，无数据库或前端变更，未重复执行数据库和前端套件。未访问生产目录、调用真实模型或部署。
+
+English: Targeted catalog regression tests and the backend build passed. The tests cover explicit Blue selection, fixed sources, wildcard exclusion, routing restrictions, native Sol metadata, immutable upstream catalogs and conditional responses. No production changes or live model calls were made.

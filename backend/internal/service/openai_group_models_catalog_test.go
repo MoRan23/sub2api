@@ -59,7 +59,7 @@ func TestOpenAIGroupCatalogDaybreakBlueFastIncludesMappedPublicModel(t *testing.
 		"gpt-5.6-sol":              "gpt-daybreak-blue-latest",
 		"gpt-6-sol":                "gpt-6-sol",
 	})
-	official := catalogFixture(`{"models":[{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","default_service_tier":null,"service_tiers":[],"additional_speed_tiers":[],"context_window":272000,"unknown":{"enabled":true}},{"slug":"gpt-6-sol","service_tiers":[],"additional_speed_tiers":[]}]}`)
+	official := catalogFixture(`{"models":[{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","visibility":"hide","default_service_tier":null,"service_tiers":[],"additional_speed_tiers":[],"context_window":272000,"unknown":{"enabled":true}},{"slug":"gpt-6-sol","visibility":"hide","service_tiers":[],"additional_speed_tiers":[]}]}`)
 	original := string(official.Body)
 	empty := catalogFixture(`{"models":[]}`)
 	for _, catalogs := range [][2]*OpenAIModelsResponse{{official, official}, {empty, official}, {empty, empty}} {
@@ -70,11 +70,13 @@ func TestOpenAIGroupCatalogDaybreakBlueFastIncludesMappedPublicModel(t *testing.
 		for _, model := range models {
 			if model["slug"] == "gpt-6-sol" {
 				if catalogs[1] == official {
+					require.Equal(t, "hide", model["visibility"])
 					require.Empty(t, model["additional_speed_tiers"])
 					require.Empty(t, model["service_tiers"])
 				}
 				continue
 			}
+			require.Equal(t, "list", model["visibility"])
 			require.Equal(t, []any{"fast"}, model["additional_speed_tiers"])
 			require.Equal(t, []any{map[string]any{"id": "priority", "name": "Fast", "description": "1.5x speed, increased usage"}}, model["service_tiers"])
 			if catalogs[1] == official {
@@ -96,8 +98,8 @@ func TestOpenAIGroupCatalogDaybreakBlueFastIncludesMappedPublicModel(t *testing.
 }
 
 func TestOpenAIGroupCatalogMappingPreservesNativePublicDescriptor(t *testing.T) {
-	const sol = `{"slug":"gpt-5.6-sol","display_name":"Official Sol","context_window":272000,"shell_type":"shell_command","service_tiers":[{"id":"priority","name":"Fast","description":"upstream Sol tier"}],"additional_speed_tiers":["fast"],"unknown":{"nested":[1,null]},"model_messages":{"instructions_template":"Sol instructions"},"supports_search_tool":false}`
-	const blue = `{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","context_window":999999,"service_tiers":[],"additional_speed_tiers":[],"model_messages":{"instructions_template":"Blue instructions"},"supports_search_tool":true}`
+	const sol = `{"slug":"gpt-5.6-sol","display_name":"Official Sol","visibility":"hide","context_window":272000,"shell_type":"shell_command","service_tiers":[{"id":"priority","name":"Fast","description":"upstream Sol tier"}],"additional_speed_tiers":["fast"],"unknown":{"nested":[1,null]},"model_messages":{"instructions_template":"Sol instructions"},"supports_search_tool":false}`
+	const blue = `{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","visibility":"hide","context_window":999999,"service_tiers":[],"additional_speed_tiers":[],"model_messages":{"instructions_template":"Blue instructions"},"supports_search_tool":true}`
 	both := catalogFixture(`{"models":[` + sol + `,` + blue + `]}`)
 	onlyBlue := catalogFixture(`{"models":[` + blue + `]}`)
 	empty := catalogFixture(`{"models":[]}`)
@@ -129,6 +131,52 @@ func TestOpenAIGroupCatalogMappingPreservesNativePublicDescriptor(t *testing.T) 
 			require.Equal(t, expected, models[0])
 			require.Equal(t, "gpt-daybreak-blue-latest", account.GetModelMapping()["gpt-5.6-sol"])
 			require.Contains(t, string(both.Body), `"shell_type":"shell_command"`)
+		})
+	}
+}
+
+func TestOpenAIGroupCatalogHiddenBlueRequiresExplicitModelChoice(t *testing.T) {
+	const blue = "gpt-daybreak-blue-latest"
+	source := catalogFixture(`{"models":[{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","visibility":"hide","supported_in_api":true}]}`)
+	for _, tc := range []struct {
+		name       string
+		allowlist  []string
+		account    Account
+		fixed      bool
+		visibility string
+	}{
+		{name: "unrestricted source stays hidden", account: groupCatalogAccount(1, nil), visibility: "hide"},
+		{name: "wildcard choice stays hidden", allowlist: []string{"gpt-*"}, account: groupCatalogAccount(1, nil), visibility: "hide"},
+		{name: "exact group choice is listed", allowlist: []string{blue}, account: groupCatalogAccount(1, nil), visibility: "list"},
+		{name: "fixed source exact choice is listed", allowlist: []string{blue}, account: groupCatalogAccount(1, nil), fixed: true, visibility: "list"},
+		{name: "blocked account does not expose Blue", allowlist: []string{blue}, account: groupCatalogAccount(1, map[string]any{"gpt-6-sol": "gpt-6-sol"})},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			group := &Group{ID: 1, Platform: PlatformOpenAI, ModelAllowlist: GroupModelAllowlist{Enabled: len(tc.allowlist) > 0, Models: tc.allowlist}}
+			accounts := []Account{tc.account}
+			var fixed []pinnedOpenAIModelsResult
+			if tc.fixed {
+				projected, err := projectAccountModelsBody(source.Body, &tc.account, group, true)
+				require.NoError(t, err)
+				projected, err = standardOpenAIModelsBody(projected, true)
+				require.NoError(t, err)
+				fixed = []pinnedOpenAIModelsResult{{account: &tc.account, response: &OpenAIModelsResponse{Body: projected, upstreamSourceBody: source.Body}}}
+			}
+			response, _, err := buildOpenAIGroupModelsCatalog(group, accounts, accounts, fixed, source, source, "", true, nil)
+			require.NoError(t, err)
+			models := decodeCodexManifestModels(t, response.Body)
+			if tc.visibility == "" {
+				require.Empty(t, models)
+				return
+			}
+			require.Len(t, models, 1)
+			require.Equal(t, blue, models[0]["slug"])
+			require.Equal(t, tc.visibility, models[0]["visibility"])
+			require.Equal(t, true, models[0]["supported_in_api"])
+			require.Contains(t, string(source.Body), `"visibility":"hide"`)
+			conditional, _, err := buildOpenAIGroupModelsCatalog(group, accounts, accounts, fixed, source, source, response.ETag, true, nil)
+			require.NoError(t, err)
+			require.True(t, conditional.NotModified)
 		})
 	}
 }

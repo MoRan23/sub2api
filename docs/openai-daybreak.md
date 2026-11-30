@@ -52,6 +52,14 @@ HTTP Responses、WS `response.create`，以及 Chat／Messages 转换后的 Resp
 
 系统设置在本进程保存成功后立即生效，其他实例最长约 60 秒刷新。读取失败时暂用最近有效值并短期重试，首次没有有效值时默认开启。每次物理请求或 WS 帧发送重新取值，不冻结到整条连接。HTTP 使用当前鉴权分组快照；长连接 WS 在需要自动补充的新一轮按可信分组 ID 读取配置，分组失效或读取失败时跳过补充，不阻断原请求。
 
+## Codex 模型菜单
+
+OpenAI 分组目录中，管理员通过账号精确模型映射（包括同名白名单）或分组精确白名单选定且可路由的 `gpt-daybreak-blue-latest`，会以 `visibility: list` 返回给 Codex，使其出现在模型菜单中。只通过上游目录发现或通配规则匹配到的隐藏模型保留原有可见性。这里沿用现有模型权限与路由过滤，Daybreak 档位开关仍用于控制请求字段的自动补充。
+
+映射别名没有独立上游描述、需要借用 Blue 描述时也应用此规则；例如 `gpt-5.6-sol → gpt-daybreak-blue-latest` 已有上游原生 Sol 描述时，仍完整保留 Sol 自身描述及可见性。上游原始目录不会被改写。
+
+For OpenAI group catalogs, an explicitly selected and routable Daybreak Blue model is listed in the Codex picker. Exact account mappings and group allowlists qualify; wildcard matches alone retain upstream visibility. Aliases that reuse a Blue descriptor follow the same rule, while native public-model descriptors keep their own fields and visibility. Daybreak switches continue to control request-field injection.
+
 ## 指纹观测
 
 开启指纹观测后，展开具体请求的详情，可查看 **Daybreak 出站字段**：实际出站的 `access_programs.cyber`、字段来源及本次原因，包括系统关闭并已移除、系统关闭但无需移除、分组未允许、没有有效分组、账号开关关闭、Red 未开启、目录获取失败或能力不足。摘要也会显示字段值和来源。
