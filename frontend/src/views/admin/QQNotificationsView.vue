@@ -38,6 +38,9 @@
             <p v-if="connection" role="status" class="text-sm" :class="connection.online && connection.good ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'" data-testid="qq-connection-state">
               {{ connection.online && connection.good ? t('qqNotifications.online', { name: connection.nickname, id: connection.user_id }) : t('qqNotifications.offline') }}
             </p>
+            <p v-if="connection" role="status" class="text-sm text-gray-500 dark:text-gray-400" data-testid="qq-groups-state">
+              {{ botGroups.length ? t('qqNotifications.groupsLoaded', { count: botGroups.length }) : t('qqNotifications.noBotGroups') }}
+            </p>
             <p v-if="connectionError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ connectionError }}</p>
           </section>
           <section class="qq-panel">
@@ -57,13 +60,25 @@
                 <label class="flex items-center gap-2 text-sm"><input v-model="route.enabled" type="checkbox" />{{ t('qqNotifications.ruleEnabled') }}</label>
                 <button type="button" class="text-sm text-red-600 dark:text-red-400" @click="removeRule(route.id)">{{ t('qqNotifications.removeRule') }}</button>
               </div>
-              <label class="block text-sm font-medium">
-                {{ t('qqNotifications.qqGroup') }}
-                <input v-model="route.qq_group_id" list="qq-bot-groups" inputmode="numeric" pattern="[0-9]+" :required="route.enabled" class="input mt-2 w-full" :placeholder="t('qqNotifications.groupPlaceholder')" data-testid="qq-route-destination" />
-              </label>
+              <div>
+                <label :for="`qq-route-destination-${route.id}`" class="block text-sm font-medium">{{ t('qqNotifications.qqGroup') }}</label>
+                <Select
+                  :id="`qq-route-destination-${route.id}`"
+                  v-model="route.qq_group_id"
+                  :options="botGroupOptions"
+                  :aria-label="t('qqNotifications.qqGroup')"
+                  :disabled="saving || loading"
+                  :placeholder="t('qqNotifications.groupPlaceholder')"
+                  :search-placeholder="t('qqNotifications.groupSearch')"
+                  :creatable-prefix="t('qqNotifications.useGroupId')"
+                  searchable
+                  creatable
+                  class="mt-2 w-full"
+                  data-testid="qq-route-destination"
+                />
+              </div>
               <div><h3 class="mb-2 text-sm font-medium">{{ t('qqNotifications.monitoredGroups') }}</h3><GroupSelector v-model="route.group_ids" :groups="groups" /></div>
             </div>
-            <datalist id="qq-bot-groups"><option v-for="group in botGroups" :key="group.group_id" :value="group.group_id">{{ group.group_name }}</option></datalist>
           </section>
           <button type="submit" class="btn btn-primary" data-testid="qq-save">{{ t(saving ? 'qqNotifications.saving' : 'qqNotifications.save') }}</button>
         </fieldset>
@@ -71,9 +86,10 @@
       <section v-if="config" class="qq-panel">
         <h2 class="font-semibold">{{ t('qqNotifications.testMessage') }}</h2>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('qqNotifications.testHelp') }}</p>
+        <p v-if="!savedGroupIds.length" class="text-sm text-amber-600 dark:text-amber-400" data-testid="qq-test-no-routes">{{ t('qqNotifications.testNeedsRoute') }}</p>
         <div class="flex flex-wrap items-end gap-3">
           <label class="min-w-48 flex-1 text-sm font-medium">{{ t('qqNotifications.testGroup') }}
-            <select v-model="testGroup" class="input mt-2 w-full" :disabled="sending" data-testid="qq-test-group">
+            <select v-model="testGroup" class="input mt-2 w-full" :disabled="sending || !savedGroupIds.length" data-testid="qq-test-group">
               <option value="">{{ t('qqNotifications.chooseGroup') }}</option>
               <option v-for="id in savedGroupIds" :key="id" :value="id">{{ groupLabel(id) }}</option>
             </select>
@@ -113,6 +129,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
+import Select from '@/components/common/Select.vue'
 import { getAllIncludingInactive } from '@/api/admin/groups'
 import { qqNotificationsAPI as api } from '@/api/admin/qqNotifications'
 import type { AdminGroup } from '@/types'
@@ -122,6 +139,7 @@ const { t, te, locale } = useI18n()
 const config = ref<QQNotificationConfig>()
 const groups = ref<AdminGroup[]>([])
 const botGroups = ref<QQBotGroup[]>([])
+const botGroupOptions = computed(() => botGroups.value.map(group => ({ value: group.group_id, label: `${group.group_name} (${group.group_id})` })))
 const tokenAction = ref<QQTokenAction>('keep')
 const token = ref('')
 const savedGroupIds = ref<string[]>([])
@@ -147,7 +165,6 @@ let connectionGeneration = 0
 let connectionController: AbortController | undefined
 let deliveriesGeneration = 0
 let deliveriesController: AbortController | undefined
-const connectionInput = computed(() => [config.value?.endpoint, tokenAction.value, token.value])
 
 function cancelConnection() {
   connectionGeneration++
@@ -156,7 +173,7 @@ function cancelConnection() {
   connection.value = undefined
   connectionError.value = ''
 }
-watch(connectionInput, () => { cancelConnection(); botGroups.value = [] }, { flush: 'sync' })
+watch([() => config.value?.endpoint, tokenAction, token], () => { cancelConnection(); botGroups.value = [] }, { flush: 'sync' })
 watch(tokenAction, () => { token.value = '' })
 
 function snapshot(): QQNotificationConfigUpdate {

@@ -71,3 +71,21 @@ pnpm run build
 保留已有 17 份未跟踪排查文件。推送前远端 `origin/dev` 仍为基线，GitHub API 显示 CI、CLA Assistant、Release、Security Scan 工作流均启用；具体提交的运行状态在交付回复中单独说明。
 
 English: focused unit and race tests, isolated PostgreSQL/Redis integration tests, frontend tests, type checking, targeted lint and both builds passed. The database tests exercise concurrent claims, administrator renewal, disabled cleanup, migration replay, deletion/report rollback, billing totals and authorization-aware availability. A local synthetic query-plan check with 20 groups, 1,000 shared accounts and 20,000 memberships executed in 20.079 ms, with one attribution lookup per unique account. Successful requests add no notification query or payload copies. Live QQ delivery, real model calls, a full Docker image build and full-repository suites were not run. No production deployment or configuration changes were performed.
+
+## 2026-11-30：QQ群选择与空状态修复 / Group picker follow-up
+
+基线 `115a1b853`。测试目标继续仅限已保存的启用路由；页面新增获取群数量、真正空列表提示和未配置路由的操作指引。路由使用可搜索的群选择器并保留手填群号，保存路由不再清空同一连接已加载的群名。
+
+以下检查通过：
+
+```bash
+pnpm exec vitest run src/views/admin/__tests__/QQNotificationsView.spec.ts src/i18n/__tests__/localeKeyCompleteness.spec.ts
+pnpm exec eslint src/views/admin/QQNotificationsView.vue src/views/admin/__tests__/QQNotificationsView.spec.ts src/i18n/locales/zh/qqNotifications.ts src/i18n/locales/en/qqNotifications.ts
+NODE_OPTIONS=--max-old-space-size=6144 pnpm run build
+```
+
+11 项页面测试及 3 项翻译测试通过。新增回归使用真实 Select 组件，覆盖连接获取群、选择群、保存规则、测试目标出现，以及空列表和手填群号；原有取消、配置冲突、仅手动发送等回归保持通过。生产构建包含类型检查，保留现有 Browserslist、混合导入和大 chunk 提示。
+
+仅修改前端和文档，未重复运行 Go／数据库套件；未发送真实 QQ 消息或修改生产配置，未部署。
+
+English: all 14 focused UI/locale tests, targeted lint, type checking and the production build passed. The real Select component is exercised through group loading, route selection, saving, test-destination visibility, empty responses and manual IDs. No backend change or live message delivery was involved.

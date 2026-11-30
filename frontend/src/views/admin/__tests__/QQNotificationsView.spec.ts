@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({ config: vi.fn(), save: vi.fn(), connection: vi.f
 const groupAPI = vi.hoisted(() => ({ getAllIncludingInactive: vi.fn() }))
 vi.mock('@/api/admin/qqNotifications', () => ({ qqNotificationsAPI: api }))
 vi.mock('@/api/admin/groups', async () => ({ ...await vi.importActual<typeof import('@/api/admin/groups')>('@/api/admin/groups'), ...groupAPI }))
-vi.mock('vue-i18n', async () => ({ ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key, te: () => true, locale: { value: 'en' } }) }))
+vi.mock('vue-i18n', async () => ({ ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => key === 'qqNotifications.groupsLoaded' ? `${key}:${params?.count}` : key, te: () => true, locale: { value: 'en' } }) }))
 
 function config(): QQNotificationConfig {
   return { version: 2, enabled: false, auto_delete: false, endpoint: 'https://bot.example/onebot/http', access_token_configured: true, routes: [] }
@@ -22,9 +22,15 @@ function deferred<T>() {
 }
 function render() {
   return mount(QQNotificationsView, { global: { stubs: {
+    teleport: true,
     AppLayout: defineComponent({ template: '<main><slot /></main>' }),
     GroupSelector: defineComponent({ props: ['modelValue', 'groups'], emits: ['update:modelValue'], template: '<button type="button" data-testid="select-groups" @click="$emit(\'update:modelValue\', [10, 20])">groups</button>' }),
   } } })
+}
+async function enterGroupId(wrapper: ReturnType<typeof render>, id: string) {
+  await wrapper.get('[data-testid="qq-route-destination"] .select-trigger').trigger('click')
+  await wrapper.get('.select-search-input').setValue(id)
+  await wrapper.get('[role="option"]').trigger('click')
 }
 
 beforeEach(() => {
@@ -48,6 +54,57 @@ describe('QQ notification settings', () => {
     expect(wrapper.get('[data-testid="qq-token-state"]').text()).toBe('qqNotifications.tokenConfigured')
     expect(api.connection).not.toHaveBeenCalled()
     expect(api.testMessage).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="qq-test-no-routes"]').text()).toBe('qqNotifications.testNeedsRoute')
+    expect(wrapper.get<HTMLSelectElement>('[data-testid="qq-test-group"]').element.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('loads bot groups, selects a route and offers the saved destination for an explicit test', async () => {
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-testid="qq-connect"]').trigger('click')
+    await flushPromises()
+    expect(api.groups).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="qq-groups-state"]').text()).toBe('qqNotifications.groupsLoaded:1')
+    expect(wrapper.get('[data-testid="qq-test-group"]').findAll('option')).toHaveLength(1)
+    await wrapper.get('[data-testid="qq-add-rule"]').trigger('click')
+    await wrapper.get('[data-testid="qq-route-destination"] .select-trigger').trigger('click')
+    expect(wrapper.get('[role="option"]').text()).toBe('QQ group (23456789)')
+    await wrapper.get('[role="option"]').trigger('click')
+    await wrapper.get('[data-testid="select-groups"]').trigger('click')
+    expect(wrapper.get('[data-testid="qq-test-group"]').findAll('option')).toHaveLength(1)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.save.mock.calls[0][0].routes).toMatchObject([{ qq_group_id: '23456789', group_ids: [10, 20] }])
+    expect(wrapper.find('[data-testid="qq-test-no-routes"]').exists()).toBe(false)
+    expect(wrapper.get<HTMLSelectElement>('[data-testid="qq-test-group"]').element.disabled).toBe(false)
+    expect(wrapper.get('[data-testid="qq-test-group"] option[value="23456789"]').text()).toBe('QQ group (23456789)')
+    expect(wrapper.get('[data-testid="qq-groups-state"]').text()).toBe('qqNotifications.groupsLoaded:1')
+    expect(api.testMessage).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="qq-test-group"]').setValue('23456789')
+    await wrapper.get('[data-testid="qq-test-send"]').trigger('click')
+    await flushPromises()
+    expect(api.testMessage).toHaveBeenCalledOnce()
+    expect(api.testMessage).toHaveBeenCalledWith('23456789', expect.any(AbortSignal))
+    wrapper.unmount()
+  })
+
+  it('reports an empty bot group list and preserves a manually entered group ID', async () => {
+    api.groups.mockResolvedValue([])
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-testid="qq-add-rule"]').trigger('click')
+    await enterGroupId(wrapper, '34567890')
+    await wrapper.get('[data-testid="qq-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="qq-groups-state"]').text()).toBe('qqNotifications.noBotGroups')
+    expect(wrapper.get('[data-testid="qq-route-destination"] .select-value').text()).toBe('34567890')
+    await wrapper.get('[data-testid="select-groups"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.save.mock.calls[0][0].routes).toMatchObject([{ qq_group_id: '34567890', group_ids: [10, 20] }])
+    expect(wrapper.get('[data-testid="qq-test-group"] option[value="34567890"]').text()).toBe('34567890')
+    expect(api.testMessage).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -55,7 +112,7 @@ describe('QQ notification settings', () => {
     const wrapper = render()
     await flushPromises()
     await wrapper.get('[data-testid="qq-add-rule"]').trigger('click')
-    await wrapper.get('[data-testid="qq-route-destination"]').setValue('23456789')
+    await enterGroupId(wrapper, '23456789')
     await wrapper.get('[data-testid="select-groups"]').trigger('click')
     await wrapper.get('[data-testid="qq-token-action"]').setValue('replace')
     await wrapper.get('[data-testid="qq-token"]').setValue('test-only-token')
@@ -114,11 +171,11 @@ describe('QQ notification settings', () => {
     const wrapper = render()
     await flushPromises()
     await wrapper.get('[data-testid="qq-add-rule"]').trigger('click')
-    await wrapper.get('[data-testid="qq-route-destination"]').setValue('23456789')
+    await enterGroupId(wrapper, '23456789')
     await wrapper.get('[data-testid="qq-connect"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('qqNotifications.connectionFailed')
-    expect(wrapper.get<HTMLInputElement>('[data-testid="qq-route-destination"]').element.value).toBe('23456789')
+    expect(wrapper.get('[data-testid="qq-route-destination"] .select-value').text()).toBe('23456789')
     await wrapper.get('[data-testid="qq-connect"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="qq-connection-state"]').text()).toBe('qqNotifications.online')
@@ -129,7 +186,7 @@ describe('QQ notification settings', () => {
     api.config.mockResolvedValue({ ...config(), routes: [{ id: 'saved', enabled: true, qq_group_id: '23456789', group_ids: [10] }] })
     const wrapper = render()
     await flushPromises()
-    await wrapper.get('[data-testid="qq-route-destination"]').setValue('34567890')
+    await enterGroupId(wrapper, '34567890')
     const options = wrapper.get('[data-testid="qq-test-group"]').findAll('option').map(option => option.attributes('value'))
     expect(options).toContain('23456789')
     expect(options).not.toContain('34567890')

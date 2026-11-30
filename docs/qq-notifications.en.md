@@ -33,9 +33,9 @@ Initial settings:
 To configure the feature:
 
 1. Enter the bot API Access Token. The management console password and API Access Token are different credentials. The page reports whether a token is configured and offers keep, replace, and clear actions; it never returns the saved token.
-2. Run the connection check to read the bot's online status and joined groups. This does not send a group message or save the form.
-3. Add routes, each containing a destination QQ group and selected Sub2API groups. When multiple routes match the same event and destination, one delivery is created for that QQ group.
-4. Save the configuration. A test message can then be sent manually to a destination in a saved enabled route. Loading or saving the page never sends a test message automatically.
+2. Run the connection check to read the bot's online status and joined groups. The page shows the group count; an empty response prompts you to check that the bot has joined the destination group. This does not send a group message or save the form.
+3. Add routes. Choose a QQ group by name and ID from the searchable dropdown, or enter its ID manually, then select the Sub2API groups to monitor. When multiple routes match the same event and destination, one delivery is created for that QQ group.
+4. Save the configuration. A test message can then be sent manually to a destination in a saved enabled route. Before a route is saved, the test section prompts you to add and save one; its dropdown does not list every bot group. Loading or saving the page never sends a test message automatically.
 5. Enable notifications. Enable automatic deletion separately if needed. With the master switch off, background notification delivery and automatic deletion remain inactive.
 
 Configuration versions prevent concurrent saves from overwriting each other. Reload if another administrator has saved a newer version. Routes are checked again before sending; removed or no longer matching deliveries are cancelled.
