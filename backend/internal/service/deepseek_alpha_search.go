@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -166,6 +167,19 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 		case "external_web_access":
 			if string(value) != "true" && string(value) != `"live"` {
 				return nil, 0, errors.New("DeepSeek Alpha Search requires live web access; configure web_search = \"live\"")
+			}
+		case "allowed_callers":
+			var callers []string
+			if json.Unmarshal(value, &callers) != nil || !slices.Contains(callers, "direct") {
+				return nil, 0, errors.New("settings.allowed_callers must be an array that allows direct calls")
+			}
+			for _, caller := range callers {
+				switch caller {
+				case "direct", "shell", "code_interpreter":
+					continue
+				default:
+					return nil, 0, errors.New("invalid settings.allowed_callers value")
+				}
 			}
 		case "search_context_size":
 			var size string

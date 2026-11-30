@@ -77,6 +77,51 @@ func TestDeepSeekAlphaSearchReferencesAndOperations(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeepSeekAlphaReferenceNotFound)
 }
 
+func TestDeepSeekAlphaCallerSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings string
+		wantErr  bool
+	}{
+		{"Codex default", `{"allowed_callers":["direct"],"external_web_access":true,"search_context_size":"low"}`, false},
+		{"direct among known callers", `{"allowed_callers":["shell","direct","code_interpreter"]}`, false},
+		{"omitted", `{}`, false},
+		{"null", `{"allowed_callers":null}`, false},
+		{"empty", `{"allowed_callers":[]}`, true},
+		{"shell only", `{"allowed_callers":["shell"]}`, true},
+		{"code interpreter only", `{"allowed_callers":["code_interpreter"]}`, true},
+		{"unknown with direct", `{"allowed_callers":["direct","unknown"]}`, true},
+		{"null entry", `{"allowed_callers":["direct",null]}`, true},
+		{"number entry", `{"allowed_callers":["direct",1]}`, true},
+		{"string", `{"allowed_callers":"direct"}`, true},
+		{"object", `{"allowed_callers":{"direct":true}}`, true},
+		{"direct without live", `{"allowed_callers":["direct"],"external_web_access":false}`, true},
+		{"direct with unsupported restriction", `{"allowed_callers":["direct"],"filters":{"allowed_domains":["example.com"]}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			adapter := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences())
+			var operation string
+			var payload []byte
+			response, err := adapter.Execute(context.Background(), DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3},
+				[]byte(`{"id":"s","model":"deepseek-flash-cyber","settings":`+tc.settings+`,"commands":{"search_query":[{"q":"example"}]}}`),
+				func(_ context.Context, calledOperation string, body []byte) ([]byte, error) {
+					operation = calledOperation
+					payload = body
+					return []byte(`{"results":[]}`), nil
+				})
+			if tc.wantErr {
+				require.Error(t, err)
+				require.Empty(t, operation, "invalid settings must not trigger a paid operation")
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, response)
+			require.Equal(t, "search", operation)
+			require.JSONEq(t, `{"query":"example","count":10}`, string(payload))
+		})
+	}
+}
+
 func TestDeepSeekAlphaRejectsWholeBatchBeforeCalling(t *testing.T) {
 	cases := []string{
 		`{"search_query":[{"q":"ok"}],"weather":[{}]}`,

@@ -125,6 +125,80 @@ func TestDeepSeekAlphaPartialSuccessDoesNotReplayBatch(t *testing.T) {
 	require.Len(t, records.logs, 1)
 }
 
+func TestDeepSeekAlphaCodexDirectCallerSettings(t *testing.T) {
+	for _, tc := range []struct {
+		operation string
+		commands  string
+		payload   string
+		response  string
+		output    string
+	}{
+		{
+			operation: "search",
+			commands:  `{"search_query":[{"q":"example"}]}`,
+			payload:   `{"query":"example","count":10}`,
+			response:  `{"results":[{"url":"https://example.com","title":"Example","snippet":"search result"}]}`,
+			output:    "search result",
+		},
+		{
+			operation: "fetch",
+			commands:  `{"open":[{"ref_id":"https://example.com"}]}`,
+			payload:   `{"url":"https://example.com"}`,
+			response:  `{"title":"Example","content":"page content"}`,
+			output:    "page content",
+		},
+	} {
+		for _, callers := range []string{`["direct"]`, `["shell","direct","code_interpreter"]`} {
+			t.Run(tc.operation+callers, func(t *testing.T) {
+				upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusOK, tc.response))
+				h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
+				require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"deepseek-flash-cyber":"deepseek-flash-cyber"}}`), &account.Credentials))
+				c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"allowed_callers":`+callers+`,"external_web_access":true,"search_context_size":"low"},"commands":`+tc.commands+`}`)
+				key, _ := middleware.GetAPIKeyFromContext(c)
+				key.UserID = key.User.ID
+				key.Group.Platform = service.PlatformDeepseek
+				key.Group.RateMultiplier = 0.5
+				c.Request.URL.Path = "/v1/alpha/search"
+				h.AlphaSearch(c)
+				require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+				require.Contains(t, gjson.Get(recorder.Body.String(), "output").String(), tc.output)
+				require.Equal(t, int64(1), gjson.Get(recorder.Body.String(), "results.#").Int())
+				urls, ids, bodies := upstream.snapshot()
+				require.Equal(t, []string{"https://api.deepseek.com/v1/tools/" + tc.operation}, urls)
+				require.Equal(t, []int64{1}, ids)
+				require.Len(t, bodies, 1)
+				require.JSONEq(t, tc.payload, string(bodies[0]))
+				require.False(t, gjson.GetBytes(bodies[0], "settings").Exists())
+				require.Len(t, records.logs, 1)
+				row := <-records.logs
+				require.Equal(t, tc.operation, row.DeepSeekToolUsage.Operation)
+				require.Equal(t, 1, row.DeepSeekToolUsage.Count)
+				require.Equal(t, 0.0025, row.ActualCost)
+			})
+		}
+	}
+}
+
+func TestDeepSeekAlphaRejectsUnsupportedCallersBeforeForwardAndBilling(t *testing.T) {
+	for _, callers := range []string{`[]`, `["shell"]`, `["direct","unknown"]`, `"direct"`} {
+		t.Run(callers, func(t *testing.T) {
+			upstream := newAstraProCapturedUpstream()
+			h, records, _, _ := newDeepSeekToolHandlerFixture(t, upstream)
+			c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"allowed_callers":`+callers+`,"external_web_access":true},"commands":{"search_query":[{"q":"example"}]}}`)
+			key, _ := middleware.GetAPIKeyFromContext(c)
+			key.UserID = key.User.ID
+			key.Group.Platform = service.PlatformDeepseek
+			c.Request.URL.Path = "/v1/alpha/search"
+			h.AlphaSearch(c)
+			require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
+			require.Equal(t, "invalid_request_error", gjson.Get(recorder.Body.String(), "error.type").String())
+			urls, _, _ := upstream.snapshot()
+			require.Empty(t, urls)
+			require.Empty(t, records.logs)
+		})
+	}
+}
+
 type deepSeekCancelAtEOF struct {
 	io.Reader
 	cancel context.CancelFunc

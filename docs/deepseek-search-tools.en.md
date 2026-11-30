@@ -65,13 +65,15 @@ The DeepSeek branch of `POST /v1/alpha/search` translates commands to the standa
 {
   "model": "deepseek-flash-cyber",
   "id": "client-session-id",
-  "settings": {"external_web_access": true},
+  "settings": {"external_web_access": true, "allowed_callers": ["direct"]},
   "commands": {
     "search_query": [{"q": "DeepSeek API", "domains": ["api-docs.deepseek.com"]}],
     "response_length": "short"
   }
 }
 ```
+
+Codex's default `settings.allowed_callers: ["direct"]` is supported. Sub2 validates this restriction for its direct execution path without forwarding it to DeepSeek. An explicit list must include `direct` and contain only the known values `direct`, `shell`, and `code_interpreter`. Empty lists or lists disallowing direct calls are rejected before any billable operation.
 
 | Command | Execution |
 | --- | --- |

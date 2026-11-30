@@ -65,13 +65,15 @@ Content-Type: application/json
 {
   "model": "deepseek-flash-cyber",
   "id": "client-session-id",
-  "settings": {"external_web_access": true},
+  "settings": {"external_web_access": true, "allowed_callers": ["direct"]},
   "commands": {
     "search_query": [{"q": "DeepSeek API", "domains": ["api-docs.deepseek.com"]}],
     "response_length": "short"
   }
 }
 ```
+
+兼容 Codex 默认的 `settings.allowed_callers: ["direct"]`。该限制由 Sub2 的直接调用路径校验，不转发到 DeepSeek；显式列表须包含 `direct`，且只能使用 `direct`、`shell`、`code_interpreter` 三个已知值。空列表或不允许直接调用的列表在产生搜索费用前拒绝。
 
 | 命令 | 实际操作 |
 | --- | --- |
