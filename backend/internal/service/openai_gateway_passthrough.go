@@ -43,7 +43,11 @@ func hasOpenAIResponsesClientToolMapping(mapping apicompat.ResponsesClientToolMa
 }
 
 func adaptOpenAIResponsesClientTools(body []byte) ([]byte, apicompat.ResponsesClientToolMapping, error) {
-	if !needsOpenAIResponsesClientToolAdaptation(body) {
+	return adaptOpenAIResponsesClientToolsWithNamespaces(body, false)
+}
+
+func adaptOpenAIResponsesClientToolsWithNamespaces(body []byte, forceNamespaces bool) ([]byte, apicompat.ResponsesClientToolMapping, error) {
+	if !forceNamespaces && !needsOpenAIResponsesClientToolAdaptation(body) {
 		return body, apicompat.ResponsesClientToolMapping{}, nil
 	}
 

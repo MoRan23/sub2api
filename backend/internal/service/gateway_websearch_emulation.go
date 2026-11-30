@@ -69,6 +69,9 @@ func shouldEmulateWebSearchFor(
 	if account.Platform == PlatformOpenAI && (account.Type != AccountTypeAPIKey || account.IsCodexEngine()) {
 		return false
 	}
+	if isDeepSeekWebToolAccount(account, resolveMappedUpstreamModel(account, body, "")) {
+		return false
+	}
 	if !isOnlyWebSearchToolInBody(body) {
 		return false
 	}

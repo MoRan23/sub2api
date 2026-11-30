@@ -188,18 +188,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 	}
 
-	nativeCNResponses := account.UsesNativeCNResponses()
-	nativeDeepSeekResponses := account.Platform == PlatformDeepseek && nativeCNResponses
-	if nativeDeepSeekResponses && account.Type == AccountTypeAPIKey && !compactPath &&
-		needsOpenAIResponsesClientToolAdaptation(body) {
-		adaptedBody, mapping, adaptErr := adaptOpenAIResponsesClientTools(body)
-		if adaptErr != nil {
-			return nil, fmt.Errorf("adapt DeepSeek Responses client tools: %w", adaptErr)
-		}
-		body = adaptedBody
-		setOpenAIResponsesClientToolMapping(c, mapping)
-	}
-
 	originalBody := body
 	rememberOpenCodeInboundBody(c, account, originalBody)
 	requestView := newOpenAIRequestView(body)
@@ -235,7 +223,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if account.IsOpenCodeGo() && IsOpenCodeUnsupportedModel(routingModel) {
 		return nil, writeOpenCodeUnsupportedModelError(c, false, routingModel)
 	}
-	switch s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel) {
+	webToolModel := resolveMappedUpstreamModel(account, body, "")
+	upstreamProtocol := s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel)
+	if err := validateDeepSeekWebToolProtocol(account, body, webToolModel, APIProtocolResponses, upstreamProtocol); err != nil {
+		return nil, writeDeepSeekWebToolError(c, APIProtocolResponses, err)
+	}
+	switch upstreamProtocol {
 	case APIProtocolAnthropic:
 		// Responses 客户端 × Anthropic 上游：转成 Anthropic 请求走原生端点。不能落到
 		// raw-CC 分支——其 URL 构造会把 anthropic base 当 CC base 用。
@@ -243,6 +236,20 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return s.forwardResponsesViaNativeAnthropic(ctx, c, account, body, reqModel)
 	case APIProtocolChatCompletions:
 		return s.forwardResponsesViaRawChatCompletions(ctx, c, account, body, startTime)
+	}
+	if !compactPath && isDeepSeekWebToolAccount(account, webToolModel) {
+		normalized, nativeTools, normalizeErr := normalizeDeepSeekResponsesWebTools(body, webToolModel)
+		if normalizeErr != nil {
+			return nil, writeDeepSeekWebToolError(c, APIProtocolResponses, normalizeErr)
+		}
+		adaptedBody, mapping, adaptErr := adaptOpenAIResponsesClientToolsWithNamespaces(normalized, nativeTools && hasOpenAIResponsesNamespaceToolDeclaration(normalized))
+		if adaptErr != nil {
+			return nil, writeDeepSeekWebToolError(c, APIProtocolResponses, adaptErr)
+		}
+		body = adaptedBody
+		originalBody = adaptedBody
+		requestView = newOpenAIRequestView(body)
+		setOpenAIResponsesClientToolMapping(c, mapping)
 	}
 	SetActualOpenAIUpstreamEndpoint(c, openAIResponsesUpstreamEndpoint)
 	if account.IsOpenAI() && (account.IsOpenAIApiKey() || account.IsOpenAIOAuthLike()) {

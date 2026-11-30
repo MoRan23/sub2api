@@ -208,7 +208,12 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	if account.IsOpenCodeGo() && IsOpenCodeUnsupportedModel(routingModel) {
 		return nil, writeOpenCodeUnsupportedModelError(c, false, routingModel)
 	}
-	switch s.resolveUpstreamProtocolFor(ctx, account, inbound, routingModel) {
+	webToolModel := resolveMappedUpstreamModel(account, body, defaultMappedModel)
+	upstreamProtocol := s.resolveUpstreamProtocolFor(ctx, account, inbound, routingModel)
+	if err := validateDeepSeekWebToolProtocol(account, body, webToolModel, inbound, upstreamProtocol); err != nil {
+		return nil, writeDeepSeekWebToolError(c, inbound, err)
+	}
+	switch upstreamProtocol {
 	case APIProtocolAnthropic:
 		if convertResponsesShape {
 			return s.forwardResponsesViaNativeAnthropic(ctx, c, account, body, "")
@@ -224,6 +229,11 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 			return s.forwardAsRawChatCompletions(ctx, c, account, chatBody, defaultMappedModel)
 		}
 		return s.forwardAsRawChatCompletions(ctx, c, account, body, defaultMappedModel)
+	}
+	// Responses-shaped compatibility input still traverses a Chat parser below;
+	// preserve native DeepSeek search by using the actual Responses forwarder.
+	if isResponsesShape && isDeepSeekWebToolAccount(account, webToolModel) && hasDeepSeekWebToolPayload(body) {
+		return s.Forward(ctx, c, account, body)
 	}
 	// 上游为 Responses（含 adaptive 下 Responses 形状入站且供应商有原生
 	// Responses 端点）：走下方 Chat Completions ↔ Responses 转换链。

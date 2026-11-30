@@ -904,7 +904,7 @@ func claudeCodexDisplayName(modelID string) string {
 // routed through a custom provider. The response is also suitable for saving
 // as model_catalog_json in clients that do not refresh custom-provider catalogs.
 func BuildCodexModelsManifest(modelIDs []string) ([]byte, error) {
-	return buildCodexModelsManifest(modelIDs, nil, nil, nil, nil)
+	return buildCodexModelsManifest(modelIDs, nil, nil, nil, nil, false)
 }
 
 // BuildCodexModelsManifestForGroup derives input capabilities from the
@@ -1014,7 +1014,38 @@ func buildCodexModelsManifestForAccounts(
 			modelMetadata[modelID] = metadata
 		}
 	}
-	return buildCodexModelsManifest(modelIDs, imageInputModels, searchToolModels, metadataModels, modelMetadata)
+	for modelID, target := range metadataModels {
+		if group == nil || !group.DeepSeekCyberCatalogOverride || target != deepSeekFlashCyberCatalogModel {
+			continue
+		}
+		platform := effectivePlatform
+		lookupModel := modelID
+		if platform == PlatformComposite {
+			platform, lookupModel, _ = resolveCodexCompositeModelTarget(modelID, accounts, compositeRoutes, compositeRoutesAvailable)
+		}
+		routed := codexModelRoutingAccountIDs(group, modelID)
+		var publicMetadata []UpstreamModelMetadata
+		for i := range accounts {
+			account := &accounts[i]
+			if !codexAccountServesPlatformModel(account, platform, modelID) || !account.IsModelSupported(lookupModel) || (len(routed) > 0 && !containsInt64(routed, account.ID)) {
+				continue
+			}
+			if metadata, ok := account.GetUpstreamModelMetadata(modelID); ok {
+				publicMetadata = append(publicMetadata, metadata)
+			}
+		}
+		if len(publicMetadata) > 0 {
+			delete(metadataModels, modelID)
+			modelMetadata[modelID] = intersectUpstreamModelMetadata(modelID, publicMetadata)
+			imageInputModels[modelID] = stringSliceContains(modelMetadata[modelID].InputModalities, "image")
+			continue
+		}
+		if lookupOfficialCodexCatalogModel(bundledOfficialCodexDescriptors, modelID) != nil {
+			delete(metadataModels, modelID)
+			delete(modelMetadata, modelID)
+		}
+	}
+	return buildCodexModelsManifest(modelIDs, imageInputModels, searchToolModels, metadataModels, modelMetadata, group != nil && group.DeepSeekCyberCatalogOverride)
 }
 
 func buildCodexModelsManifest(
@@ -1023,6 +1054,7 @@ func buildCodexModelsManifest(
 	searchToolModels map[string]bool,
 	metadataModels map[string]string,
 	modelMetadata map[string]codexModelMetadataOverride,
+	deepSeekCyberOverride bool,
 ) ([]byte, error) {
 	seen := make(map[string]struct{}, len(modelIDs))
 	models := make([]json.RawMessage, 0, len(modelIDs))
@@ -1042,6 +1074,14 @@ func buildCodexModelsManifest(
 			continue
 		}
 		seen[modelID] = struct{}{}
+		if deepSeekCyberOverride && (modelID == deepSeekFlashCyberCatalogModel || metadataModelID == deepSeekFlashCyberCatalogModel) {
+			encoded, err := projectDeepSeekFlashCyberDescriptor(modelID)
+			if err != nil {
+				return nil, err
+			}
+			models = append(models, encoded)
+			continue
+		}
 		descriptor := newConfiguredCodexModelDescriptor(metadataModelID)
 		descriptor.Slug = modelID
 		descriptor.SupportsSearchTool = searchToolModels[modelID]
@@ -2525,7 +2565,7 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 			searchToolModels[modelID] = true
 		}
 	}
-	converted, err := buildCodexModelsManifest(modelIDs, imageInputModels, searchToolModels, metadataModels, modelMetadata)
+	converted, err := buildCodexModelsManifest(modelIDs, imageInputModels, searchToolModels, metadataModels, modelMetadata, false)
 	if err != nil {
 		return body
 	}

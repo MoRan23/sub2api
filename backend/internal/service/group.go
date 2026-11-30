@@ -16,6 +16,8 @@ type GroupCodexModelsManifestConfig = domain.GroupCodexModelsManifestConfig
 type ReasoningEffortMapping = domain.ReasoningEffortMapping
 
 type Group struct {
+	DeepSeekCyberCatalogOverride bool
+
 	// billingSnapshot belongs to an authentication-cache publication. Its billing
 	// projection is independently owned and remains read-only across requests.
 	billingSnapshot *usageBillingGroupSnapshot

@@ -312,7 +312,7 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			// request's routing target. Explicit upstream fields are applied below.
 			target = id
 		}
-		raw, metadataID := selectOpenAIGroupCodexDescriptor(id, target, fixedByID, officialByID, publicByID)
+		raw, metadataID := selectOpenAIGroupCodexDescriptorWithDeepSeekOverride(id, target, fixedByID, officialByID, publicByID, group.DeepSeekCyberCatalogOverride)
 		if raw == nil && fixedMetadata[id] != nil {
 			// A native partial descriptor must not inherit mapped-target defaults
 			// even when both official catalogs are missing its public model.
@@ -326,9 +326,9 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			unknownIDs = append(unknownIDs, id)
 			continue
 		}
-		descriptors[id], err = projectOfficialCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
+		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
 			openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-			openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id))
+			openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id), group.DeepSeekCyberCatalogOverride)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -347,9 +347,9 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			if fixedMetadata[id] != nil {
 				metadataID = id
 			}
-			descriptors[id], err = projectOfficialCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
+			descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
 				openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-				openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id))
+				openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id), group.DeepSeekCyberCatalogOverride)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -437,6 +437,24 @@ func canonicalCyberDescriptorID(modelID string) string {
 	return canonical
 }
 
+func selectOpenAIGroupCodexDescriptorWithDeepSeekOverride(publicID, targetID string, fixed, official, public map[string]json.RawMessage, enabled bool) (json.RawMessage, string) {
+	if !enabled || (publicID != deepSeekFlashCyberCatalogModel && targetID != deepSeekFlashCyberCatalogModel) {
+		return selectOpenAIGroupCodexDescriptor(publicID, targetID, fixed, official, public)
+	}
+	if publicID == deepSeekFlashCyberCatalogModel {
+		return deepSeekFlashCyberDescriptorJSON, publicID
+	}
+	if raw, ok := codexUserModelDescriptorOverride(canonicalCyberDescriptorID(publicID)); ok {
+		return raw, publicID
+	}
+	for _, catalog := range []map[string]json.RawMessage{fixed, official, public, bundledOfficialCodexDescriptors} {
+		if raw := lookupOfficialCodexCatalogModel(catalog, publicID); raw != nil {
+			return raw, publicID
+		}
+	}
+	return deepSeekFlashCyberDescriptorJSON, targetID
+}
+
 func selectOpenAIGroupCodexDescriptor(publicID, targetID string, fixed, official, public map[string]json.RawMessage) (json.RawMessage, string) {
 	// A routing mapping does not replace a known public model's description.
 	// Only aliases absent from the upstream catalog inherit their target's fields.
@@ -472,6 +490,13 @@ func selectOpenAIGroupCodexDescriptor(publicID, targetID string, fixed, official
 		}
 	}
 	return nil, targetID
+}
+
+func projectOpenAIGroupCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, explicitlyConfigured, deepSeekCyberOverride bool) (json.RawMessage, error) {
+	if deepSeekCyberOverride && (publicID == deepSeekFlashCyberCatalogModel || (metadataID == deepSeekFlashCyberCatalogModel && len(upstreamFields) == 0)) {
+		return projectDeepSeekFlashCyberDescriptor(publicID)
+	}
+	return projectOfficialCodexDescriptor(raw, publicID, metadataID, upstreamFields, audioInput, explicitlyConfigured)
 }
 
 func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, explicitlyConfigured bool) (json.RawMessage, error) {

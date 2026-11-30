@@ -87,7 +87,7 @@ func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Contex
 	if selected != nil {
 		credentialIdentity = []any{selected.ID, selected.OpenAIOAuthCredentialOwnerID, selected.OpenAIOAuthCredentialOS, selected.OpenAIOAuthAuthorizationGeneration, selected.OpenAIOAuthCredentialRevision, selected.OpenAIOAuthCredentialStateGeneration, selected.OpenAIOAuthCredentialEpoch, selected.ProxyID, selected.UpdatedAt}
 	}
-	keyBody, err := json.Marshal([]any{credentialIdentity, group.ID, group.Platform, group.ModelAllowlist, group.ModelRoutingEnabled, group.ModelRouting, group.CodexModelsManifestConfig, projectionVersion, visibleIDs, OpenAIRequestOSFromContext(ctx).Family, clientVersion, codex, sources})
+	keyBody, err := json.Marshal([]any{credentialIdentity, group.ID, group.Platform, group.ModelAllowlist, group.ModelRoutingEnabled, group.ModelRouting, group.CodexModelsManifestConfig, group.DeepSeekCyberCatalogOverride, projectionVersion, visibleIDs, OpenAIRequestOSFromContext(ctx).Family, clientVersion, codex, sources})
 	if err != nil {
 		return nil, nil, err
 	}

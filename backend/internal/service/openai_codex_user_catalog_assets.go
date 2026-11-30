@@ -62,6 +62,38 @@ var codexGPT56CyberDescriptorJSON []byte
 //go:embed openai_codex_gpt_6_cyber.json
 var codexGPT6CyberDescriptorJSON []byte
 
+const deepSeekFlashCyberCatalogModel = "deepseek-flash-cyber"
+
+//go:embed deepseek_flash_cyber_catalog.json
+var deepSeekFlashCyberDescriptorJSON []byte
+
+var deepSeekFlashCyberDescriptorFields = loadDeepSeekFlashCyberDescriptor()
+
+func loadDeepSeekFlashCyberDescriptor() map[string]json.RawMessage {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(deepSeekFlashCyberDescriptorJSON, &fields); err != nil {
+		panic("invalid DeepSeek Flash Cyber descriptor")
+	}
+	var slug string
+	if json.Unmarshal(fields["slug"], &slug) != nil || slug != deepSeekFlashCyberCatalogModel {
+		panic("invalid DeepSeek Flash Cyber descriptor slug")
+	}
+	return fields
+}
+
+func projectDeepSeekFlashCyberDescriptor(publicID string) (json.RawMessage, error) {
+	if publicID == deepSeekFlashCyberCatalogModel {
+		return deepSeekFlashCyberDescriptorJSON, nil
+	}
+	fields := make(map[string]json.RawMessage, len(deepSeekFlashCyberDescriptorFields))
+	for name, value := range deepSeekFlashCyberDescriptorFields {
+		fields[name] = value
+	}
+	fields["slug"], _ = json.Marshal(publicID)
+	fields["display_name"], _ = json.Marshal(publicID)
+	return json.Marshal(fields)
+}
+
 // codexUserModelDescriptorOverride returns immutable descriptor bytes. Callers
 // must decode or copy them before applying public aliases or shell projection.
 // Model aliases and variants are resolved by the caller; arbitrary prefixes
@@ -72,6 +104,7 @@ func codexUserModelDescriptorOverride(modelID string) (json.RawMessage, bool) {
 		return json.RawMessage(codexGPT56CyberDescriptorJSON), true
 	case "gpt-6-cyber":
 		return json.RawMessage(codexGPT6CyberDescriptorJSON), true
+
 	default:
 		return nil, false
 	}

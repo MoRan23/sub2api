@@ -32,12 +32,12 @@ var (
 //     No upstream ever issued them, so clients replaying the conversation
 //     (e.g. Claude Code) poison every follow-up request. They are stripped
 //     for all upstreams.
-//  2. For passback-required upstreams (DeepSeek/Kimi/GLM …, see
+//  2. For passback-required upstreams without native search (Kimi/GLM …, see
 //     ResolveThinkingProtocol) all server_tool_use / web_search_tool_result
 //     blocks are stripped: these upstreams only accept
 //     text/thinking/image/tool_use/tool_result and reject anything else with
 //     400 "invalid value: `server_tool_use`". anthropic-strict and unknown
-//     upstreams keep genuine blocks untouched.
+//     upstreams and DeepSeek keep genuine blocks untouched.
 //
 // The emulated assistant turn always carries a trailing text summary, so the
 // search context survives the strip. A message whose content would become
@@ -48,7 +48,8 @@ func FilterWebSearchHistoryBlocks(body []byte, mappedModel string) []byte {
 		return body
 	}
 
-	stripAll := ResolveThinkingProtocol(mappedModel) == ThinkingProtocolPassbackRequired
+	stripAll := ResolveThinkingProtocol(mappedModel) == ThinkingProtocolPassbackRequired &&
+		!strings.HasPrefix(strings.ToLower(strings.TrimSpace(mappedModel)), "deepseek-")
 
 	jsonStr := *(*string)(unsafe.Pointer(&body))
 	msgsRes := gjson.Get(jsonStr, "messages")

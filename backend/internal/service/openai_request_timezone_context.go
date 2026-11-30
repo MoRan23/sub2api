@@ -177,6 +177,12 @@ func (s *OpenAIGatewayService) prepareOpenAIRequestTimezone(ctx context.Context,
 	if account == nil || account.Platform != PlatformOpenAI {
 		return body
 	}
+	// A DeepSeek search declaration must retain the client's restrictions;
+	// OpenAI's synthetic search location is not a supported Flash parameter.
+	if account.Type == AccountTypeAPIKey && isDeepSeekWebToolAccount(account, resolveMappedUpstreamModel(account, body, "")) && hasDeepSeekWebToolPayload(body) {
+		SetRequestTimezoneState(c, nil)
+		return body
+	}
 	// WS bridges carry an already frozen frame state. Its patches may apply to
 	// the expanded replay; never replace that replay with the original frame.
 	if state, ok := RequestTimezoneStateFromContext(c); ok && GetOpenAIClientTransport(c) == OpenAIClientTransportWS {
