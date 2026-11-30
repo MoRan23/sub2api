@@ -2637,6 +2637,11 @@
         test-prefix="edit-account"
       />
 
+      <OpenAIShortTermSettings
+        v-if="account?.platform === 'openai' && account?.type === 'oauth' && !isSparkShadow"
+        v-model="openAIShortTermSettings"
+      />
+
       <!-- OpenAI API 长上下文计费开关 -->
       <div
         v-if="account?.platform === 'openai' && !isSparkShadow && !hideAccountLongContextBilling && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
@@ -3697,6 +3702,8 @@ import { supportsAccountQuota } from '@/utils/accountQuota'
 import { getAccountExpiryTimestamp } from '@/components/account/accountExpiry'
 import { allSelectedGroupsEnableLongContextPricing } from '@/components/account/longContextBilling'
 import OpenAIServiceTierSettings from '@/components/account/OpenAIServiceTierSettings.vue'
+import OpenAIShortTermSettings from '@/components/account/OpenAIShortTermSettings.vue'
+import { readOpenAIShortTermSettings, openAIShortTermSettingsPatch } from '@/components/account/openaiShortTermSettings'
 import { OPENAI_SERVICE_TIER_KEYS, readOpenAIServiceTierSettings, openAIServiceTierSettingsPatch } from '@/components/account/openaiServiceTierSettings'
 import { VERTEX_LOCATION_OPTIONS } from '@/constants/account'
 import {
@@ -4391,6 +4398,8 @@ const openaiPassthroughModelFilterEnabled = ref(false)
 const openaiFlattenNamespacesEnabled = ref(false)
 const openAILongContextBillingEnabled = ref(false)
 const openAIServiceTierSettings = ref(readOpenAIServiceTierSettings())
+const openAIShortTermSettings = ref(readOpenAIShortTermSettings())
+let initialOpenAIShortTermSettings = readOpenAIShortTermSettings()
 let initialOpenAIServiceTierSettings = readOpenAIServiceTierSettings()
 // installation_id 固定（仅 OpenAI OAuth）。UUID 由服务端生成。
 const openAIInstallationPinEnabled = ref(true)
@@ -4963,6 +4972,8 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   openAILongContextBillingEnabled.value = false
   openAIServiceTierSettings.value = readOpenAIServiceTierSettings(extra)
   initialOpenAIServiceTierSettings = { ...openAIServiceTierSettings.value }
+  openAIShortTermSettings.value = readOpenAIShortTermSettings(extra)
+  initialOpenAIShortTermSettings = { ...openAIShortTermSettings.value }
   // 固定默认 ON；随后按 extra 覆盖。
   openAIInstallationPinEnabled.value = true
   openAIOSProfiles.value = newAccount.openai_oauth_os_profiles
@@ -6830,6 +6841,8 @@ const handleSubmit = async () => {
     if (updatePayload.extra) {
       const extra = updatePayload.extra as Record<string, unknown>
       for (const key of OPENAI_SERVICE_TIER_KEYS) delete extra[key]
+      delete extra.openai_short_term_enabled
+      delete extra.openai_expected_expires_at
       delete extra.openai_pinned_installation_id
       delete extra.openai_installation_rotate_enabled
       delete extra.openai_installation_pin_enabled
@@ -6837,6 +6850,9 @@ const handleSubmit = async () => {
       delete extra.tls_fingerprint_profile_id
     }
     const protectedEdits: Record<string, unknown> = {}
+    if (props.account.platform === 'openai' && props.account.type === 'oauth' && !isSparkShadow.value) {
+      Object.assign(protectedEdits, openAIShortTermSettingsPatch(openAIShortTermSettings.value, initialOpenAIShortTermSettings))
+    }
     if (props.account.platform === 'openai') {
       Object.assign(protectedEdits, openAIServiceTierSettingsPatch(openAIServiceTierSettings.value, initialOpenAIServiceTierSettings))
     }

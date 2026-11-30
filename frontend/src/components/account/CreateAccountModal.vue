@@ -3541,6 +3541,11 @@
         @change="markServiceTierTouched"
       />
 
+      <OpenAIShortTermSettings
+        v-if="form.platform === 'openai' && form.type === 'oauth' && accountCategory === 'oauth-based'"
+        v-model="openAIShortTermSettings"
+      />
+
       <!-- OpenAI API 长上下文计费开关 -->
       <div
         v-if="form.platform === 'openai' && !hideAccountLongContextBilling && (accountCategory === 'oauth-based' || accountCategory === 'apikey')"
@@ -4333,6 +4338,8 @@ import OpenCodeGoProtocolRulesEditor from '@/components/account/OpenCodeGoProtoc
 import HeaderOverrideEditor from '@/components/account/HeaderOverrideEditor.vue'
 import { allSelectedGroupsEnableLongContextPricing } from '@/components/account/longContextBilling'
 import OpenAIServiceTierSettings from '@/components/account/OpenAIServiceTierSettings.vue'
+import OpenAIShortTermSettings from '@/components/account/OpenAIShortTermSettings.vue'
+import { readOpenAIShortTermSettings, openAIShortTermSettingsExtra } from '@/components/account/openaiShortTermSettings'
 import { OPENAI_SERVICE_TIER_KEYS, readOpenAIServiceTierSettings, type OpenAIServiceTierKey } from '@/components/account/openaiServiceTierSettings'
 import {
   applyAntigravityProjectID,
@@ -4903,6 +4910,7 @@ const openaiFlattenNamespacesEnabled = ref(false)
 const openAILongContextBillingEnabled = ref(false)
 const openAILongContextBillingTouched = ref(false)
 const openAIServiceTierSettings = ref(readOpenAIServiceTierSettings())
+const openAIShortTermSettings = ref(readOpenAIShortTermSettings())
 const serviceTierTouched = new Set<OpenAIServiceTierKey>()
 function markServiceTierTouched(key: OpenAIServiceTierKey) {
   serviceTierTouched.add(key)
@@ -5882,6 +5890,7 @@ const resetForm = () => {
   openAILongContextBillingEnabled.value = false
   openAILongContextBillingTouched.value = false
   openAIServiceTierSettings.value = readOpenAIServiceTierSettings()
+  openAIShortTermSettings.value = readOpenAIShortTermSettings()
   serviceTierTouched.clear()
   openAIInstallationPinEnabled.value = true
   openAICompactMode.value = 'auto'
@@ -5953,6 +5962,9 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
   }
 
   const extra: Record<string, unknown> = { ...(base || {}) }
+  if (form.type === 'oauth' && accountCategory.value === 'oauth-based') {
+    Object.assign(extra, openAIShortTermSettingsExtra(openAIShortTermSettings.value))
+  }
   if (isOpenAIAPIKeyDaybreak.value) {
     extra.openai_daybreak_blue_enabled = openAIDaybreakBlueEnabled.value
     extra.openai_daybreak_red_enabled = openAIDaybreakBlueEnabled.value && openAIDaybreakRedEnabled.value

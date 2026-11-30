@@ -210,6 +210,17 @@ async function openCodexImportStep(toggleClicks = 0) {
 }
 
 describe('CreateAccountModal OpenAI long-context billing', () => {
+  it('offers short-term settings only for OpenAI OAuth and defaults to long-term', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    expect((wrapper.get('[data-testid="short-term-enabled"]').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.find('[data-testid="short-term-expiry"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="short-term-enabled"]').setValue(true)
+    expect(wrapper.find('[data-testid="short-term-expiry"]').exists()).toBe(true)
+    await selectButtonByText(wrapper, 'API Key')
+    expect(wrapper.find('[data-testid="short-term-enabled"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
   it('defaults to generic and saves the selected Codex-Engine access mode', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

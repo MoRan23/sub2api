@@ -27,12 +27,13 @@ import (
 )
 
 type Application struct {
-	Server        *http.Server
-	PromptAudit   *securityaudit.PromptService
-	PluginManager *service.PluginManager
-	CandyTests    *service.AccountCandyTestService
-	Attribution   *service.ModelAttributionService
-	Cleanup       func()
+	Server          *http.Server
+	PromptAudit     *securityaudit.PromptService
+	PluginManager   *service.PluginManager
+	CandyTests      *service.AccountCandyTestService
+	Attribution     *service.ModelAttributionService
+	QQNotifications *service.QQNotificationService
+	Cleanup         func()
 }
 
 func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
@@ -62,7 +63,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		provideCleanup,
 
 		// Application struct
-		wire.Struct(new(Application), "Server", "PromptAudit", "PluginManager", "CandyTests", "Attribution", "Cleanup"),
+		wire.Struct(new(Application), "Server", "PromptAudit", "PluginManager", "CandyTests", "Attribution", "QQNotifications", "Cleanup"),
 	)
 	return nil, nil
 }
@@ -134,6 +135,7 @@ func provideCleanup(
 	codexTelemetry *service.CodexTelemetryService,
 	candyTests *service.AccountCandyTestService,
 	attribution *service.ModelAttributionService,
+	qqNotifications *service.QQNotificationService,
 	egressLocation *service.OpenAIEgressLocationService,
 	adminService service.AdminService,
 	openAIOutboundSessionV1Cleanup *service.OpenAIOutboundSessionV1CleanupWorker,
@@ -171,6 +173,13 @@ func provideCleanup(
 		}
 		if attribution != nil {
 			attribution.Stop()
+		}
+		if qqNotifications != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			if err := qqNotifications.Stop(ctx); err != nil {
+				log.Printf("QQ notification shutdown: %v", err)
+			}
+			cancel()
 		}
 		if codexEngineBilling != nil {
 			codexEngineBilling.Stop()

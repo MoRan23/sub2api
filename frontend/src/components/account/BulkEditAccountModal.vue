@@ -185,6 +185,14 @@
         test-prefix="bulk-account"
       />
 
+      <div v-if="allOpenAIOAuthOnly && !hasShadowAccounts" class="space-y-3">
+        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+          <input v-model="applyShortTermSettings" type="checkbox" class="checkbox" data-testid="bulk-apply-short-term" />
+          {{ t('admin.accounts.openai.applyShortTerm') }}
+        </label>
+        <OpenAIShortTermSettings v-if="applyShortTermSettings" v-model="openAIShortTermSettings" />
+      </div>
+
       <!-- OpenAI API long-context billing -->
       <div
         v-if="allOpenAIPassthroughCapable"
@@ -1614,6 +1622,8 @@ import {
 } from '@/composables/useModelWhitelist'
 import HeaderOverrideEditor from '@/components/account/HeaderOverrideEditor.vue'
 import OpenAIServiceTierSettings from '@/components/account/OpenAIServiceTierSettings.vue'
+import OpenAIShortTermSettings from '@/components/account/OpenAIShortTermSettings.vue'
+import { readOpenAIShortTermSettings, openAIShortTermSettingsExtra } from '@/components/account/openaiShortTermSettings'
 import { readOpenAIServiceTierSettings, type OpenAIServiceTierKey } from '@/components/account/openaiServiceTierSettings'
 import {
   buildHeaderOverridesObject,
@@ -1645,6 +1655,7 @@ interface Props {
   accountIds: number[]
   selectedPlatforms: AccountPlatform[]
   selectedTypes: AccountType[]
+  hasShadowAccounts?: boolean
   target?: {
     mode: 'selected' | 'filtered'
     filters?: Record<string, unknown>
@@ -1839,6 +1850,8 @@ const openaiFlattenNamespacesEnabled = ref(false)
 const openAILongContextBillingEnabled = ref(false)
 const openAIServiceTierSettings = ref(readOpenAIServiceTierSettings())
 const serviceTierFields = ref<OpenAIServiceTierKey[]>([])
+const applyShortTermSettings = ref(false)
+const openAIShortTermSettings = ref(readOpenAIShortTermSettings())
 const openAIImageSizeTiers = ref<OpenAIImageSizeTier[]>([...OPENAI_IMAGE_SIZE_TIERS])
 const openAIEndpointCapabilities = ref<OpenAIEndpointCapability[]>([
   'chat_completions',
@@ -2143,6 +2156,9 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   if (allOpenAIPassthroughCapable.value) {
     for (const key of serviceTierFields.value) ensureExtra()[key] = openAIServiceTierSettings.value[key]
   }
+  if (applyShortTermSettings.value && allOpenAIOAuthOnly.value && !props.hasShadowAccounts) {
+    Object.assign(ensureExtra(), openAIShortTermSettingsExtra(openAIShortTermSettings.value))
+  }
 
   if (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) {
     // extra 按 JSONB 合并写入，不限档位用空列表覆盖旧值。
@@ -2335,6 +2351,7 @@ const handleSubmit = async () => {
 
   const hasAnyFieldEnabled =
     (allOpenAIPassthroughCapable.value && serviceTierFields.value.length > 0) ||
+    (applyShortTermSettings.value && allOpenAIOAuthOnly.value && !props.hasShadowAccounts) ||
     enableBaseUrl.value ||
     enableOpenAIPassthrough.value ||
     (enableOpenAIPassthroughModelFilter.value && allOpenAIPassthroughCapable.value) ||
@@ -2536,6 +2553,8 @@ watch(
       openAILongContextBillingEnabled.value = false
       openAIServiceTierSettings.value = readOpenAIServiceTierSettings()
       serviceTierFields.value = []
+      applyShortTermSettings.value = false
+      openAIShortTermSettings.value = readOpenAIShortTermSettings()
       openAIImageSizeTiers.value = [...OPENAI_IMAGE_SIZE_TIERS]
       openAIEndpointCapabilities.value = ['chat_completions', 'embeddings']
       openAIResponsesMode.value = 'auto'

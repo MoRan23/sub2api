@@ -1372,6 +1372,8 @@ export interface Account {
   extra?: (CodexUsageSnapshot & OpenAICompactState & {
     openai_api_key_mode?: OpenAIAPIKeyMode
     openai_api_key_auto_attribution_enabled?: boolean
+    openai_short_term_enabled?: boolean
+    openai_expected_expires_at?: string | null
     openai_attribution_replace_whitelist_enabled?: boolean
     openai_daybreak_blue_enabled?: boolean
     openai_daybreak_red_enabled?: boolean

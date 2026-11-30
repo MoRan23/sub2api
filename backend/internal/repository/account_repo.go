@@ -128,6 +128,9 @@ func createAccountRecord(ctx context.Context, client *dbent.Client, account *ser
 	if account == nil {
 		return service.ErrAccountNilInput
 	}
+	if err := service.ValidateOpenAIShortTermSettings(account, account.Extra); err != nil {
+		return err
+	}
 	if err := service.ValidateOpenAIAccountFastSettings(account.Platform, account.Extra); err != nil {
 		return err
 	}
@@ -3075,7 +3078,7 @@ func (r *accountRepository) UpdateExtra(ctx context.Context, id int64, updates m
 	}
 
 	clearProbeSnapshot := upstreamBillingProbeExplicitlyDisabled(updates) || upstreamBillingProbeSnapshotClearRequested(updates)
-	durableSchedulerChange := shouldEnqueueSchedulerOutboxForExtraUpdates(updates) || clearProbeSnapshot || service.HasOpenAIDaybreakSettings(updates) || service.HasOpenAIAPIKeyAutoAttributionSetting(updates) || service.HasOpenAIAttributionResultMode(updates)
+	durableSchedulerChange := shouldEnqueueSchedulerOutboxForExtraUpdates(updates) || clearProbeSnapshot || service.HasOpenAIShortTermSettings(updates) || service.HasOpenAIDaybreakSettings(updates) || service.HasOpenAIAPIKeyAutoAttributionSetting(updates) || service.HasOpenAIAttributionResultMode(updates)
 	baseCtx := ctx
 	contextTx := dbent.TxFromContext(ctx)
 	client := clientFromContext(ctx, r.client)
@@ -3130,6 +3133,19 @@ func (r *accountRepository) UpdateExtra(ctx context.Context, id int64, updates m
 			return err
 		}
 		if err := service.ValidateOpenAIAccountFastSettingsPatch(current, updates); err != nil {
+			return err
+		}
+	}
+	if service.HasOpenAIShortTermSettings(updates) {
+		current, err := lockAccountConfiguration(ctx, client, id)
+		if err != nil {
+			return err
+		}
+		if err := service.ValidateOpenAIShortTermSettings(current, updates); err != nil {
+			return err
+		}
+		payload, err = json.Marshal(updates)
+		if err != nil {
 			return err
 		}
 	}
@@ -3921,6 +3937,19 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 				return 0, err
 			}
 			if err := service.ValidateOpenAIAccountFastSettingsPatch(current, updates.Extra); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if service.HasOpenAIShortTermSettings(updates.Extra) {
+		orderedIDs := uniquePositiveInt64s(ids)
+		sort.Slice(orderedIDs, func(i, j int) bool { return orderedIDs[i] < orderedIDs[j] })
+		for _, id := range orderedIDs {
+			current, err := lockAccountConfiguration(ctx, clientFromContext(ctx, r.client), id)
+			if err != nil {
+				return 0, err
+			}
+			if err := service.ValidateOpenAIShortTermSettings(current, updates.Extra); err != nil {
 				return 0, err
 			}
 		}

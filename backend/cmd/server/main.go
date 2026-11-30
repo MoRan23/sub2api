@@ -185,6 +185,9 @@ func runMainServer() {
 	if app.Attribution != nil {
 		app.Attribution.Start()
 	}
+	if app.QQNotifications != nil {
+		app.QQNotifications.Start(context.Background())
+	}
 
 	// 启动服务器
 	go func() {

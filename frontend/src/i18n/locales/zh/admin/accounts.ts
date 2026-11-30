@@ -888,6 +888,11 @@ export default {
         flattenNamespacesDesc:
           '默认关闭：/responses 上的 namespace 工具声明原样转发，这正是 ChatGPT Codex 后端期望的形态。仅当该 OAuth 账号指向不认识 namespace 的兼容上游时才开启——摊平会把工具改名为 namespace__tool，使按 functions.<命名空间>.<工具> 寻址的模型（如 gpt-5.6 多智能体）无法调用。压缩（compact）请求不受该开关影响，始终摊平。',
         longContextBilling: 'API 长上下文计费',
+        shortTerm: '短期账号',
+        shortTermHint: '关闭为长期账号。预期到期后仍可继续使用。',
+        expectedExpiry: '预期过期时间（可选）',
+        expectedExpiryHint: '按当前时区填写。用于 QQ 到期提醒；启用自动清理后，仅删除已过期且错误的账号。',
+        applyShortTerm: '修改短期账号设置',
         longContextBillingDesc: '默认关闭。仅当该账号的上游会按模型阈值收取 OpenAI API 长上下文费率时开启。',
         installationPin: '固定 installation_id',
         installationID: '固定 installation_id',

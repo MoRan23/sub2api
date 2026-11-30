@@ -27,7 +27,7 @@ func withAccountConfigurationIntent(ctx context.Context, ids []int64, extra map[
 	if len(credentials) > 0 {
 		_, intent.ModelMapping = credentials[0]["model_mapping"]
 	}
-	for _, key := range []string{openAIInstallationPinEnabledKey, "enable_tls_fingerprint", "tls_fingerprint_profile_id", "openai_passthrough_model_filter", OpenAIDaybreakBlueEnabledKey, OpenAIDaybreakRedEnabledKey, OpenAIAPIKeyAutoAttributionEnabledExtraKey, OpenAIAttributionReplaceWhitelistEnabledExtraKey, ForceOpenAIFastExtraKey, ForceOpenAIUltrafastExtraKey, FreeOpenAIFastExtraKey, FreeOpenAIUltrafastExtraKey} {
+	for _, key := range []string{openAIInstallationPinEnabledKey, "enable_tls_fingerprint", "tls_fingerprint_profile_id", "openai_passthrough_model_filter", OpenAIDaybreakBlueEnabledKey, OpenAIDaybreakRedEnabledKey, OpenAIAPIKeyAutoAttributionEnabledExtraKey, OpenAIAttributionReplaceWhitelistEnabledExtraKey, ForceOpenAIFastExtraKey, ForceOpenAIUltrafastExtraKey, FreeOpenAIFastExtraKey, FreeOpenAIUltrafastExtraKey, OpenAIShortTermEnabledExtraKey, OpenAIExpectedExpiresAtExtraKey} {
 		if value, exists := extra[key]; exists {
 			intent.Extra[key] = value
 		}
@@ -63,6 +63,9 @@ func AccountConfigurationIntentFromContext(ctx context.Context, id int64) Accoun
 // not arbitrary extra fields.
 func PreserveAccountConfiguration(current, target *Account, intent AccountConfigurationIntent) error {
 	if err := preserveOpenAIAccountFastSettings(current, target, intent.Extra); err != nil {
+		return err
+	}
+	if err := preserveOpenAIShortTermSettings(current, target, intent.Extra); err != nil {
 		return err
 	}
 	target.OpenAIOAuthOSProfiles = CloneOpenAIOAuthOSProfiles(current.OpenAIOAuthOSProfiles)

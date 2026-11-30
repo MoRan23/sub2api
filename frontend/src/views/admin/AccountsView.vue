@@ -525,6 +525,7 @@
       :account-ids="selIds"
       :selected-platforms="selPlatforms"
       :selected-types="selTypes"
+      :has-shadow-accounts="accounts.some(account => selIds.includes(account.id) && !!account.parent_account_id)"
       :target="bulkEditTarget ?? undefined"
       :proxies="proxies"
       :groups="groups"

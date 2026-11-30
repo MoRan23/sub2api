@@ -463,6 +463,30 @@ describe('EditAccountModal', () => {
     wrapper.unmount()
   })
 
+  it('preserves untouched short-term settings and sends only deliberate edits', async () => {
+    const account = buildOpenAIOAuthAccount()
+    account.extra = { openai_short_term_enabled: true, openai_expected_expires_at: '2026-11-30T10:00:00Z' }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_short_term_enabled')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_expected_expires_at')
+    await wrapper.get('[data-testid="short-term-enabled"]').setValue(false)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[1]?.[1]?.extra).toHaveProperty('openai_short_term_enabled', false)
+    expect(updateAccountMock.mock.calls[1]?.[1]?.extra).not.toHaveProperty('openai_expected_expires_at')
+    wrapper.unmount()
+  })
+
+  it('does not offer short-term settings for Spark shadows', () => {
+    const wrapper = mountModal(buildOpenAISparkShadowAccount())
+    expect(wrapper.find('[data-testid="short-term-enabled"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it.each(['generic', 'codex_engine', 'shadow'] as const)('submits the forced tier pair together for %s accounts', async (mode) => {
     const account = mode === 'shadow' ? buildOpenAISparkShadowAccount() : buildAccount()
     account.extra = {

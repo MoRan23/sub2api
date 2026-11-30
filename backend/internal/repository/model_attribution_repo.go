@@ -720,6 +720,7 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 	}
 	passStreak := 0
 	accountChanged := false
+	var qqAccount *service.Account
 	j.Result.PassStreak = 0
 	if j.Status == "passed" || j.Status == "mismatch" {
 		c, e := attributionConfig(ctx, tx)
@@ -761,6 +762,9 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 			s.Authorization = j.Snapshot.Authorization
 		}
 		valid = valid && !modeChanged && !schedulingChanged && !groupsChanged
+		if valid {
+			qqAccount = a
+		}
 		if !valid {
 			j.Result.Action = "stale"
 			j.Reason = "configuration_or_authorization_changed"
@@ -906,6 +910,9 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE model_attribution_jobs SET status=$3,reason=$4,result=$5,finished_at=NOW(),lease_until=NULL,claim_id=NULL,checkpoint=NULL,next_attempt_at=NULL WHERE id=$1 AND claim_id=$2 AND status='running'`, j.ID, j.Claim, j.Status, j.Reason, b); err != nil {
+		return err
+	}
+	if err = qqRecordAttribution(ctx, tx, qqAccount, j, accountChanged); err != nil {
 		return err
 	}
 	if err = pruneAttribution(ctx, tx, j.AccountID); err != nil {

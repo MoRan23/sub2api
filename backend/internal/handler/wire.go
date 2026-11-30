@@ -49,6 +49,7 @@ func ProvideAdminHandlers(
 	complianceHandler *admin.ComplianceHandler,
 	auditLogHandler *admin.AuditLogHandler,
 	groupApplicationHandler *admin.GroupApplicationHandler,
+	qqNotificationHandler *admin.QQNotificationHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
 	tokenCacheInvalidator service.TokenCacheInvalidator,
@@ -103,6 +104,7 @@ func ProvideAdminHandlers(
 		Compliance:             complianceHandler,
 		AuditLog:               auditLogHandler,
 		GroupApplication:       groupApplicationHandler,
+		QQNotifications:        qqNotificationHandler,
 	}
 }
 
@@ -312,6 +314,7 @@ var ProviderSet = wire.NewSet(
 	admin.NewComplianceHandler,
 	admin.NewAuditLogHandler,
 	admin.NewGroupApplicationHandler,
+	admin.NewQQNotificationHandler,
 
 	// AdminHandlers and Handlers constructors
 	ProvideAdminHandlers,

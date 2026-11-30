@@ -573,6 +573,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/qq-notifications',
+    name: 'AdminQQNotifications',
+    component: () => import('@/views/admin/QQNotificationsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'QQ Notifications', titleKey: 'qqNotifications.title', descriptionKey: 'qqNotifications.description' }
+  },
+  {
     path: '/admin/model-attribution',
     name: 'AdminModelAttribution',
     component: () => import('@/views/admin/ModelAttributionView.vue'),

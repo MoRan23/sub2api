@@ -112,6 +112,27 @@ describe('BulkEditAccountModal', () => {
     wrapper.unmount()
   })
 
+  it('only applies short-term settings when selected and excludes shadow targets', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['oauth'] })
+    await wrapper.get('#bulk-edit-status-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { status: 'active' })
+    await wrapper.get('[data-testid="bulk-apply-short-term"]').setValue(true)
+    await wrapper.get('[data-testid="short-term-enabled"]').setValue(true)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], {
+      status: 'active', extra: { openai_short_term_enabled: true, openai_expected_expires_at: null }
+    })
+    await wrapper.setProps({ hasShadowAccounts: true })
+    expect(wrapper.find('[data-testid="bulk-apply-short-term"]').exists()).toBe(false)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { status: 'active' })
+    wrapper.unmount()
+  })
+
   it('applies free Fast and Ultrafast independently of the force pair', async () => {
     const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['apikey'] })
     await wrapper.get('[data-testid="bulk-account-apply-free_openai_fast"]').setValue(true)

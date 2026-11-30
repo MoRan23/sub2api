@@ -760,6 +760,11 @@ export default {
         flattenNamespacesDesc:
           'Disabled by default: Codex namespace tool declarations are forwarded as-is on /responses, which is what the ChatGPT Codex backend expects. Enable only when this OAuth account is routed to a relay that rejects namespace tools — flattening renames them to namespace__tool, which breaks models that address collaboration tools as functions.<namespace>.<tool>. Compaction requests always flatten regardless of this switch.',
         longContextBilling: 'API long-context pricing',
+        shortTerm: 'Short-term account',
+        shortTermHint: 'Off means long-term. The expected expiry does not stop account usage.',
+        expectedExpiry: 'Expected expiry (optional)',
+        expectedExpiryHint: 'Enter your local time for QQ expiry reminders. Automatic cleanup only deletes expired accounts in error.',
+        applyShortTerm: 'Update short-term settings',
         longContextBillingDesc:
           'Disabled by default. Enable only when this account\'s upstream charges OpenAI API long-context rates above the model threshold.',
         installationPin: 'Pin installation_id',

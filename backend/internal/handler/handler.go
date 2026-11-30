@@ -45,6 +45,7 @@ type AdminHandlers struct {
 	Compliance             *admin.ComplianceHandler
 	AuditLog               *admin.AuditLogHandler
 	GroupApplication       *admin.GroupApplicationHandler
+	QQNotifications        *admin.QQNotificationHandler
 }
 
 // Handlers contains all HTTP handlers

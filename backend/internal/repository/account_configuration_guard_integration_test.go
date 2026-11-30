@@ -131,6 +131,35 @@ func (s *AccountRepoSuite) TestAdminTLSPatchAndBulkRemainExplicit() {
 	s.Require().Equal(float64(24), stored.Extra["tls_fingerprint_profile_id"])
 }
 
+func (s *AccountRepoSuite) TestShortTermSettingsProtectAdminEditsAcrossSnapshotsAndBulk() {
+	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "short-term-settings", Platform: service.PlatformOpenAI,
+		Type: service.AccountTypeOAuth, Extra: map[string]any{service.OpenAIShortTermEnabledExtraKey: true, service.OpenAIExpectedExpiresAtExtraKey: "2026-12-01T00:00:00Z"}})
+	stale, err := s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	admin := service.NewAdminService(nil, nil, nil, s.repo, nil, nil, nil, nil, nil, nil, nil, nil, nil, s.client, nil, nil, nil, nil, nil, nil, nil, nil)
+	s.Require().NoError(admin.UpdateAccountExtra(s.ctx, account.ID, map[string]any{service.OpenAIExpectedExpiresAtExtraKey: "2026-12-02T08:00:00+08:00"}))
+	stale.Name = "stale background update"
+	s.Require().NoError(s.repo.Update(s.ctx, stale))
+	s.Require().NoError(s.repo.UpdateExtra(s.ctx, account.ID, map[string]any{service.OpenAIShortTermEnabledExtraKey: false, "note": "observed"}))
+	_, err = s.repo.BulkUpdate(s.ctx, []int64{account.ID}, service.AccountBulkUpdate{Extra: map[string]any{service.OpenAIExpectedExpiresAtExtraKey: nil}})
+	s.Require().NoError(err)
+	stored, err := s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().True(stored.IsOpenAIShortTermEnabled())
+	s.Require().Equal("2026-12-02T00:00:00Z", stored.Extra[service.OpenAIExpectedExpiresAtExtraKey])
+	s.Require().Equal("observed", stored.Extra["note"])
+	_, err = admin.BulkUpdateAccounts(s.ctx, &service.BulkUpdateAccountsInput{AccountIDs: []int64{account.ID}, Extra: map[string]any{service.OpenAIShortTermEnabledExtraKey: false}})
+	s.Require().NoError(err)
+	stored, err = s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().False(stored.IsOpenAIShortTermEnabled())
+	s.Require().Equal("2026-12-02T00:00:00Z", stored.Extra[service.OpenAIExpectedExpiresAtExtraKey])
+	s.Require().NoError(admin.UpdateAccountExtra(s.ctx, account.ID, map[string]any{service.OpenAIExpectedExpiresAtExtraKey: nil}))
+	stored, err = s.repo.GetByID(s.ctx, account.ID)
+	s.Require().NoError(err)
+	s.Require().Nil(stored.Extra[service.OpenAIExpectedExpiresAtExtraKey])
+}
+
 func (s *AccountRepoSuite) TestRegenerateRejectsChangedTypeAndShadow() {
 	client := testEntClient(s.T())
 	repo := newAccountRepositoryWithSQL(client, integrationDB, nil)

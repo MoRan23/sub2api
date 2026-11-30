@@ -479,6 +479,9 @@ func normalizeOpenAIInstallationPinUpdateExtra(account *Account, input *UpdateAc
 }
 
 func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]any) (*Account, error) {
+	if err := ValidateOpenAIShortTermSettings(&Account{Platform: input.Platform, Type: input.Type}, accountExtra); err != nil {
+		return nil, err
+	}
 	if err := ValidateOpenAIAccountFastSettings(input.Platform, accountExtra); err != nil {
 		return nil, err
 	}
@@ -731,6 +734,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	profileTarget := *account
 	if input.Type != "" {
 		profileTarget.Type = input.Type
+	}
+	if err := ValidateOpenAIShortTermSettings(&profileTarget, input.Extra); err != nil {
+		return nil, err
 	}
 	modeExtra := input.Extra
 	if modeExtra == nil {
@@ -1222,6 +1228,15 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 			return err
 		}
 	}
+	if HasOpenAIShortTermSettings(updates) {
+		account, err := s.accountRepo.GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := ValidateOpenAIShortTermSettings(account, updates); err != nil {
+			return err
+		}
+	}
 	if HasOpenAIAccountFastSettings(updates) {
 		account, err := s.accountRepo.GetByID(ctx, id)
 		if err != nil {
@@ -1363,7 +1378,7 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	// 预取所有目标账号，供凭据守卫/代理守卫/混合渠道检查共用，避免多次 DB 查询。
 	var cachedTargets []*Account
 	_, updatingAccessMode := input.Extra[OpenAIAPIKeyModeExtraKey]
-	if HasOpenAIAccountFastSettings(input.Extra) || HasOpenAIDaybreakSettings(input.Extra) || HasOpenAIAPIKeyAutoAttributionSetting(input.Extra) || HasOpenAIAttributionResultMode(input.Extra) || updatingAccessMode || len(input.Credentials) > 0 || input.OpenAIAuthModeChange || input.ProxyID != nil || needMixedChannelCheck || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil {
+	if HasOpenAIShortTermSettings(input.Extra) || HasOpenAIAccountFastSettings(input.Extra) || HasOpenAIDaybreakSettings(input.Extra) || HasOpenAIAPIKeyAutoAttributionSetting(input.Extra) || HasOpenAIAttributionResultMode(input.Extra) || updatingAccessMode || len(input.Credentials) > 0 || input.OpenAIAuthModeChange || input.ProxyID != nil || needMixedChannelCheck || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil {
 		loaded, err := s.accountRepo.GetByIDs(ctx, input.AccountIDs)
 		if err != nil {
 			return nil, err
@@ -1379,6 +1394,13 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	if HasOpenAIAccountFastSettings(input.Extra) {
 		for _, id := range input.AccountIDs {
 			if err := ValidateOpenAIAccountFastSettingsPatch(targetsByID[id], input.Extra); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if HasOpenAIShortTermSettings(input.Extra) {
+		for _, id := range input.AccountIDs {
+			if err := ValidateOpenAIShortTermSettings(targetsByID[id], input.Extra); err != nil {
 				return nil, err
 			}
 		}

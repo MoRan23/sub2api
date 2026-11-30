@@ -83,6 +83,7 @@ var ProviderSet = wire.NewSet(
 	NewOpenAIOAuthDailySessionRepository,
 	NewAccountCandyTestRepository,
 	NewAttributionRepository,
+	NewQQNotificationRepository,
 	openaicookies.NewManager,
 	NewCodexTelemetryStore,
 	NewCodexTelemetryNotifier,

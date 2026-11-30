@@ -1114,6 +1114,7 @@ var ProviderSet = wire.NewSet(
 	wire.Bind(new(CandyTestExecutor), new(*AccountCandyTestTransport)),
 	ProvideAccountCandyTestService,
 	NewModelAttributionService,
+	ProvideQQNotificationService,
 	ProvideUpstreamBillingProbeService,
 	ProvideOllamaCloudUsageService,
 	ProvideOpenCodeGoUsageService,

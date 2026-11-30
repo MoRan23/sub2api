@@ -1,4 +1,5 @@
 import adminAccessKeys from './adminAccessKeys'
+import qqNotifications from './qqNotifications'
 import subscriptionTopup from './subscriptionTopup'
 import mcp from './mcp'
 import landing from './landing'
@@ -13,6 +14,7 @@ import { attributionEn } from '../modelAttribution'
 import { diagnosticDaybreakEn } from '../diagnosticDaybreak'
 
 export default {
+  qqNotifications,
   subscriptionTopup,
   attribution: attributionEn,
   diagnosticDaybreak: diagnosticDaybreakEn,

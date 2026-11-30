@@ -15,6 +15,8 @@ func TestAccountConfigurationPatchRejectsRetiredStateAndStaleIdentity(t *testing
 		"openai_installation_pin_enabled": false,
 		"enable_tls_fingerprint":          false,
 		"tls_fingerprint_profile_id":      int64(99),
+		"openai_short_term_enabled":       false,
+		"openai_expected_expires_at":      "2020-01-01T00:00:00Z",
 		"note":                            "updated",
 	}
 	patch := accountConfigurationExtraPatch(context.Background(), []int64{1}, stale)
