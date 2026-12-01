@@ -1169,7 +1169,7 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 			}
 		}
 
-		// Skip logging if a passthrough rule with skip_monitoring=true matched.
+		// Local prompt-audit blocks and rules with skip_monitoring=true do not enter Ops.
 		if shouldSkipFinalOpsFailure(c) {
 			return
 		}
@@ -1670,6 +1670,9 @@ func applyOpsStreamErrorSnapshot(entry *service.OpsInsertErrorLogInput, streamEr
 func shouldSkipFinalOpsFailure(c *gin.Context) bool {
 	if c == nil {
 		return false
+	}
+	if c.GetBool(securityAuditPromptBlockedContextKey) {
+		return true
 	}
 	if v, ok := c.Get(service.OpsSkipPassthroughKey); ok {
 		if skip, _ := v.(bool); skip {

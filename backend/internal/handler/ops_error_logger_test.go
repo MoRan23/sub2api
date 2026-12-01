@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -329,6 +330,101 @@ func TestOpsErrorLoggerMiddleware_OrdinaryPermissionStillRecords(t *testing.T) {
 	job := <-opsErrorLogQueue
 	require.Equal(t, "permission_error", job.entry.ErrorType)
 	require.Equal(t, http.StatusForbidden, job.entry.StatusCode)
+}
+
+func TestOpsErrorLoggerMiddleware_PromptAuditBlocksSkipButFailuresRecord(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, kind := range []securityaudit.DecisionKind{securityaudit.DecisionBlock, securityaudit.DecisionUnavailable, securityaudit.DecisionInvalid} {
+		for _, writer := range []struct {
+			name  string
+			write func(*gin.Context, *securityaudit.Decision)
+		}{
+			{name: "openai", write: (&OpenAIGatewayHandler{}).openAISecurityAuditError},
+			{name: "chat", write: (&GatewayHandler{}).openAISecurityAuditError},
+			{name: "responses", write: (&GatewayHandler{}).responsesSecurityAuditError},
+			{name: "anthropic", write: (&GatewayHandler{}).anthropicSecurityAuditError},
+			{name: "openai_anthropic", write: (&OpenAIGatewayHandler{}).anthropicSecurityAuditError},
+			{name: "gemini", write: googleSecurityAuditError},
+		} {
+			t.Run(string(kind)+"/"+writer.name, func(t *testing.T) {
+				setupOpsErrorLogTestQueue(t, 2)
+				repo := &ingressRejectOpsRepo{}
+				ops := service.NewOpsService(repo, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+				prompt := &handlerPromptEngine{mode: securityaudit.ModeBlocking,
+					decision: &securityaudit.PromptDecision{Kind: kind}}
+				router := gin.New()
+				router.Use(OpsErrorLoggerMiddleware(ops))
+				router.POST("/v1/responses", func(c *gin.Context) {
+					decision := runSecurityAudit(c, nil, securityaudit.NewCoordinator(nil, prompt), nil, nil,
+						middleware2.AuthSubject{UserID: 7}, service.ContentModerationProtocolOpenAIResponses,
+						"gpt-test", []byte(`{"input":"review me"}`), "http")
+					writer.write(c, decision)
+				})
+				recorder := httptest.NewRecorder()
+				router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/v1/responses", nil))
+				expected := promptGuardDecision(kind)
+				require.Equal(t, expected.HTTPStatus, recorder.Code)
+				require.Contains(t, recorder.Body.String(), expected.ErrorCode)
+				require.Contains(t, recorder.Body.String(), expected.ClientMessage)
+				if kind == securityaudit.DecisionBlock {
+					require.Zero(t, OpsErrorLogEnqueuedTotal())
+					require.Zero(t, repo.insertCalls)
+					return
+				}
+				require.Equal(t, int64(1), OpsErrorLogQueueLength())
+				job := <-opsErrorLogQueue
+				require.Equal(t, http.StatusServiceUnavailable, job.entry.StatusCode)
+			})
+		}
+	}
+}
+
+func TestOpsErrorLoggerMiddleware_UntrustedPromptErrorCodeStillRecords(t *testing.T) {
+	setupOpsErrorLogTestQueue(t, 2)
+	gin.SetMode(gin.TestMode)
+	ops := service.NewOpsService(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	router := gin.New()
+	router.Use(OpsErrorLoggerMiddleware(ops))
+	router.POST("/v1/responses", func(c *gin.Context) {
+		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{
+			"type": "permission_error", "code": securityaudit.ErrorCodeBlocked, "message": "upstream denied",
+		}})
+	})
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/v1/responses", nil))
+	require.Equal(t, int64(1), OpsErrorLogQueueLength())
+	job := <-opsErrorLogQueue
+	require.Equal(t, http.StatusForbidden, job.entry.StatusCode)
+	require.Equal(t, "upstream denied", job.entry.ErrorMessage)
+}
+
+func TestOpsErrorLoggerMiddleware_PromptBlockPreservesEarlierWebSocketFailure(t *testing.T) {
+	setupOpsErrorLogTestQueue(t, 2)
+	gin.SetMode(gin.TestMode)
+	ops := service.NewOpsService(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	prompt := &handlerPromptEngine{mode: securityaudit.ModeBlocking,
+		decision: &securityaudit.PromptDecision{Kind: securityaudit.DecisionBlock}}
+	router := gin.New()
+	router.Use(OpsErrorLoggerMiddleware(ops))
+	router.GET("/v1/responses", func(c *gin.Context) {
+		service.SetOpenAIClientTransport(c, service.OpenAIClientTransportWS)
+		service.BeginOpsStreamTurn(c, 1)
+		service.MarkOpsStreamFailure(c, "upstream_error", "upstream_failure", "previous turn failed", http.StatusBadGateway)
+		service.BeginOpsStreamTurn(c, 2)
+		c.Set(securityAuditWSTurnContextKey, 2)
+		decision := runSecurityAudit(c, nil, securityaudit.NewCoordinator(nil, prompt), nil, nil,
+			middleware2.AuthSubject{UserID: 7}, service.ContentModerationProtocolOpenAIResponses,
+			"gpt-test", []byte(`{"input":"review me"}`), "subsequent_turn")
+		require.Equal(t, securityaudit.DecisionBlock, decision.Kind)
+		require.True(t, shouldSkipFinalOpsFailure(c))
+		c.Status(http.StatusSwitchingProtocols)
+	})
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/responses", nil))
+	require.Equal(t, int64(1), OpsErrorLogQueueLength())
+	job := <-opsErrorLogQueue
+	require.Equal(t, http.StatusBadGateway, job.entry.StatusCode)
+	require.Equal(t, "previous turn failed", job.entry.ErrorMessage)
 }
 
 func TestOpsErrorLoggerMiddleware_RecordsRecoveredUpstreamTelemetryOutsideFailureSLA(t *testing.T) {

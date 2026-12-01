@@ -372,6 +372,56 @@ func TestRunSecurityAuditNonWhitelistContentModerationBlockIsUnchanged(t *testin
 	}
 }
 
+func TestRunSecurityAuditMarksOnlyPromptBlocksForOps(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name        string
+		kind        securityaudit.DecisionKind
+		code        string
+		local       bool
+		legacyBlock bool
+		wantSkip    bool
+	}{
+		{name: "keyword", kind: securityaudit.DecisionBlock, code: securityaudit.ErrorCodeKeywordBlocked, local: true, wantSkip: true},
+		{name: "combination", kind: securityaudit.DecisionBlock, code: securityaudit.ErrorCodeCombinationBlocked, local: true, wantSkip: true},
+		{name: "cbrn", kind: securityaudit.DecisionBlock, code: securityaudit.ErrorCodeCBRNBlocked, local: true, wantSkip: true},
+		{name: "guard", kind: securityaudit.DecisionBlock, code: securityaudit.ErrorCodeBlocked, wantSkip: true},
+		{name: "allow", kind: securityaudit.DecisionAllow},
+		{name: "flag", kind: securityaudit.DecisionFlag},
+		{name: "unavailable", kind: securityaudit.DecisionUnavailable},
+		{name: "invalid", kind: securityaudit.DecisionInvalid},
+		{name: "legacy_precedes_guard", kind: securityaudit.DecisionBlock, code: securityaudit.ErrorCodeBlocked, legacyBlock: true},
+	} {
+		for _, stage := range []string{"http", "first_turn", "subsequent_turn"} {
+			t.Run(tc.name+"/"+stage, func(t *testing.T) {
+				prompt := &handlerPromptEngine{mode: securityaudit.ModeBlocking,
+					decision: &securityaudit.PromptDecision{Kind: tc.kind, ErrorCode: tc.code}}
+				if tc.local {
+					prompt.keyword = prompt.decision
+				}
+				var legacy securityaudit.LegacyEngine
+				if tc.legacyBlock {
+					legacy = &handlerLegacyEngine{decision: &securityaudit.LegacyDecision{
+						Blocked: true, StatusCode: http.StatusForbidden, ErrorCode: "content_policy_violation",
+					}}
+				}
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+				if isSecurityAuditWebSocketStage(stage) {
+					c.Set(securityAuditWSTurnContextKey, 2)
+				}
+				decision := runSecurityAudit(c, nil, securityaudit.NewCoordinator(legacy, prompt), nil, nil,
+					middleware2.AuthSubject{UserID: 7}, service.ContentModerationProtocolOpenAIResponses,
+					"gpt-test", []byte(`{"input":"review me"}`), stage)
+				require.NotNil(t, decision)
+				require.Equal(t, tc.kind, decision.Kind)
+				require.Equal(t, tc.wantSkip, c.GetBool(securityAuditPromptBlockedContextKey))
+				require.Equal(t, tc.wantSkip, shouldSkipFinalOpsFailure(c))
+			})
+		}
+	}
+}
+
 type turnCountingEngine struct {
 	mode      securityaudit.Mode
 	enqueues  atomic.Int64

@@ -18,6 +18,7 @@ const securityAuditCompletedContextKey = "sub2api.security_audit.completed"
 const securityAuditWSTurnContextKey = "sub2api.security_audit.ws_turn"
 const securityAuditWSDedupeContextKey = "sub2api.security_audit.ws_dedupe"
 const securityAuditEnforcementContextKey = "sub2api.security_audit.enforcement"
+const securityAuditPromptBlockedContextKey = "sub2api.security_audit.prompt_blocked"
 
 type securityAuditEnforcementIdentity struct {
 	turn      int
@@ -137,6 +138,7 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 			}
 			logSecurityAuditStart(reqLog, request, len(body), false)
 			decision := coordinator.Check(c.Request.Context(), request)
+			markPromptAuditOpsExclusion(c, decision)
 			if decision.Kind == securityaudit.DecisionAllow {
 				c.Set(securityAuditWSDedupeContextKey, securityAuditWSDedupeEntry{
 					stage: request.Stage, turn: turnNo, bodyHash: bodyHash, decision: decision,
@@ -148,11 +150,22 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 	}
 	logSecurityAuditStart(reqLog, request, len(body), false)
 	decision := coordinator.Check(c.Request.Context(), request)
+	markPromptAuditOpsExclusion(c, decision)
 	if decision.AllowNextStage && cacheCompletion {
 		c.Set(securityAuditCompletedContextKey, true)
 	}
 	logSecurityAuditDone(reqLog, request, decision, false)
 	return &decision
+}
+
+func markPromptAuditOpsExclusion(c *gin.Context, decision securityaudit.Decision) {
+	if decision.Kind != securityaudit.DecisionBlock || decision.Prompt == nil || decision.Prompt.Kind != securityaudit.DecisionBlock {
+		return
+	}
+	if decision.Legacy != nil && decision.Legacy.Blocked {
+		return
+	}
+	c.Set(securityAuditPromptBlockedContextKey, true)
 }
 
 func logSecurityAuditStart(reqLog *zap.Logger, request securityaudit.Request, bodyBytes int, cached bool) {

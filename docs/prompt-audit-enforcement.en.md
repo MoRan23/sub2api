@@ -36,6 +36,12 @@ By default, the tenth hit in the current counting cycle's rolling 24-hour window
 
 The audit event, hit ledger, user status, and email task commit in one transaction. If the transaction fails, the request remains blocked and the response reports that the recorded count is unavailable. It does not claim a successful record or ban. The server also freezes the request start time: a request that began before unbanning but finishes afterward is recorded without contributing to the new cycle.
 
+## Operational error classification
+
+Actual prompt-audit blocks (Guard, keywords, and topic-and-intent combinations) remain in prompt-audit history and no longer enter generic Request Errors or request error rates. Rejection responses, violation counts, emails, and enforcement rules are unchanged. Audit-service outages, invalid audit responses, and ordinary client or upstream failures retain their existing error handling. A blocked later WebSocket turn does not erase genuine failures from earlier turns.
+
+Migration `313_reclassify_prompt_audit_blocks.sql` marks historical local HTTP 403 records identified by structured audit error codes as excluded and corrects their minute and hourly statistics, plus daily snapshots confirmed to include those hourly values. Original records remain available under All / Excluded. Classification does not match human-readable messages or repeatedly parse historical response bodies at query time. Incomplete historical snapshots retain their counts when the adjustment cannot be verified.
+
 ## No-ban whitelist
 
 Under **No-ban whitelist Keys**, search for a user and select a specific API Key owned by that user. This list is separate from the existing local-rule bypass whitelist: the original list still skips local matching, while the new list retains jailbreak and combination blocking and prevents the selected Key's hit from automatically disabling the user.
