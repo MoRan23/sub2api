@@ -51,19 +51,7 @@ func (r *qqNotificationRepository) IsCurrent(ctx context.Context, d *service.QQN
 	if err != nil {
 		return nil, err
 	}
-	current := false
-	if cfg.Enabled {
-		for _, route := range cfg.Routes {
-			if !route.Enabled || route.QQGroupID != d.QQGroupID || !qqGroupsOverlap(route.GroupIDs, d.Event.GroupIDs) {
-				continue
-			}
-			for _, id := range d.RouteIDs {
-				if route.ID == id {
-					current = true
-				}
-			}
-		}
-	}
+	current := qqDeliveryRouteEnabled(cfg, d)
 	if current && (d.Event.Kind == "expiring" || d.Event.Kind == "expired_active" || d.Event.Kind == "expired_error") {
 		var enabled bool
 		var expires, status string
@@ -84,12 +72,50 @@ func (r *qqNotificationRepository) IsCurrent(ctx context.Context, d *service.QQN
 		}
 	}
 	if current && d.Event.Kind == "group_unavailable" {
-		err = r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM qq_notification_events e
- JOIN qq_notification_states s ON s.scope='group' AND e.group_ids @> ARRAY[s.subject_id]
- AND s.state='shortage' AND e.dedup_key='shortage:'||s.subject_id||':'||s.generation WHERE e.id=$1)`, d.Event.ID).Scan(&current)
+		tx, err := r.db.BeginTx(ctx, nil)
 		if err != nil {
 			return nil, err
 		}
+		defer func() { _ = tx.Rollback() }()
+		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(309,1)`); err != nil {
+			return nil, err
+		}
+		cfg, err = qqConfig(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if !qqDeliveryRouteEnabled(cfg, d) {
+			_, err = tx.ExecContext(ctx, `UPDATE qq_notification_deliveries SET status='cancelled',lease_until=NULL,updated_at=$3 WHERE id=$1 AND claim_version=$2 AND status='sending'`, d.ID, d.ClaimVersion, now)
+			if err != nil {
+				return nil, err
+			}
+			return nil, tx.Commit()
+		}
+		if err = qqUpdateGroupHealth(ctx, tx, now, d.Event.GroupIDs); err != nil {
+			return nil, err
+		}
+		var state string
+		err = tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT s.state FROM qq_notification_events e
+ JOIN qq_notification_states s ON s.scope='group' AND e.group_ids @> ARRAY[s.subject_id]
+ JOIN groups g ON g.id=s.subject_id AND g.deleted_at IS NULL AND g.status='active'
+ WHERE e.id=$1 AND e.dedup_key='shortage:'||s.subject_id||':'||s.generation LIMIT 1),'')`, d.Event.ID).Scan(&state)
+		if err != nil {
+			return nil, err
+		}
+		// A pending test delays the same outage; it is not recovery or a send failure.
+		if state == "checking" {
+			_, err = tx.ExecContext(ctx, `UPDATE qq_notification_deliveries SET status='pending',lease_until=NULL,
+ attempts=attempts-1,next_attempt_at=$3::timestamptz+INTERVAL '30 seconds',updated_at=$3
+ WHERE id=$1 AND claim_version=$2 AND status='sending' AND lease_until>$3`, d.ID, d.ClaimVersion, now)
+			if err != nil {
+				return nil, err
+			}
+			return nil, tx.Commit()
+		}
+		if err = tx.Commit(); err != nil {
+			return nil, err
+		}
+		current = state == "shortage"
 	}
 	if !current {
 		_, err = r.db.ExecContext(ctx, `UPDATE qq_notification_deliveries SET status='cancelled',lease_until=NULL,updated_at=$3 WHERE id=$1 AND claim_version=$2 AND status='sending'`, d.ID, d.ClaimVersion, now)
@@ -100,6 +126,23 @@ func (r *qqNotificationRepository) IsCurrent(ctx context.Context, d *service.QQN
 		return nil, err
 	}
 	return cfg, nil
+}
+
+func qqDeliveryRouteEnabled(cfg *service.QQNotificationConfig, d *service.QQNotificationDelivery) bool {
+	if !cfg.Enabled {
+		return false
+	}
+	for _, route := range cfg.Routes {
+		if !route.Enabled || route.QQGroupID != d.QQGroupID || !qqGroupsOverlap(route.GroupIDs, d.Event.GroupIDs) {
+			continue
+		}
+		for _, id := range d.RouteIDs {
+			if route.ID == id {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (r *qqNotificationRepository) Complete(ctx context.Context, id, version int64, message string, now time.Time) error {

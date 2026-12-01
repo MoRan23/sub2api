@@ -89,3 +89,23 @@ NODE_OPTIONS=--max-old-space-size=6144 pnpm run build
 仅修改前端和文档，未重复运行 Go／数据库套件；未发送真实 QQ 消息或修改生产配置，未部署。
 
 English: all 14 focused UI/locale tests, targeted lint, type checking and the production build passed. The real Select component is exercised through group loading, route selection, saving, test-destination visibility, empty responses and manual IDs. No backend change or live message delivery was involved.
+
+## 2026-12-01：检测中暂缓缺号提醒 / Defer shortages during attribution
+
+基线 `1adbbc73b`，分支 `codex/qq-wait-for-attribution`。缺号判断增加 `checking` 状态：没有有效通过、但仍有可用且开启调度的 OAuth 账号处于 queued/running/retry_wait 时，等待结果；running 必须持有有效租约。等待状态纳入每 30 秒复查，普通失败、异常、取消等没有配置变更事件的终态也会重新判断。
+
+已排队消息在发送前使用同一健康逻辑复查；检测中延后 30 秒，不增加发送失败次数。持续缺号在重新检测期间保留事件编号与去重代际，通过后取消旧消息。查询使用同一实时数据库快照读取已完成和活动任务，避免等待锁期间刚完成的通过结果被旧统计时间排除；取得锁后重新核对通知配置和路由。
+
+验证沿用上述 Go 1.27.4 工具链、实验开关及隔离 PostgreSQL/Redis。以下检查全部通过，无跳过：
+
+```bash
+go test -p 1 -tags=integration ./internal/repository -run '^TestQQ' -count=1 -v
+go test -race -p 1 -tags=integration ./internal/repository -run '^TestQQ(PendingHealth|Health|ConcurrentWorkers|DeliveryLease)' -count=1
+go build -p 1 -o "$BUILD_OUTPUT" ./cmd/server
+```
+
+19 个 QQ 仓储顶层测试通过（10.498 秒）；定向 race 通过（11.934 秒）；Linux 后端编译通过。新回归覆盖旧通过超时后仍在检测、三种活动状态、五种完成状态、停调度/错误/删除/授权轮换/失效租约排除、影子隔离、发送前延期、持续缺号去重和刚完成通过取消消息。
+
+活动任务读取复用已有账号唯一索引，每个唯一账号最多返回一条近期完成记录与一条活动记录；没有逐组重复扫描共享账号，也未新增迁移。前端未修改，未运行前端或全仓库套件；未调用真实模型、发送 QQ 消息、部署或修改生产配置。保留原有 17 份未跟踪排查文件。
+
+English: all 19 QQ repository tests, targeted race tests and the backend build passed against isolated PostgreSQL/Redis. Eligible pending attribution jobs defer shortages; terminal results are periodically rechecked even without an account-change event. Delivery revalidates live health and configuration, defers the same outage without consuming a send attempt, and cancels on recovery. No migration, production change or live message/model call was involved.

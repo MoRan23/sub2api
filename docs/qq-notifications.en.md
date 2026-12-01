@@ -79,7 +79,9 @@ An account qualifies only if it:
 
 Valid results include passed, mismatch, execution failure, and abnormal. A newer mismatch or error replaces an older pass. Cancelled, skipped, and unfinished jobs do not become the latest valid result. Execution errors remain distinct from attribution mismatches. Shadows use their own test records and also require usable parent authorization; results are not inherited between accounts. Momentary concurrency saturation does not establish a shortage.
 
-If no account qualifies, the group receives a request to add accounts. A continuous shortage is notified once. Recovery resets the state, allowing another alert after a later error or mismatch causes a shortage. A passing result simply aging beyond 15 minutes does not create a new shortage alert by itself.
+If no account qualifies but an otherwise available, scheduling-enabled OAuth account has a queued, running, or retry-wait attribution test, the shortage alert waits for that result. The job must match the current authorization, and a running job must have a valid lease. Tests on scheduling-disabled, errored, unauthorized, or otherwise unavailable accounts do not suppress alerts. Waiting groups are rechecked every 30 seconds: a valid pass restores health; otherwise an alert is generated after testing ends.
+
+A continuous shortage is notified once. Retesting preserves that outage's deduplication state, so another failed test does not repeat the alert. Recovery resets the state, allowing another alert after a later error or mismatch causes a shortage. Pending shortage deliveries recheck live health before sending: ongoing tests defer delivery and recovery cancels the stale message. A passing result simply aging beyond 15 minutes does not create a new shortage alert by itself.
 
 ## Delivery, retries, and diagnostics
 

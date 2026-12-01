@@ -30,7 +30,9 @@ func qqAuthorizationIdentitySQL(account, credential string) string {
 	 'agent_runtime_id',` + account + `.credentials->'agent_runtime_id') ELSE '{}'::jsonb END`
 }
 
-var qqHealthyOAuthSQL = `
+// Read completed and pending jobs in one live snapshot. A test may finish after
+// the worker's timestamp while it waits for the reconciliation lock.
+var qqOAuthHealthSQL = `
 WITH members AS MATERIALIZED (
  SELECT ag.group_id,ag.account_id FROM account_groups ag
  JOIN groups g ON g.id=ag.group_id AND g.deleted_at IS NULL AND g.status='active'
@@ -39,7 +41,7 @@ WITH members AS MATERIALIZED (
 ), account_members AS MATERIALIZED (
  SELECT account_id,array_agg(group_id ORDER BY group_id) AS group_ids FROM members GROUP BY account_id
 ), candidates AS MATERIALIZED (
- SELECT a.id,a.parent_account_id,j.authorization_digest,COALESCE((j.snapshot->>'version')::integer,0) AS version,
+ SELECT a.id,a.parent_account_id,j.status,j.authorization_digest,j.version,
  (` + qqAuthorizationIdentitySQL("a", "c") + `) AS identity,
  CASE WHEN p.id IS NOT NULL THEN (` + qqAuthorizationIdentitySQL("p", "pc") + `) END AS parent_identity,m.group_ids
  FROM account_members m JOIN accounts a ON a.id=m.account_id
@@ -47,14 +49,19 @@ WITH members AS MATERIALIZED (
  LEFT JOIN account_openai_oauth_credentials c ON c.account_id=a.id
  LEFT JOIN account_openai_oauth_credentials pc ON pc.account_id=p.id
  CROSS JOIN LATERAL (
-  SELECT j.status,j.finished_at,j.authorization_digest,j.snapshot,j.result
-  FROM model_attribution_jobs j WHERE j.account_id=a.id AND j.finished_at IS NOT NULL AND j.finished_at<=$2
-   AND j.finished_at>=$2::timestamptz-INTERVAL '15 minutes'
-   AND j.status IN ('passed','mismatch','failed','abnormal')
-   AND COALESCE(j.result->>'action','') NOT LIKE 'stale%'
-  ORDER BY j.finished_at DESC,j.id DESC LIMIT 1
+  (SELECT j.status,j.authorization_digest,COALESCE((j.snapshot->>'version')::integer,0) AS version
+   FROM model_attribution_jobs j WHERE j.account_id=a.id AND j.finished_at IS NOT NULL
+    AND j.finished_at>=$2::timestamptz-INTERVAL '15 minutes'
+    AND j.status IN ('passed','mismatch','failed','abnormal')
+    AND COALESCE(j.result->>'action','') NOT LIKE 'stale%'
+   ORDER BY j.finished_at DESC,j.id DESC LIMIT 1)
+  UNION ALL
+  SELECT j.status,j.authorization_digest,COALESCE((j.snapshot->>'version')::integer,0) AS version
+  FROM model_attribution_jobs j WHERE j.account_id=a.id AND j.finished_at IS NULL
+   AND j.status IN ('queued','running','retry_wait')
+   AND (j.status<>'running' OR j.lease_until>$2)
  ) j
- WHERE j.status='passed'
+ WHERE j.status IN ('passed','queued','running','retry_wait')
  AND a.status='active' AND a.schedulable
  AND (NOT a.auto_pause_on_expired OR a.expires_at IS NULL OR a.expires_at>$2)
  AND (a.rate_limit_reset_at IS NULL OR a.rate_limit_reset_at<=$2)
@@ -68,7 +75,7 @@ WITH members AS MATERIALIZED (
   AND (pc.account_id IS NULL OR pc.status='authorized')
   AND (pc.refresh_retry_after IS NULL OR pc.refresh_retry_after<=$2)))
 )
-SELECT c.id,c.parent_account_id,c.authorization_digest,c.version,c.identity,c.parent_identity,c.group_ids
+SELECT c.id,c.parent_account_id,c.status,c.authorization_digest,c.version,c.identity,c.parent_identity,c.group_ids
 FROM candidates c`
 
 func qqAuthorizationMatches(identityJSON, parentJSON []byte, parentID *int64, version int, expected string) (bool, error) {
@@ -108,9 +115,9 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 	for _, id := range groupIDs {
 		requested[id] = true
 	}
-	// Only reconcile existing outages periodically. Merely aging out a pass must
-	// not create an alert without an error or mismatch event.
-	rows, err := tx.QueryContext(ctx, `SELECT subject_id FROM qq_notification_states WHERE scope='group' AND state='shortage' AND subject_id=ANY($1)`, pq.Array(monitored))
+	// Keep deferred checks alive even when a finished test changes no settings.
+	// Merely aging out a pass must not start a new shortage check.
+	rows, err := tx.QueryContext(ctx, `SELECT subject_id FROM qq_notification_states WHERE scope='group' AND state IN ('shortage','checking') AND subject_id=ANY($1)`, pq.Array(monitored))
 	if err != nil {
 		return err
 	}
@@ -133,22 +140,27 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 			ids = append(ids, id)
 		}
 	}
+	return qqUpdateGroupHealth(ctx, tx, now, ids)
+}
+
+// Used by reconciliation and the final delivery check under the QQ worker lock.
+func qqUpdateGroupHealth(ctx context.Context, tx *sql.Tx, now time.Time, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err = tx.QueryContext(ctx, qqHealthyOAuthSQL, pq.Array(ids), now)
+	rows, err := tx.QueryContext(ctx, qqOAuthHealthSQL, pq.Array(ids), now)
 	if err != nil {
 		return err
 	}
-	healthy := make(map[int64]bool, len(ids))
+	groupStates := make(map[int64]string, len(ids))
 	for rows.Next() {
 		var id int64
 		var parentID *int64
-		var digest string
+		var status, digest string
 		var version int
 		var identity, parent []byte
 		var groups []int64
-		if err = rows.Scan(&id, &parentID, &digest, &version, &identity, &parent, pq.Array(&groups)); err != nil {
+		if err = rows.Scan(&id, &parentID, &status, &digest, &version, &identity, &parent, pq.Array(&groups)); err != nil {
 			rows.Close()
 			return err
 		}
@@ -161,7 +173,13 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 			continue
 		}
 		for _, group := range groups {
-			healthy[group] = true
+			if status == "passed" {
+				groupStates[group] = "healthy"
+				continue
+			}
+			if groupStates[group] != "healthy" {
+				groupStates[group] = "checking"
+			}
 		}
 	}
 	err = rows.Err()
@@ -172,8 +190,8 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 	states := make([]string, len(ids))
 	for i, groupID := range ids {
 		states[i] = "shortage"
-		if healthy[groupID] {
-			states[i] = "healthy"
+		if state := groupStates[groupID]; state != "" {
+			states[i] = state
 		}
 	}
 	_, err = tx.ExecContext(ctx, `WITH changed AS (
@@ -181,7 +199,9 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 	 SELECT 'group',input.id,input.state,1,$3 FROM unnest($1::bigint[],$2::text[]) input(id,state)
 	 JOIN groups g ON g.id=input.id AND g.deleted_at IS NULL AND g.status='active'
 	 ON CONFLICT(scope,subject_id) DO UPDATE
-	 SET state=EXCLUDED.state,generation=qq_notification_states.generation+1,updated_at=EXCLUDED.updated_at
+	 SET state=EXCLUDED.state,generation=qq_notification_states.generation+
+	 CASE WHEN qq_notification_states.state='healthy' OR EXCLUDED.state='healthy' THEN 1 ELSE 0 END,
+	 updated_at=EXCLUDED.updated_at
 	 WHERE qq_notification_states.state IS DISTINCT FROM EXCLUDED.state
 	 RETURNING subject_id,state,generation
 	) INSERT INTO qq_notification_events(dedup_key,kind,group_ids,payload,created_at)
