@@ -23,38 +23,94 @@ func qqCheckGroup(t *testing.T, r *qqNotificationRepository, groupID int64, now 
 	require.NoError(t, tx.Commit())
 }
 
-func TestQQHealthLatestVerdictBoundaryAndOutageRecovery(t *testing.T) {
-	r, _, a, group := qqFixture(t)
-	ar := &attributionRepository{db: integrationDB}
-	j := attributionRun(t, ar, a.ID, "passed")
-	now := time.Now().UTC().Truncate(time.Second)
-	_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, j.ID, now.Add(-15*time.Minute))
-	require.NoError(t, err)
-	qqCheckGroup(t, r, group, now)
-	require.Equal(t, 0, qqCountKind(t, "group_unavailable"))
-	qqCheckGroup(t, r, group, now.Add(time.Microsecond))
-	qqCheckGroup(t, r, group, now.Add(time.Second))
-	require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
-	_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, j.ID, now)
-	require.NoError(t, err)
-	qqCheckGroup(t, r, group, now)
-	// A stale job can finish after the current authorization's pass; it must not displace it.
-	_, err = integrationDB.Exec(`INSERT INTO model_attribution_jobs(account_id,account_name,source,status,snapshot,authorization_digest,fence_digest,result,finished_at)
-	 VALUES($1,'synthetic','manual','failed','{}','','','{"action":"stale"}',$2)`, a.ID, now.Add(time.Second))
-	require.NoError(t, err)
-	qqCheckGroup(t, r, group, now.Add(2*time.Second))
-	require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
-	// A more recent cancelled job does not erase a valid pass.
-	_, err = integrationDB.Exec(`INSERT INTO model_attribution_jobs(account_id,account_name,source,status,snapshot,authorization_digest,fence_digest,finished_at)
-	 VALUES($1,'synthetic','manual','cancelled','{}','','',$2)`, a.ID, now.Add(time.Second))
-	require.NoError(t, err)
-	qqCheckGroup(t, r, group, now.Add(2*time.Second))
-	require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
-	// An execution failure is a valid latest result, so the older pass cannot win.
-	_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET status='failed' WHERE account_id=$1 AND status='cancelled'`, a.ID)
-	require.NoError(t, err)
-	qqCheckGroup(t, r, group, now.Add(2*time.Second))
-	require.Equal(t, 2, qqCountKind(t, "group_unavailable"))
+func TestQQHealthLatestEffectiveVerdictAndOutageRecovery(t *testing.T) {
+	for _, terminal := range []string{"mismatch", "failed", "abnormal"} {
+		t.Run(terminal, func(t *testing.T) {
+			r, _, a, group := qqFixture(t)
+			attribution := &attributionRepository{db: integrationDB}
+			passed := attributionRun(t, attribution, a.ID, "passed")
+			now := time.Now().UTC()
+			_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, passed.ID, now.Add(-21*time.Minute))
+			require.NoError(t, err)
+			qqCheckGroup(t, r, group, now)
+			require.Equal(t, "healthy", qqPendingHealthState(t, group))
+			require.Zero(t, qqCountKind(t, "group_unavailable"))
+			for i, status := range []string{"skipped", "cancelled", "skipped"} {
+				job := attributionRun(t, attribution, a.ID, status)
+				_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, job.ID, now.Add(time.Duration(i-3)*5*time.Minute))
+				require.NoError(t, err)
+				qqCheckGroup(t, r, group, now)
+				require.Equal(t, "healthy", qqPendingHealthState(t, group))
+				require.Zero(t, qqCountKind(t, "group_unavailable"))
+			}
+			// A stale job must not displace the current authorization's pass.
+			_, err = integrationDB.Exec(`INSERT INTO model_attribution_jobs(account_id,account_name,source,status,snapshot,authorization_digest,fence_digest,result,finished_at)
+			 VALUES($1,'synthetic','manual','failed','{}','','','{"action":"stale"}',$2)`, a.ID, now.Add(time.Second))
+			require.NoError(t, err)
+			qqCheckGroup(t, r, group, now.Add(2*time.Second))
+			require.Equal(t, "healthy", qqPendingHealthState(t, group))
+			require.Zero(t, qqCountKind(t, "group_unavailable"))
+			attributionRun(t, attribution, a.ID, terminal)
+			attributionRun(t, attribution, a.ID, "skipped")
+			qqCheckGroup(t, r, group, now.Add(2*time.Second))
+			require.Equal(t, "shortage", qqPendingHealthState(t, group), "a newer effective failure supersedes the old pass")
+			require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
+			qqCheckGroup(t, r, group, now.Add(3*time.Second))
+			require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
+			attributionRun(t, attribution, a.ID, "passed")
+			qqCheckGroup(t, r, group, now.Add(3*time.Second))
+			require.Equal(t, "healthy", qqPendingHealthState(t, group))
+			attributionRun(t, attribution, a.ID, terminal)
+			qqCheckGroup(t, r, group, now.Add(3*time.Second))
+			require.Equal(t, "shortage", qqPendingHealthState(t, group))
+			require.Equal(t, 2, qqCountKind(t, "group_unavailable"))
+		})
+	}
+}
+
+func TestQQHealthRetainsLatestEffectiveVerdictAfterHistoryPruning(t *testing.T) {
+	for _, terminal := range []string{"passed", "failed"} {
+		t.Run(terminal, func(t *testing.T) {
+			ctx := context.Background()
+			r, _, a, group := qqFixture(t)
+			attribution := &attributionRepository{db: integrationDB}
+			obsolete := attributionRun(t, attribution, a.ID, "passed")
+			latest := attributionRun(t, attribution, a.ID, terminal)
+			now := time.Now().UTC()
+			_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, obsolete.ID, now.Add(-8*time.Hour))
+			require.NoError(t, err)
+			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, latest.ID, now.Add(-6*time.Hour))
+			require.NoError(t, err)
+			var staleID int64
+			require.NoError(t, integrationDB.QueryRow(`INSERT INTO model_attribution_jobs(account_id,account_name,source,status,snapshot,authorization_digest,fence_digest,result,finished_at)
+			 SELECT account_id,account_name,'manual','failed',snapshot,authorization_digest,fence_digest,'{"action":"stale"}',$2
+			 FROM model_attribution_jobs WHERE id=$1 RETURNING id`, latest.ID, now.Add(-5*time.Hour)).Scan(&staleID))
+			_, err = integrationDB.Exec(`INSERT INTO model_attribution_jobs(account_id,account_name,source,status,snapshot,authorization_digest,fence_digest,finished_at)
+			 SELECT j.account_id,j.account_name,'manual',invalid.status,j.snapshot,j.authorization_digest,j.fence_digest,$2
+			 FROM model_attribution_jobs j CROSS JOIN generate_series(1,51) rounds CROSS JOIN (VALUES ('skipped'),('cancelled')) invalid(status)
+			 WHERE j.id=$1`, latest.ID, now.Add(-4*time.Hour))
+			require.NoError(t, err)
+			tx, err := integrationDB.BeginTx(ctx, nil)
+			require.NoError(t, err)
+			defer tx.Rollback()
+			require.NoError(t, pruneAttribution(ctx, tx, a.ID))
+			require.NoError(t, tx.Commit())
+			var retained, obsoleteCount, staleCount int
+			require.NoError(t, integrationDB.QueryRow(`SELECT count(*) FILTER(WHERE id=$1),count(*) FILTER(WHERE id=$2),count(*) FILTER(WHERE id=$3)
+			 FROM model_attribution_jobs WHERE account_id=$4`, latest.ID, obsolete.ID, staleID, a.ID).Scan(&retained, &obsoleteCount, &staleCount))
+			require.Equal(t, 1, retained, "retain the latest effective verdict beyond the history window")
+			require.Zero(t, obsoleteCount)
+			require.Zero(t, staleCount, "a stale result must not become the retained verdict")
+			qqCheckGroup(t, r, group, now)
+			if terminal == "passed" {
+				require.Equal(t, "healthy", qqPendingHealthState(t, group))
+				require.Zero(t, qqCountKind(t, "group_unavailable"))
+				return
+			}
+			require.Equal(t, "shortage", qqPendingHealthState(t, group))
+			require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
+		})
+	}
 }
 
 func TestQQHealthRequiresOAuthSchedulingAndCurrentAuthorization(t *testing.T) {

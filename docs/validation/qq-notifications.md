@@ -109,3 +109,22 @@ go build -p 1 -o "$BUILD_OUTPUT" ./cmd/server
 活动任务读取复用已有账号唯一索引，每个唯一账号最多返回一条近期完成记录与一条活动记录；没有逐组重复扫描共享账号，也未新增迁移。前端未修改，未运行前端或全仓库套件；未调用真实模型、发送 QQ 消息、部署或修改生产配置。保留原有 17 份未跟踪排查文件。
 
 English: all 19 QQ repository tests, targeted race tests and the backend build passed against isolated PostgreSQL/Redis. Eligible pending attribution jobs defer shortages; terminal results are periodically rechecked even without an account-change event. Delivery revalidates live health and configuration, defers the same outage without consuming a send attempt, and cancels on recovery. No migration, production change or live message/model call was involved.
+
+## 2026-12-01：跳过检测保留有效通过 / Preserve the latest effective pass
+
+基线 `70761c233`，分支 `codex/qq-preserve-last-pass`。此前 QQ 查询只读取最近 15 分钟的有效检测，连续跳过后旧通过被时间窗口排除。现在取消该时限，继续按完成时间及 ID 选择最新有效结果；跳过、取消、未完成和 stale 结果不覆盖有效结论。较新的不通过、执行失败或异常仍覆盖旧通过，当前授权及账号可用性检查保持不变。发送前复查使用同一查询，已排队的误报会取消。
+
+历史清理为 OAuth 账号保留 215 分钟窗口之前最近一条非 stale 有效结果，避免 100 条以上跳过/取消记录把旧通过挤掉；同样保留有效失败，防止误回退到更早的通过。API Key 历史保留规则、现有租约保护及监控窗口保持不变，无新迁移或索引。
+
+修改前运行新增的旧通过/连续跳过及发送前复查测试，均复现误判；修改后使用 Go 1.27.4、`GOEXPERIMENT=greenteagc,jsonv2`、`GOMAXPROCS=2` 和 `CI=true`，在隔离 PostgreSQL 18.1/Redis 8.4 上执行：
+
+```bash
+go test -race -p 1 -tags=integration ./internal/repository -run '^(TestQQ.*|TestAttributionLocalPruneAndMaintenanceProtectLeases|TestChannelMonitorV2OverviewAttributionPruningPreservesHistoryIntegration)$' -count=1 -v
+go build -p 1 -o "$BUILD_OUTPUT" ./cmd/server
+```
+
+全部通过，无跳过；仓储测试用时 11.632 秒，Linux 后端编译通过。回归覆盖超过 15 分钟的通过、连续跳过/取消、新失败覆盖、恢复与再次缺号、发送前取消误报、历史清理后的通过/失败、stale 排除、租约保护及监控历史保留。独立只读复核未发现问题。
+
+每个唯一账号仍使用现有索引读取最新有效记录，普通请求未增加查询或正文复制。未修改前端，未运行前端或全仓库套件，未调用真实模型、发送 QQ 消息、部署或修改生产配置。原有 17 份未跟踪排查文件保留。
+
+English: the 15-minute QQ pass expiry was removed. Skipped/cancelled jobs preserve the latest effective verdict, while newer failures and current authorization/availability checks still apply. OAuth history pruning retains one older non-stale effective result. The focused repository race suite, including retention regressions, and the backend build passed against isolated PostgreSQL/Redis. No production change or live message/model call was made.

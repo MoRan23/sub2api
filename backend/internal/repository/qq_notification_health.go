@@ -30,8 +30,9 @@ func qqAuthorizationIdentitySQL(account, credential string) string {
 	 'agent_runtime_id',` + account + `.credentials->'agent_runtime_id') ELSE '{}'::jsonb END`
 }
 
-// Read completed and pending jobs in one live snapshot. A test may finish after
-// the worker's timestamp while it waits for the reconciliation lock.
+// Read completed and pending jobs in one live snapshot. Skipped tests do not
+// expire the last effective verdict; a newer failure or changed authorization does.
+// A test may finish after the worker's timestamp while it waits for the lock.
 var qqOAuthHealthSQL = `
 WITH members AS MATERIALIZED (
  SELECT ag.group_id,ag.account_id FROM account_groups ag
@@ -51,7 +52,6 @@ WITH members AS MATERIALIZED (
  CROSS JOIN LATERAL (
   (SELECT j.status,j.authorization_digest,COALESCE((j.snapshot->>'version')::integer,0) AS version
    FROM model_attribution_jobs j WHERE j.account_id=a.id AND j.finished_at IS NOT NULL
-    AND j.finished_at>=$2::timestamptz-INTERVAL '15 minutes'
     AND j.status IN ('passed','mismatch','failed','abnormal')
     AND COALESCE(j.result->>'action','') NOT LIKE 'stale%'
    ORDER BY j.finished_at DESC,j.id DESC LIMIT 1)
@@ -116,7 +116,6 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 		requested[id] = true
 	}
 	// Keep deferred checks alive even when a finished test changes no settings.
-	// Merely aging out a pass must not start a new shortage check.
 	rows, err := tx.QueryContext(ctx, `SELECT subject_id FROM qq_notification_states WHERE scope='group' AND state IN ('shortage','checking') AND subject_id=ANY($1)`, pq.Array(monitored))
 	if err != nil {
 		return err

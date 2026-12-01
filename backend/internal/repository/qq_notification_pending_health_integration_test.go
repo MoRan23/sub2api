@@ -50,9 +50,11 @@ func TestQQPendingHealthRechecksAfterCompletion(t *testing.T) {
 				require.True(t, ok)
 			}
 			now := time.Now().UTC()
+			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, previous.ID, now.Add(-21*time.Minute))
+			require.NoError(t, err)
 			qqCheckGroup(t, r, group, now)
-			require.Equal(t, "healthy", qqPendingHealthState(t, group), "a valid pass takes priority over pending work")
-			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, previous.ID, now.Add(-16*time.Minute))
+			require.Equal(t, "healthy", qqPendingHealthState(t, group), "an old valid pass takes priority over pending work")
+			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET status='failed' WHERE id=$1`, previous.ID)
 			require.NoError(t, err)
 			qqCheckGroup(t, r, group, now)
 			require.Equal(t, "checking", qqPendingHealthState(t, group))
@@ -198,6 +200,35 @@ func TestQQPendingHealthDeliveryRechecksAndDefersSameOutage(t *testing.T) {
 			require.Equal(t, 1, qqCountKind(t, "group_unavailable"), "another failed test is the same continuous outage")
 		})
 	}
+}
+
+func TestQQPendingHealthDeliveryRechecksOldPassAfterSkippedRuns(t *testing.T) {
+	ctx := context.Background()
+	r, _, a, group := qqFixture(t)
+	now := time.Now().UTC()
+	qqCheckGroup(t, r, group, now)
+	_, err := r.Reconcile(ctx, now, 200)
+	require.NoError(t, err)
+	delivery, err := r.Claim(ctx, now, time.Minute)
+	require.NoError(t, err)
+	require.NotNil(t, delivery)
+	require.Equal(t, "group_unavailable", delivery.Event.Kind)
+	attribution := &attributionRepository{db: integrationDB}
+	passed := attributionRun(t, attribution, a.ID, "passed")
+	_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, passed.ID, now.Add(-21*time.Minute))
+	require.NoError(t, err)
+	for i, status := range []string{"skipped", "cancelled", "skipped"} {
+		job := attributionRun(t, attribution, a.ID, status)
+		_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, job.ID, now.Add(time.Duration(i-3)*5*time.Minute))
+		require.NoError(t, err)
+	}
+	cfg, err := r.IsCurrent(ctx, delivery, now)
+	require.NoError(t, err)
+	require.Nil(t, cfg, "the last effective pass must cancel the queued shortage alert")
+	require.Equal(t, "healthy", qqPendingHealthState(t, group))
+	var status string
+	require.NoError(t, integrationDB.QueryRow(`SELECT status FROM qq_notification_deliveries WHERE id=$1`, delivery.ID).Scan(&status))
+	require.Equal(t, "cancelled", status)
 }
 
 func TestQQPendingHealthDeliverySeesPassCompletedAfterCheckStarted(t *testing.T) {

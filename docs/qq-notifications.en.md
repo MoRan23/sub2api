@@ -75,13 +75,13 @@ An account qualifies only if it:
 
 - Remains a current, undeleted group member, is active, and has scheduling enabled.
 - Meets existing authorization, hard-expiry, rate-limit, overload, temporary scheduling, and authorization-refresh requirements.
-- Has its own latest valid completed test marked passed within the last 15 minutes, matching its current authorization.
+- Has its own latest valid completed test marked passed, matching its current authorization; a pass does not expire after 15 minutes.
 
-Valid results include passed, mismatch, execution failure, and abnormal. A newer mismatch or error replaces an older pass. Cancelled, skipped, and unfinished jobs do not become the latest valid result. Execution errors remain distinct from attribution mismatches. Shadows use their own test records and also require usable parent authorization; results are not inherited between accounts. Momentary concurrency saturation does not establish a shortage.
+Valid results include passed, mismatch, execution failure, and abnormal. A newer mismatch or error replaces an older pass. Cancelled, skipped, and unfinished jobs do not become the latest valid result. An available account whose latest valid result passed still prevents shortage alerts after repeated skipped tests. Execution errors remain distinct from attribution mismatches. Shadows use their own test records and also require usable parent authorization; results are not inherited between accounts. Momentary concurrency saturation does not establish a shortage.
 
 If no account qualifies but an otherwise available, scheduling-enabled OAuth account has a queued, running, or retry-wait attribution test, the shortage alert waits for that result. The job must match the current authorization, and a running job must have a valid lease. Tests on scheduling-disabled, errored, unauthorized, or otherwise unavailable accounts do not suppress alerts. Waiting groups are rechecked every 30 seconds: a valid pass restores health; otherwise an alert is generated after testing ends.
 
-A continuous shortage is notified once. Retesting preserves that outage's deduplication state, so another failed test does not repeat the alert. Recovery resets the state, allowing another alert after a later error or mismatch causes a shortage. Pending shortage deliveries recheck live health before sending: ongoing tests defer delivery and recovery cancels the stale message. A passing result simply aging beyond 15 minutes does not create a new shortage alert by itself.
+A continuous shortage is notified once. Retesting preserves that outage's deduplication state, so another failed test does not repeat the alert. Recovery resets the state, allowing another alert after a later error or mismatch causes a shortage. Pending shortage deliveries recheck live health before sending: ongoing tests defer delivery and recovery cancels the stale message. The delivery check also uses the latest valid result, so skipped tests after an older pass do not cause a false alert. History cleanup preserves the latest effective OAuth result before its retention window, preventing a large number of skipped jobs from erasing that verdict.
 
 ## Delivery, retries, and diagnostics
 
