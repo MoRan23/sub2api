@@ -1,0 +1,25 @@
+2026/12/02 12:59:21 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkForwardingWSComparable/bytes=512/escaped=false/legacy=true-2         	  109371	      3246 ns/op	 174.38 MB/s	    4041 B/op	      36 allocs/op
+BenchmarkForwardingWSComparable/bytes=512/escaped=false/legacy=false-2        	  101814	      2988 ns/op	 189.40 MB/s	    2232 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=512/escaped=true/legacy=true-2          	   69046	      4901 ns/op	 115.49 MB/s	    4105 B/op	      36 allocs/op
+BenchmarkForwardingWSComparable/bytes=512/escaped=true/legacy=false-2         	  113776	      2938 ns/op	 192.66 MB/s	    2232 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=65536/escaped=false/legacy=true-2       	    4185	     98048 ns/op	 668.96 MB/s	  329225 B/op	      43 allocs/op
+BenchmarkForwardingWSComparable/bytes=65536/escaped=false/legacy=false-2      	    8959	     41859 ns/op	1566.94 MB/s	    2233 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=65536/escaped=true/legacy=true-2        	    1083	    297635 ns/op	 220.37 MB/s	  370215 B/op	      44 allocs/op
+BenchmarkForwardingWSComparable/bytes=65536/escaped=true/legacy=false-2       	    4492	     68891 ns/op	 952.08 MB/s	    2232 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=1048576/escaped=false/legacy=true-2     	     278	   1359958 ns/op	 771.08 MB/s	 5245105 B/op	      51 allocs/op
+BenchmarkForwardingWSComparable/bytes=1048576/escaped=false/legacy=false-2    	     598	    624934 ns/op	1677.98 MB/s	    2233 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=1048576/escaped=true/legacy=true-2      	      68	   5067166 ns/op	 206.95 MB/s	 5778674 B/op	      56 allocs/op
+BenchmarkForwardingWSComparable/bytes=1048576/escaped=true/legacy=false-2     	     356	   1057964 ns/op	 991.18 MB/s	    2250 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=16777216/escaped=false/legacy=true-2    	      15	  20254533 ns/op	 828.32 MB/s	83889659 B/op	      62 allocs/op
+BenchmarkForwardingWSComparable/bytes=16777216/escaped=false/legacy=false-2   	      37	   9858921 ns/op	1701.73 MB/s	    2254 B/op	      38 allocs/op
+BenchmarkForwardingWSComparable/bytes=16777216/escaped=true/legacy=true-2     	       4	  79926537 ns/op	 209.91 MB/s	92289572 B/op	      72 allocs/op
+BenchmarkForwardingWSComparable/bytes=16777216/escaped=true/legacy=false-2    	      21	  18960229 ns/op	 884.87 MB/s	    2294 B/op	      38 allocs/op
+BenchmarkOpenAIWSForwarderHotPath-2                                           	    4119	     78105 ns/op	   33179 B/op	     847 allocs/op
+BenchmarkOpenAIWSErrorEventFieldReuse-2                                       	  627685	       565.6 ns/op	     488 B/op	      13 allocs/op
+BenchmarkOpenAIWSPoolAcquire-2                                                	  290859	      1235 ns/op	     584 B/op	      10 allocs/op
+PASS

@@ -1,0 +1,15 @@
+2026/12/02 12:54:41 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/1_attempts/sources_only-2         	     207	   1598766 ns/op	 656.18 MB/s	 2128062 B/op	     168 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/5_attempts/sources_only-2         	      39	   9357746 ns/op	 560.54 MB/s	10640328 B/op	     840 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/8_attempts/sources_only-2         	      26	  13324629 ns/op	 629.86 MB/s	17024493 B/op	    1344 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/1_attempts/sources_only-2         	      26	  14648994 ns/op	 572.67 MB/s	16808658 B/op	     172 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/5_attempts/sources_only-2         	       5	  75647813 ns/op	 554.48 MB/s	84043412 B/op	     863 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/8_attempts/sources_only-2         	       3	 112131577 ns/op	 598.52 MB/s	134468888 B/op	    1376 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/1_attempts/sources_only-2        	       7	  55716946 ns/op	 602.24 MB/s	67139946 B/op	     169 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/5_attempts/sources_only-2        	       2	 250608704 ns/op	 669.47 MB/s	335700476 B/op	     853 allocs/op
+BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/8_attempts/sources_only-2        	       1	 414206210 ns/op	 648.08 MB/s	537120200 B/op	    1360 allocs/op
+PASS

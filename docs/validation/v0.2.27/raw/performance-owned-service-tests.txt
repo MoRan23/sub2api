@@ -1,0 +1,172 @@
+2026/12/02 12:54:24 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/anthropic/mixed_pool_with_runtime-filtered_account_omits_hint
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/openai/mixed_pool_with_runtime-filtered_account_omits_hint
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/anthropic/all_cooling_picks_earliest
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/openai/all_cooling_picks_earliest
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/anthropic/all_cooling_is_capped_at_the_default_maximum
+=== RUN   TestDiagnoseModelAvailability_RetryAfterHint/openai/all_cooling_is_capped_at_the_default_maximum
+--- PASS: TestDiagnoseModelAvailability_RetryAfterHint (0.02s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/anthropic/mixed_pool_with_runtime-filtered_account_omits_hint (0.01s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/openai/mixed_pool_with_runtime-filtered_account_omits_hint (0.00s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/anthropic/all_cooling_picks_earliest (0.00s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/openai/all_cooling_picks_earliest (0.00s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/anthropic/all_cooling_is_capped_at_the_default_maximum (0.00s)
+    --- PASS: TestDiagnoseModelAvailability_RetryAfterHint/openai/all_cooling_is_capped_at_the_default_maximum (0.00s)
+=== RUN   TestOpenAICyberPolicyWrapped5xxNeverFailsOver
+--- PASS: TestOpenAICyberPolicyWrapped5xxNeverFailsOver (0.00s)
+=== RUN   TestReportOpenAIAccountScheduleResult_NetworkFailuresDoNotIncreaseSchedulerErrorRate
+--- PASS: TestReportOpenAIAccountScheduleResult_NetworkFailuresDoNotIncreaseSchedulerErrorRate (0.01s)
+=== RUN   TestOpenAIForwardRetriesConnectionResetBeforeOutputOnSameAccount
+2026/12/02 12:54:24 [OpenAI] Retrying once on the same account after upstream stream connection reset before any client output (account: openai-oauth): upstream error: 502 (failover)
+--- PASS: TestOpenAIForwardRetriesConnectionResetBeforeOutputOnSameAccount (0.04s)
+=== RUN   TestOpenAIForwardRetriesTransportConnectionResetBeforeResponseHeaders
+2026/12/02 12:54:24 [OpenAI] Retrying once on the same account after upstream connection reset before any client output (account: openai-oauth): connection reset by peer
+--- PASS: TestOpenAIForwardRetriesTransportConnectionResetBeforeResponseHeaders (0.00s)
+=== RUN   TestOpenAIForwardRetriesConnectionResetOnlyOnce
+2026/12/02 12:54:24 [OpenAI] Retrying once on the same account after upstream stream connection reset before any client output (account: openai-oauth): upstream error: 502 (failover)
+--- PASS: TestOpenAIForwardRetriesConnectionResetOnlyOnce (0.00s)
+=== RUN   TestOpenAIForwardDoesNotRetryConnectionResetAfterClientOutput
+--- PASS: TestOpenAIForwardDoesNotRetryConnectionResetAfterClientOutput (0.00s)
+=== RUN   TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel
+=== RUN   TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/deadline_exceeded
+=== RUN   TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/network_timeout
+=== RUN   TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/client_canceled
+--- PASS: TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel (0.01s)
+    --- PASS: TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/deadline_exceeded (0.00s)
+    --- PASS: TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/network_timeout (0.00s)
+    --- PASS: TestOpenAIForwardDoesNotRetryConnectionResetOnTimeoutOrCancel/client_canceled (0.00s)
+=== RUN   TestOpenAIResetRetryRejectsNonReplayableBody
+--- PASS: TestOpenAIResetRetryRejectsNonReplayableBody (0.00s)
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/nil
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/econnreset
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/wrapped_econnreset
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/unexpected_eof
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/http2_connection_lost
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/http2_goaway
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/http2_stream_error
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/context_canceled
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/deadline_exceeded
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/timeout_text
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/connection_refused
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/dial_reset
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/dns
+=== RUN   TestOpenAIUpstreamConnectionResetClassifier/unrelated
+--- PASS: TestOpenAIUpstreamConnectionResetClassifier (0.01s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/nil (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/econnreset (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/wrapped_econnreset (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/unexpected_eof (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/http2_connection_lost (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/http2_goaway (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/http2_stream_error (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/context_canceled (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/deadline_exceeded (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/timeout_text (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/connection_refused (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/dial_reset (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/dns (0.00s)
+    --- PASS: TestOpenAIUpstreamConnectionResetClassifier/unrelated (0.00s)
+=== RUN   TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput
+=== RUN   TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/reset_before_output
+=== RUN   TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/unexpected_eof_before_output
+=== RUN   TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/other_read_error
+--- PASS: TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput (0.00s)
+    --- PASS: TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/reset_before_output (0.00s)
+    --- PASS: TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/unexpected_eof_before_output (0.00s)
+    --- PASS: TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput/other_read_error (0.00s)
+=== RUN   TestOpenAIForwardConnectionResetBudgetSurvivesAccountSwitch
+2026/12/02 12:54:24 [OpenAI] Retrying once on the same account after upstream connection reset before any client output (account: openai-oauth): connection reset by peer
+--- PASS: TestOpenAIForwardConnectionResetBudgetSurvivesAccountSwitch (0.00s)
+=== RUN   TestOpenAIForwardConnectionResetKeepsSentPluginNoReplay
+--- PASS: TestOpenAIForwardConnectionResetKeepsSentPluginNoReplay (0.00s)
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt/false
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt/true
+--- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt (0.00s)
+    --- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt/false (0.00s)
+    --- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt/true (0.00s)
+=== RUN   TestOpenAIUpstreamResetRetryBudgetSharedAndAtomic
+--- PASS: TestOpenAIUpstreamResetRetryBudgetSharedAndAtomic (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=true
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=true
+--- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount (0.01s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/nil/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/zero/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/enabled/repo=true/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=false/passthrough=true (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_DNSNeverCoolsAccount/disabled/repo=true/passthrough=true (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=false
+=== RUN   TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=true
+--- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=false (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_PreservesExistingCooldown/paused=true (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ProxyFailureDoesNotCoolAccount
+--- PASS: TestHandleOpenAIUpstreamTransportError_ProxyFailureDoesNotCoolAccount (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_TransientFailsOverWithoutEviction
+--- PASS: TestHandleOpenAIUpstreamTransportError_TransientFailsOverWithoutEviction (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ContextCanceled_NoFailoverNoEviction
+--- PASS: TestHandleOpenAIUpstreamTransportError_ContextCanceled_NoFailoverNoEviction (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_WrappedContextCanceled_NoFailover
+--- PASS: TestHandleOpenAIUpstreamTransportError_WrappedContextCanceled_NoFailover (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_DeadlineExceeded_StillFailsOver
+--- PASS: TestHandleOpenAIUpstreamTransportError_DeadlineExceeded_StillFailsOver (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/timeout
+=== RUN   TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/protocol
+--- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/timeout (0.00s)
+    --- PASS: TestHandleOpenAIUpstreamTransportError_SentPluginPreservesNoFailover/protocol (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_RecordsOllamaActivityOnly
+--- PASS: TestHandleOpenAIUpstreamTransportError_RecordsOllamaActivityOnly (0.00s)
+=== RUN   TestHandleOpenAIUpstreamTransportError_ContextCanceledSkipsOllamaActivity
+--- PASS: TestHandleOpenAIUpstreamTransportError_ContextCanceledSkipsOllamaActivity (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_Header
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_Header (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_HeaderMillisecondsRoundsUp
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_HeaderMillisecondsRoundsUp (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_BodyMilliseconds
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_BodyMilliseconds (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_BodySeconds
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_BodySeconds (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_CapsAtConfiguredMaximum
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_CapsAtConfiguredMaximum (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_DefaultCapWhenUnset
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_DefaultCapWhenUnset (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_RejectsCapacityShed
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_RejectsCapacityShed (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_IgnoresNonRateLimitStatuses
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_IgnoresNonRateLimitStatuses (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_NoHint
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_NoHint (0.00s)
+=== RUN   TestUpstreamRateLimitRetryAfterSeconds_HTTPDate
+--- PASS: TestUpstreamRateLimitRetryAfterSeconds_HTTPDate (0.00s)
+PASS

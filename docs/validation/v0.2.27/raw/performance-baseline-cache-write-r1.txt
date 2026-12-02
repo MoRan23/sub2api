@@ -1,0 +1,8 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_0_percent-2         	       3	 118088088 ns/op	         0 MGET/op	      4000 account-SET/op	  21413358 write-payload-B/op	79347880 B/op	  174119 allocs/op
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_1_percent-2         	       2	 151724748 ns/op	         0 MGET/op	      4000 account-SET/op	  21413358 write-payload-B/op	79348140 B/op	  174120 allocs/op
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_100_percent-2       	       3	 144191276 ns/op	         0 MGET/op	      4000 account-SET/op	  21413358 write-payload-B/op	79353301 B/op	  174122 allocs/op
+PASS

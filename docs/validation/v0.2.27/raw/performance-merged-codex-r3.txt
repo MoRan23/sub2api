@@ -1,0 +1,18 @@
+2026/12/02 12:58:55 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_1/sparse-2         	     164	   1931473 ns/op	 542.96 MB/s	 5245714 B/op	      74 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_5/sparse-2         	      43	   7224730 ns/op	 725.78 MB/s	26228619 B/op	     373 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_15/sparse-2        	      15	  21794436 ns/op	 721.78 MB/s	78685099 B/op	    1117 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_1/sparse-2          	     253	   1461286 ns/op	 717.68 MB/s	 5253767 B/op	      75 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_5/sparse-2          	      52	   6716360 ns/op	 780.74 MB/s	26269105 B/op	     380 allocs/op
+BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_15/sparse-2         	      16	  19697653 ns/op	 798.63 MB/s	78806113 B/op	    1137 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_1/sparse-2         	      33	  10599200 ns/op	 791.45 MB/s	41947526 B/op	      84 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_5/sparse-2         	       6	  52743529 ns/op	 795.24 MB/s	209736805 B/op	     420 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_15/sparse-2        	       2	 158554098 ns/op	 793.62 MB/s	629210408 B/op	    1260 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse-2          	      32	  10816121 ns/op	 775.58 MB/s	41955618 B/op	      85 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_5/sparse-2          	       6	  55134692 ns/op	 760.75 MB/s	209779650 B/op	     433 allocs/op
+BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_15/sparse-2         	       2	 160877449 ns/op	 782.16 MB/s	629336272 B/op	    1289 allocs/op
+PASS

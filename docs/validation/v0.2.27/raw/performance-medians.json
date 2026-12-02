@@ -1,0 +1,1906 @@
+[
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 1708010.0,
+      "MB/s": 614.0,
+      "B/op": 5245651.0,
+      "allocs/op": 74.0
+    },
+    "merged": {
+      "ns/op": 1931473.0,
+      "MB/s": 542.96,
+      "B/op": 5245704.0,
+      "allocs/op": 74.0
+    },
+    "delta_percent": {
+      "MB/s": -11.57,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 13.08
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_15/sparse-2",
+    "baseline": {
+      "ns/op": 27796404.0,
+      "MB/s": 565.93,
+      "B/op": 78684553.0,
+      "allocs/op": 1114.0
+    },
+    "merged": {
+      "ns/op": 21794436.0,
+      "MB/s": 721.78,
+      "B/op": 78681844.0,
+      "allocs/op": 1104.0
+    },
+    "delta_percent": {
+      "MB/s": 27.54,
+      "allocs/op": -0.9,
+      "B/op": -0.0,
+      "ns/op": -21.59
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_5/sparse-2",
+    "baseline": {
+      "ns/op": 7768637.0,
+      "MB/s": 674.97,
+      "B/op": 26227986.0,
+      "allocs/op": 370.0
+    },
+    "merged": {
+      "ns/op": 7407044.0,
+      "MB/s": 707.92,
+      "B/op": 26228619.0,
+      "allocs/op": 373.0
+    },
+    "delta_percent": {
+      "MB/s": 4.88,
+      "allocs/op": 0.81,
+      "B/op": 0.0,
+      "ns/op": -4.65
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 1752555.0,
+      "MB/s": 598.41,
+      "B/op": 5253961.0,
+      "allocs/op": 76.0
+    },
+    "merged": {
+      "ns/op": 1461286.0,
+      "MB/s": 717.68,
+      "B/op": 5253786.0,
+      "allocs/op": 75.0
+    },
+    "delta_percent": {
+      "MB/s": 19.93,
+      "allocs/op": -1.32,
+      "B/op": -0.0,
+      "ns/op": -16.62
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_15/sparse-2",
+    "baseline": {
+      "ns/op": 25615884.0,
+      "MB/s": 614.12,
+      "B/op": 78808162.0,
+      "allocs/op": 1144.0
+    },
+    "merged": {
+      "ns/op": 20403495.0,
+      "MB/s": 771.0,
+      "B/op": 78806796.0,
+      "allocs/op": 1139.0
+    },
+    "delta_percent": {
+      "MB/s": 25.55,
+      "allocs/op": -0.44,
+      "B/op": -0.0,
+      "ns/op": -20.35
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_5/sparse-2",
+    "baseline": {
+      "ns/op": 8504912.0,
+      "MB/s": 616.55,
+      "B/op": 26269302.0,
+      "allocs/op": 381.0
+    },
+    "merged": {
+      "ns/op": 6883006.0,
+      "MB/s": 761.83,
+      "B/op": 26269043.0,
+      "allocs/op": 380.0
+    },
+    "delta_percent": {
+      "MB/s": 23.56,
+      "allocs/op": -0.26,
+      "B/op": -0.0,
+      "ns/op": -19.07
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 12076624.0,
+      "MB/s": 694.63,
+      "B/op": 41947288.0,
+      "allocs/op": 83.0
+    },
+    "merged": {
+      "ns/op": 11290797.0,
+      "MB/s": 742.97,
+      "B/op": 41947526.0,
+      "allocs/op": 84.0
+    },
+    "delta_percent": {
+      "MB/s": 6.96,
+      "allocs/op": 1.2,
+      "B/op": 0.0,
+      "ns/op": -6.51
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_15/sparse-2",
+    "baseline": {
+      "ns/op": 177784682.0,
+      "MB/s": 707.77,
+      "B/op": 629210408.0,
+      "allocs/op": 1260.0
+    },
+    "merged": {
+      "ns/op": 177806176.0,
+      "MB/s": 707.69,
+      "B/op": 629215864.0,
+      "allocs/op": 1281.0
+    },
+    "delta_percent": {
+      "MB/s": -0.01,
+      "allocs/op": 1.67,
+      "B/op": 0.0,
+      "ns/op": 0.01
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_5/sparse-2",
+    "baseline": {
+      "ns/op": 62020753.0,
+      "MB/s": 676.29,
+      "B/op": 209737531.0,
+      "allocs/op": 422.0
+    },
+    "merged": {
+      "ns/op": 60385673.0,
+      "MB/s": 694.6,
+      "B/op": 209736805.0,
+      "allocs/op": 420.0
+    },
+    "delta_percent": {
+      "MB/s": 2.71,
+      "allocs/op": -0.47,
+      "B/op": -0.0,
+      "ns/op": -2.64
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 10950666.0,
+      "MB/s": 766.05,
+      "B/op": 41955276.0,
+      "allocs/op": 84.0
+    },
+    "merged": {
+      "ns/op": 12665097.0,
+      "MB/s": 662.35,
+      "B/op": 41955737.0,
+      "allocs/op": 85.0
+    },
+    "delta_percent": {
+      "MB/s": -13.54,
+      "allocs/op": 1.19,
+      "B/op": 0.0,
+      "ns/op": 15.66
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_15/sparse-2",
+    "baseline": {
+      "ns/op": 165020734.0,
+      "MB/s": 762.52,
+      "B/op": 629341688.0,
+      "allocs/op": 1308.0
+    },
+    "merged": {
+      "ns/op": 160877449.0,
+      "MB/s": 782.16,
+      "B/op": 629344408.0,
+      "allocs/op": 1318.0
+    },
+    "delta_percent": {
+      "MB/s": 2.58,
+      "allocs/op": 0.76,
+      "B/op": 0.0,
+      "ns/op": -2.51
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_5/sparse-2",
+    "baseline": {
+      "ns/op": 55753944.0,
+      "MB/s": 752.3,
+      "B/op": 209779650.0,
+      "allocs/op": 433.0
+    },
+    "merged": {
+      "ns/op": 55157064.0,
+      "MB/s": 760.44,
+      "B/op": 209781472.0,
+      "allocs/op": 439.0
+    },
+    "delta_percent": {
+      "MB/s": 1.08,
+      "allocs/op": 1.39,
+      "B/op": 0.0,
+      "ns/op": -1.07
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCompactionTriggerLargeRequest/112MiB_final=false-2",
+    "baseline": {
+      "ns/op": 153987241.0,
+      "MB/s": 762.67,
+      "B/op": 117450520.0,
+      "allocs/op": 20.0
+    },
+    "merged": {
+      "ns/op": 144830446.0,
+      "MB/s": 810.88,
+      "B/op": 117450520.0,
+      "allocs/op": 20.0
+    },
+    "delta_percent": {
+      "MB/s": 6.32,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -5.95
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCompactionTriggerLargeRequest/112MiB_final=true-2",
+    "baseline": {
+      "ns/op": 72821650.0,
+      "MB/s": 1612.72,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    },
+    "merged": {
+      "ns/op": 73107258.0,
+      "MB/s": 1606.42,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    },
+    "delta_percent": {
+      "MB/s": -0.39,
+      "ns/op": 0.39
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCompactionTriggerLargeRequest/16MiB_final=false-2",
+    "baseline": {
+      "ns/op": 23745078.0,
+      "MB/s": 706.57,
+      "B/op": 16787224.0,
+      "allocs/op": 20.0
+    },
+    "merged": {
+      "ns/op": 23650129.0,
+      "MB/s": 709.4,
+      "B/op": 16787224.0,
+      "allocs/op": 20.0
+    },
+    "delta_percent": {
+      "MB/s": 0.4,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -0.4
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCompactionTriggerLargeRequest/16MiB_final=true-2",
+    "baseline": {
+      "ns/op": 13831478.0,
+      "MB/s": 1212.99,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    },
+    "merged": {
+      "ns/op": 13063374.0,
+      "MB/s": 1284.31,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    },
+    "delta_percent": {
+      "MB/s": 5.88,
+      "ns/op": -5.55
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/1MiB/image/shared-2",
+    "baseline": {
+      "ns/op": 1759490.0,
+      "MB/s": 596.04,
+      "B/op": 1060704.0,
+      "allocs/op": 20.0
+    },
+    "merged": {
+      "ns/op": 1814073.0,
+      "MB/s": 578.1,
+      "B/op": 1060704.0,
+      "allocs/op": 20.0
+    },
+    "delta_percent": {
+      "MB/s": -3.01,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 3.1
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/1MiB/text/shared-2",
+    "baseline": {
+      "ns/op": 7231397.0,
+      "MB/s": 145.01,
+      "B/op": 9282530.0,
+      "allocs/op": 12.0
+    },
+    "merged": {
+      "ns/op": 6841325.0,
+      "MB/s": 153.28,
+      "B/op": 9282530.0,
+      "allocs/op": 12.0
+    },
+    "delta_percent": {
+      "MB/s": 5.7,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -5.39
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/1MiB/tool_tail/shared-2",
+    "baseline": {
+      "ns/op": 713083.0,
+      "MB/s": 1470.6,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "merged": {
+      "ns/op": 725566.0,
+      "MB/s": 1445.3,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "delta_percent": {
+      "MB/s": -1.72,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 1.75
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/32MiB/image/shared-2",
+    "baseline": {
+      "ns/op": 51146454.0,
+      "MB/s": 656.05,
+      "B/op": 33566560.0,
+      "allocs/op": 20.0
+    },
+    "merged": {
+      "ns/op": 47255550.0,
+      "MB/s": 710.07,
+      "B/op": 33566560.0,
+      "allocs/op": 20.0
+    },
+    "delta_percent": {
+      "MB/s": 8.23,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -7.61
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/32MiB/text/shared-2",
+    "baseline": {
+      "ns/op": 376549240.0,
+      "MB/s": 89.11,
+      "B/op": 295920608.0,
+      "allocs/op": 12.0
+    },
+    "merged": {
+      "ns/op": 325623715.0,
+      "MB/s": 103.05,
+      "B/op": 295920608.0,
+      "allocs/op": 12.0
+    },
+    "delta_percent": {
+      "MB/s": 15.64,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -13.52
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/32MiB/tool_tail/shared-2",
+    "baseline": {
+      "ns/op": 20176730.0,
+      "MB/s": 1663.03,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "merged": {
+      "ns/op": 21309604.0,
+      "MB/s": 1574.62,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "delta_percent": {
+      "MB/s": -5.32,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 5.61
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/8MiB/image/shared-2",
+    "baseline": {
+      "ns/op": 13421691.0,
+      "MB/s": 625.01,
+      "B/op": 8400736.0,
+      "allocs/op": 20.0
+    },
+    "merged": {
+      "ns/op": 11896959.0,
+      "MB/s": 705.12,
+      "B/op": 8400736.0,
+      "allocs/op": 20.0
+    },
+    "delta_percent": {
+      "MB/s": 12.82,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -11.36
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/8MiB/text/shared-2",
+    "baseline": {
+      "ns/op": 54355906.0,
+      "MB/s": 154.33,
+      "B/op": 73999328.0,
+      "allocs/op": 12.0
+    },
+    "merged": {
+      "ns/op": 64079043.0,
+      "MB/s": 130.91,
+      "B/op": 73999328.0,
+      "allocs/op": 12.0
+    },
+    "delta_percent": {
+      "MB/s": -15.18,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 17.89
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/8MiB/tool_tail/shared-2",
+    "baseline": {
+      "ns/op": 5693639.0,
+      "MB/s": 1473.34,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "merged": {
+      "ns/op": 4897576.0,
+      "MB/s": 1712.82,
+      "B/op": 944.0,
+      "allocs/op": 2.0
+    },
+    "delta_percent": {
+      "MB/s": 16.25,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -13.98
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=1048576/escaped=false/legacy=false-2",
+    "baseline": {
+      "ns/op": 624934.0,
+      "MB/s": 1677.98,
+      "B/op": 2233.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 625262.0,
+      "MB/s": 1677.1,
+      "B/op": 2233.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": -0.05,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 0.05
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=1048576/escaped=false/legacy=true-2",
+    "baseline": {
+      "ns/op": 1359958.0,
+      "MB/s": 771.08,
+      "B/op": 5245242.0,
+      "allocs/op": 51.0
+    },
+    "merged": {
+      "ns/op": 1334353.0,
+      "MB/s": 785.87,
+      "B/op": 5245223.0,
+      "allocs/op": 51.0
+    },
+    "delta_percent": {
+      "MB/s": 1.92,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": -1.88
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=1048576/escaped=true/legacy=false-2",
+    "baseline": {
+      "ns/op": 1057964.0,
+      "MB/s": 991.18,
+      "B/op": 2250.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 957085.0,
+      "MB/s": 1095.65,
+      "B/op": 2234.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": 10.54,
+      "allocs/op": 0.0,
+      "B/op": -0.71,
+      "ns/op": -9.54
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=1048576/escaped=true/legacy=true-2",
+    "baseline": {
+      "ns/op": 4807107.0,
+      "MB/s": 218.14,
+      "B/op": 5778674.0,
+      "allocs/op": 56.0
+    },
+    "merged": {
+      "ns/op": 4618377.0,
+      "MB/s": 227.06,
+      "B/op": 5778195.0,
+      "allocs/op": 55.0
+    },
+    "delta_percent": {
+      "MB/s": 4.09,
+      "allocs/op": -1.79,
+      "B/op": -0.01,
+      "ns/op": -3.93
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=16777216/escaped=false/legacy=false-2",
+    "baseline": {
+      "ns/op": 9716623.0,
+      "MB/s": 1726.66,
+      "B/op": 2409.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 9929163.0,
+      "MB/s": 1689.7,
+      "B/op": 2409.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": -2.14,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 2.19
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=16777216/escaped=false/legacy=true-2",
+    "baseline": {
+      "ns/op": 20254533.0,
+      "MB/s": 828.32,
+      "B/op": 83890328.0,
+      "allocs/op": 63.0
+    },
+    "merged": {
+      "ns/op": 21269096.0,
+      "MB/s": 788.81,
+      "B/op": 83889941.0,
+      "allocs/op": 63.0
+    },
+    "delta_percent": {
+      "MB/s": -4.77,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": 5.01
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=16777216/escaped=true/legacy=false-2",
+    "baseline": {
+      "ns/op": 16826449.0,
+      "MB/s": 997.08,
+      "B/op": 2294.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 16087660.0,
+      "MB/s": 1042.87,
+      "B/op": 2530.0,
+      "allocs/op": 39.0
+    },
+    "delta_percent": {
+      "MB/s": 4.59,
+      "allocs/op": 2.63,
+      "B/op": 10.29,
+      "ns/op": -4.39
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=16777216/escaped=true/legacy=true-2",
+    "baseline": {
+      "ns/op": 79926537.0,
+      "MB/s": 209.91,
+      "B/op": 92289572.0,
+      "allocs/op": 72.0
+    },
+    "merged": {
+      "ns/op": 86169739.0,
+      "MB/s": 194.7,
+      "B/op": 92288138.0,
+      "allocs/op": 68.0
+    },
+    "delta_percent": {
+      "MB/s": -7.25,
+      "allocs/op": -5.56,
+      "B/op": -0.0,
+      "ns/op": 7.81
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=512/escaped=false/legacy=false-2",
+    "baseline": {
+      "ns/op": 2988.0,
+      "MB/s": 189.4,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 2749.0,
+      "MB/s": 205.9,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": 8.71,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -8.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=512/escaped=false/legacy=true-2",
+    "baseline": {
+      "ns/op": 3246.0,
+      "MB/s": 174.38,
+      "B/op": 4041.0,
+      "allocs/op": 36.0
+    },
+    "merged": {
+      "ns/op": 3832.0,
+      "MB/s": 147.72,
+      "B/op": 4041.0,
+      "allocs/op": 36.0
+    },
+    "delta_percent": {
+      "MB/s": -15.29,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 18.05
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=512/escaped=true/legacy=false-2",
+    "baseline": {
+      "ns/op": 3898.0,
+      "MB/s": 145.21,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 2859.0,
+      "MB/s": 197.99,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": 36.35,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -26.65
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=512/escaped=true/legacy=true-2",
+    "baseline": {
+      "ns/op": 5235.0,
+      "MB/s": 108.11,
+      "B/op": 4105.0,
+      "allocs/op": 36.0
+    },
+    "merged": {
+      "ns/op": 4664.0,
+      "MB/s": 121.36,
+      "B/op": 4105.0,
+      "allocs/op": 36.0
+    },
+    "delta_percent": {
+      "MB/s": 12.26,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -10.91
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=65536/escaped=false/legacy=false-2",
+    "baseline": {
+      "ns/op": 42397.0,
+      "MB/s": 1547.05,
+      "B/op": 2233.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 42778.0,
+      "MB/s": 1533.26,
+      "B/op": 2233.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": -0.89,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 0.9
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=65536/escaped=false/legacy=true-2",
+    "baseline": {
+      "ns/op": 95331.0,
+      "MB/s": 688.02,
+      "B/op": 329225.0,
+      "allocs/op": 43.0
+    },
+    "merged": {
+      "ns/op": 87809.0,
+      "MB/s": 746.96,
+      "B/op": 329226.0,
+      "allocs/op": 43.0
+    },
+    "delta_percent": {
+      "MB/s": 8.57,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -7.89
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=65536/escaped=true/legacy=false-2",
+    "baseline": {
+      "ns/op": 68891.0,
+      "MB/s": 952.08,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 63076.0,
+      "MB/s": 1039.85,
+      "B/op": 2232.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "MB/s": 9.22,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -8.44
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=65536/escaped=true/legacy=true-2",
+    "baseline": {
+      "ns/op": 297635.0,
+      "MB/s": 220.37,
+      "B/op": 370227.0,
+      "allocs/op": 44.0
+    },
+    "merged": {
+      "ns/op": 286790.0,
+      "MB/s": 228.7,
+      "B/op": 370219.0,
+      "allocs/op": 44.0
+    },
+    "delta_percent": {
+      "MB/s": 3.78,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": -3.64
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/1_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 1387670.0,
+      "MB/s": 756.0,
+      "B/op": 2128075.0,
+      "allocs/op": 168.0
+    },
+    "merged": {
+      "ns/op": 1347896.0,
+      "MB/s": 778.31,
+      "B/op": 2128064.0,
+      "allocs/op": 168.0
+    },
+    "delta_percent": {
+      "MB/s": 2.95,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": -2.87
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/5_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 6699087.0,
+      "MB/s": 783.0,
+      "B/op": 10640364.0,
+      "allocs/op": 840.0
+    },
+    "merged": {
+      "ns/op": 6676877.0,
+      "MB/s": 785.6,
+      "B/op": 10640408.0,
+      "allocs/op": 841.0
+    },
+    "delta_percent": {
+      "MB/s": 0.33,
+      "allocs/op": 0.12,
+      "B/op": 0.0,
+      "ns/op": -0.33
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/1MiB/8_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 11392626.0,
+      "MB/s": 736.67,
+      "B/op": 17024555.0,
+      "allocs/op": 1344.0
+    },
+    "merged": {
+      "ns/op": 10413859.0,
+      "MB/s": 805.91,
+      "B/op": 17024626.0,
+      "allocs/op": 1345.0
+    },
+    "delta_percent": {
+      "MB/s": 9.4,
+      "allocs/op": 0.07,
+      "B/op": 0.0,
+      "ns/op": -8.59
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/1_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 42513567.0,
+      "MB/s": 789.28,
+      "B/op": 67139946.0,
+      "allocs/op": 169.0
+    },
+    "merged": {
+      "ns/op": 40992388.0,
+      "MB/s": 818.56,
+      "B/op": 67140209.0,
+      "allocs/op": 171.0
+    },
+    "delta_percent": {
+      "MB/s": 3.71,
+      "allocs/op": 1.18,
+      "B/op": 0.0,
+      "ns/op": -3.58
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/5_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 199046618.0,
+      "MB/s": 842.89,
+      "B/op": 335700476.0,
+      "allocs/op": 853.0
+    },
+    "merged": {
+      "ns/op": 191983727.0,
+      "MB/s": 873.9,
+      "B/op": 335700008.0,
+      "allocs/op": 849.0
+    },
+    "delta_percent": {
+      "MB/s": 3.68,
+      "allocs/op": -0.47,
+      "B/op": -0.0,
+      "ns/op": -3.55
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/32MiB/8_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 333989243.0,
+      "MB/s": 803.74,
+      "B/op": 537120200.0,
+      "allocs/op": 1360.0
+    },
+    "merged": {
+      "ns/op": 305218832.0,
+      "MB/s": 879.5,
+      "B/op": 537120200.0,
+      "allocs/op": 1360.0
+    },
+    "delta_percent": {
+      "MB/s": 9.43,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -8.61
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/1_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 9827521.0,
+      "MB/s": 853.63,
+      "B/op": 16808672.0,
+      "allocs/op": 172.0
+    },
+    "merged": {
+      "ns/op": 10040185.0,
+      "MB/s": 835.55,
+      "B/op": 16808634.0,
+      "allocs/op": 172.0
+    },
+    "delta_percent": {
+      "MB/s": -2.12,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": 2.16
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/5_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 53531832.0,
+      "MB/s": 783.56,
+      "B/op": 84043344.0,
+      "allocs/op": 862.0
+    },
+    "merged": {
+      "ns/op": 46039481.0,
+      "MB/s": 911.08,
+      "B/op": 84043210.0,
+      "allocs/op": 861.0
+    },
+    "delta_percent": {
+      "MB/s": 16.27,
+      "allocs/op": -0.12,
+      "B/op": -0.0,
+      "ns/op": -14.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIRequestTimezoneRetryCPU/8MiB/8_attempts/sources_only-2",
+    "baseline": {
+      "ns/op": 92612268.0,
+      "MB/s": 724.66,
+      "B/op": 134468888.0,
+      "allocs/op": 1376.0
+    },
+    "merged": {
+      "ns/op": 76648777.0,
+      "MB/s": 875.59,
+      "B/op": 134468888.0,
+      "allocs/op": 1376.0
+    },
+    "delta_percent": {
+      "MB/s": 20.83,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -17.24
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/1024KiB/15attempts/after-2",
+    "baseline": {
+      "ns/op": 9518217.0,
+      "MB/s": 110.18,
+      "B/op": 13127913.0,
+      "allocs/op": 265.0
+    },
+    "merged": {
+      "ns/op": 9815389.0,
+      "MB/s": 106.85,
+      "B/op": 13014168.0,
+      "allocs/op": 264.0
+    },
+    "delta_percent": {
+      "MB/s": -3.02,
+      "allocs/op": -0.38,
+      "B/op": -0.87,
+      "ns/op": 3.12
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/1024KiB/1attempts/after-2",
+    "baseline": {
+      "ns/op": 9618678.0,
+      "MB/s": 109.03,
+      "B/op": 13127612.0,
+      "allocs/op": 264.0
+    },
+    "merged": {
+      "ns/op": 9820625.0,
+      "MB/s": 106.79,
+      "B/op": 13219256.0,
+      "allocs/op": 267.0
+    },
+    "delta_percent": {
+      "MB/s": -2.05,
+      "allocs/op": 1.14,
+      "B/op": 0.7,
+      "ns/op": 2.1
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/1024KiB/5attempts/after-2",
+    "baseline": {
+      "ns/op": 9372774.0,
+      "MB/s": 111.89,
+      "B/op": 13142121.0,
+      "allocs/op": 265.0
+    },
+    "merged": {
+      "ns/op": 9893117.0,
+      "MB/s": 106.01,
+      "B/op": 13102461.0,
+      "allocs/op": 265.0
+    },
+    "delta_percent": {
+      "MB/s": -5.26,
+      "allocs/op": 0.0,
+      "B/op": -0.3,
+      "ns/op": 5.55
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/64KiB/15attempts/after-2",
+    "baseline": {
+      "ns/op": 720773.0,
+      "MB/s": 91.19,
+      "B/op": 864466.0,
+      "allocs/op": 241.0
+    },
+    "merged": {
+      "ns/op": 721981.0,
+      "MB/s": 91.03,
+      "B/op": 865121.0,
+      "allocs/op": 241.0
+    },
+    "delta_percent": {
+      "MB/s": -0.18,
+      "allocs/op": 0.0,
+      "B/op": 0.08,
+      "ns/op": 0.17
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/64KiB/1attempts/after-2",
+    "baseline": {
+      "ns/op": 698553.0,
+      "MB/s": 94.09,
+      "B/op": 865302.0,
+      "allocs/op": 241.0
+    },
+    "merged": {
+      "ns/op": 733432.0,
+      "MB/s": 89.61,
+      "B/op": 864846.0,
+      "allocs/op": 241.0
+    },
+    "delta_percent": {
+      "MB/s": -4.76,
+      "allocs/op": 0.0,
+      "B/op": -0.05,
+      "ns/op": 4.99
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/64KiB/5attempts/after-2",
+    "baseline": {
+      "ns/op": 683823.0,
+      "MB/s": 96.11,
+      "B/op": 865060.0,
+      "allocs/op": 241.0
+    },
+    "merged": {
+      "ns/op": 690143.0,
+      "MB/s": 95.23,
+      "B/op": 865215.0,
+      "allocs/op": 241.0
+    },
+    "delta_percent": {
+      "MB/s": -0.92,
+      "allocs/op": 0.0,
+      "B/op": 0.02,
+      "ns/op": 0.92
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/15attempts/after-2",
+    "baseline": {
+      "ns/op": 58331503.0,
+      "MB/s": 143.81,
+      "B/op": 99347022.0,
+      "allocs/op": 293.0
+    },
+    "merged": {
+      "ns/op": 63485499.0,
+      "MB/s": 132.14,
+      "B/op": 99067516.0,
+      "allocs/op": 291.0
+    },
+    "delta_percent": {
+      "MB/s": -8.11,
+      "allocs/op": -0.68,
+      "B/op": -0.28,
+      "ns/op": 8.84
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/1attempts/after-2",
+    "baseline": {
+      "ns/op": 60233451.0,
+      "MB/s": 139.27,
+      "B/op": 100746712.0,
+      "allocs/op": 296.0
+    },
+    "merged": {
+      "ns/op": 65420006.0,
+      "MB/s": 128.23,
+      "B/op": 100746513.0,
+      "allocs/op": 295.0
+    },
+    "delta_percent": {
+      "MB/s": -7.93,
+      "allocs/op": -0.34,
+      "B/op": -0.0,
+      "ns/op": 8.61
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/5attempts/after-2",
+    "baseline": {
+      "ns/op": 61036556.0,
+      "MB/s": 137.44,
+      "B/op": 99347565.0,
+      "allocs/op": 292.0
+    },
+    "merged": {
+      "ns/op": 79144160.0,
+      "MB/s": 105.99,
+      "B/op": 98647644.0,
+      "allocs/op": 289.0
+    },
+    "delta_percent": {
+      "MB/s": -22.88,
+      "allocs/op": -1.03,
+      "B/op": -0.7,
+      "ns/op": 29.67
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIWSErrorEventFieldReuse-2",
+    "baseline": {
+      "ns/op": 588.0,
+      "B/op": 488.0,
+      "allocs/op": 13.0
+    },
+    "merged": {
+      "ns/op": 700.2,
+      "B/op": 488.0,
+      "allocs/op": 13.0
+    },
+    "delta_percent": {
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 19.08
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIWSForwarderHotPath-2",
+    "baseline": {
+      "ns/op": 78105.0,
+      "B/op": 33179.0,
+      "allocs/op": 847.0
+    },
+    "merged": {
+      "ns/op": 86174.0,
+      "B/op": 33191.0,
+      "allocs/op": 847.0
+    },
+    "delta_percent": {
+      "allocs/op": 0.0,
+      "B/op": 0.04,
+      "ns/op": 10.33
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIWSPoolAcquire-2",
+    "baseline": {
+      "ns/op": 1251.0,
+      "B/op": 584.0,
+      "allocs/op": 10.0
+    },
+    "merged": {
+      "ns/op": 1245.0,
+      "B/op": 584.0,
+      "allocs/op": 10.0
+    },
+    "delta_percent": {
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -0.48
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkPromptAuditMemory/image/1048576/keyword-2",
+    "baseline": {
+      "ns/op": 961391.0,
+      "MB/s": 1090.85,
+      "B/op": 1059952.0,
+      "allocs/op": 54.0
+    },
+    "merged": {
+      "ns/op": 727998.0,
+      "MB/s": 1440.57,
+      "B/op": 1059972.0,
+      "allocs/op": 54.0
+    },
+    "delta_percent": {
+      "MB/s": 32.06,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -24.28
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkPromptAuditMemory/image/8388608/keyword-2",
+    "baseline": {
+      "ns/op": 8188087.0,
+      "MB/s": 1024.51,
+      "B/op": 8400172.0,
+      "allocs/op": 55.0
+    },
+    "merged": {
+      "ns/op": 5477085.0,
+      "MB/s": 1531.61,
+      "B/op": 8400114.0,
+      "allocs/op": 54.0
+    },
+    "delta_percent": {
+      "MB/s": 49.5,
+      "allocs/op": -1.82,
+      "B/op": -0.0,
+      "ns/op": -33.11
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkPromptAuditMemory/text/1048576/keyword-2",
+    "baseline": {
+      "ns/op": 3455199.0,
+      "MB/s": 303.52,
+      "B/op": 4223587.0,
+      "allocs/op": 69.0
+    },
+    "merged": {
+      "ns/op": 3116992.0,
+      "MB/s": 336.45,
+      "B/op": 4223489.0,
+      "allocs/op": 68.0
+    },
+    "delta_percent": {
+      "MB/s": 10.85,
+      "allocs/op": -1.45,
+      "B/op": -0.0,
+      "ns/op": -9.79
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkPromptAuditMemory/text/8388608/keyword-2",
+    "baseline": {
+      "ns/op": 25642282.0,
+      "MB/s": 327.14,
+      "B/op": 33577491.0,
+      "allocs/op": 75.0
+    },
+    "merged": {
+      "ns/op": 24841222.0,
+      "MB/s": 337.69,
+      "B/op": 33577277.0,
+      "allocs/op": 75.0
+    },
+    "delta_percent": {
+      "MB/s": 3.22,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "ns/op": -3.12
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_1-2",
+    "baseline": {
+      "ns/op": 174501.0,
+      "decoded-retained-B": 7120264.0,
+      "p95-ns": 229397.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 172429.0,
+      "decoded-retained-B": 7109872.0,
+      "p95-ns": 220567.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "delta_percent": {
+      "decoded-retained-B": -0.15,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -1.19,
+      "p95-ns": -3.85
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_10-2",
+    "baseline": {
+      "ns/op": 163152.0,
+      "decoded-retained-B": 11312888.0,
+      "p95-ns": 220307.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 157801.0,
+      "decoded-retained-B": 11313464.0,
+      "p95-ns": 221429.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "delta_percent": {
+      "decoded-retained-B": 0.01,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": -3.28,
+      "p95-ns": 0.51
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_100-2",
+    "baseline": {
+      "ns/op": 160095.0,
+      "decoded-retained-B": 47903008.0,
+      "p95-ns": 195971.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 162764.0,
+      "decoded-retained-B": 47902744.0,
+      "p95-ns": 204447.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "delta_percent": {
+      "decoded-retained-B": -0.0,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "ns/op": 1.67,
+      "p95-ns": 4.33
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_0_warm-2",
+    "baseline": {
+      "ns/op": 11006090.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 11962271.0,
+      "B/op": 211432.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 10892949.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 11486573.0,
+      "B/op": 211434.0,
+      "allocs/op": 6404.0
+    },
+    "delta_percent": {
+      "bucket-reads/op": 0.0,
+      "account-views/op": 0.0,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "p95-sweep-ns": -3.98,
+      "ns/op": -1.03
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_warm-2",
+    "baseline": {
+      "ns/op": 16343315.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 18569561.0,
+      "B/op": 5078650.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 15757443.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 16534401.0,
+      "B/op": 5078647.0,
+      "allocs/op": 6404.0
+    },
+    "delta_percent": {
+      "bucket-reads/op": 0.0,
+      "account-views/op": 0.0,
+      "allocs/op": 0.0,
+      "B/op": -0.0,
+      "p95-sweep-ns": -10.96,
+      "ns/op": -3.58
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_50_warm-2",
+    "baseline": {
+      "ns/op": 13758617.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 14830950.0,
+      "B/op": 2621044.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 13266232.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 14374882.0,
+      "B/op": 2621045.0,
+      "allocs/op": 6404.0
+    },
+    "delta_percent": {
+      "bucket-reads/op": 0.0,
+      "account-views/op": 0.0,
+      "allocs/op": 0.0,
+      "B/op": 0.0,
+      "p95-sweep-ns": -3.08,
+      "ns/op": -3.58
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_0_percent-2",
+    "baseline": {
+      "ns/op": 118088088.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79347880.0,
+      "allocs/op": 174119.0
+    },
+    "merged": {
+      "ns/op": 67043959.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": 53584718.0,
+      "allocs/op": 114607.0
+    },
+    "delta_percent": {
+      "account-SET/op": -100.0,
+      "allocs/op": -34.18,
+      "B/op": -32.47,
+      "write-payload-B/op": -100.0,
+      "ns/op": -43.23
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_100_percent-2",
+    "baseline": {
+      "ns/op": 155282126.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79353301.0,
+      "allocs/op": 174122.0
+    },
+    "merged": {
+      "ns/op": 159053678.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 102669296.0,
+      "allocs/op": 214774.0
+    },
+    "delta_percent": {
+      "account-SET/op": 0.0,
+      "allocs/op": 23.35,
+      "B/op": 29.38,
+      "write-payload-B/op": 0.0,
+      "ns/op": 2.43
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_1_percent-2",
+    "baseline": {
+      "ns/op": 150778616.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79340892.0,
+      "allocs/op": 174116.0
+    },
+    "merged": {
+      "ns/op": 76896529.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 40.0,
+      "write-payload-B/op": 213906.0,
+      "B/op": 54080830.0,
+      "allocs/op": 115648.0
+    },
+    "delta_percent": {
+      "account-SET/op": -99.0,
+      "allocs/op": -33.58,
+      "B/op": -31.84,
+      "write-payload-B/op": -99.0,
+      "ns/op": -49.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  }
+]

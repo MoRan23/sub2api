@@ -1,0 +1,9 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/securityaudit
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkPromptAuditMemory/text/1048576/keyword-2         	     110	   3455199 ns/op	 303.52 MB/s	 4223587 B/op	      69 allocs/op
+BenchmarkPromptAuditMemory/text/8388608/keyword-2         	      14	  25642282 ns/op	 327.14 MB/s	33577491 B/op	      75 allocs/op
+BenchmarkPromptAuditMemory/image/1048576/keyword-2        	     462	    697776 ns/op	1502.96 MB/s	 1059952 B/op	      54 allocs/op
+BenchmarkPromptAuditMemory/image/8388608/keyword-2        	      76	   5018005 ns/op	1671.73 MB/s	 8400105 B/op	      54 allocs/op
+PASS

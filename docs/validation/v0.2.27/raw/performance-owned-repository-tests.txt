@@ -1,0 +1,341 @@
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official_explicit_url
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/declared_upstream
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/undeclared_upstream
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/oauth
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_service_account
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_api_key
+--- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip (0.01s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official_explicit_url (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/declared_upstream (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/undeclared_upstream (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/oauth (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_service_account (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_api_key (0.00s)
+=== RUN   TestSchedulerCacheUpdateLastUsedUsesSideKeyWithoutRewritingPayloads
+--- PASS: TestSchedulerCacheUpdateLastUsedUsesSideKeyWithoutRewritingPayloads (0.00s)
+=== RUN   TestSchedulerCacheLastUsedSideKeyIsMonotonicAndRequiresAccount
+--- PASS: TestSchedulerCacheLastUsedSideKeyIsMonotonicAndRequiresAccount (0.00s)
+=== RUN   TestSchedulerCacheLastUsedSideKeyFallsBackToNewerEmbeddedValue
+--- PASS: TestSchedulerCacheLastUsedSideKeyFallsBackToNewerEmbeddedValue (0.00s)
+=== RUN   TestSchedulerCacheLastUsedSideKeySurvivesStaleAccountAndSnapshotWrites
+--- PASS: TestSchedulerCacheLastUsedSideKeySurvivesStaleAccountAndSnapshotWrites (0.00s)
+=== RUN   TestSchedulerCacheUpdateLastUsedChunksLargeBatches
+--- PASS: TestSchedulerCacheUpdateLastUsedChunksLargeBatches (0.04s)
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/access_token_without_profiles
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_token_only
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/missing_credentials_and_profiles
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/blank_tokens
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/authorized_profile_without_tokens
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/reauth_required
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_cooldown
+--- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization (0.02s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/access_token_without_profiles (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_token_only (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/missing_credentials_and_profiles (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/blank_tokens (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/authorized_profile_without_tokens (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/reauth_required (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_cooldown (0.00s)
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/no_summaries
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/requires_authorization_only
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/unavailable_credentials
+--- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/no_summaries (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/requires_authorization_only (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/unavailable_credentials (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoKeepsOAuthHydrationRequestOwned
+--- PASS: TestSchedulerCacheSnapshotMemoKeepsOAuthHydrationRequestOwned (0.00s)
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1/account
+    scheduler_cache_payload_unit_test.go:91: groups=1 expanded_bytes=13301 cached_bytes=1417
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=1 expanded_bytes=13301 cached_bytes=1417
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10/account
+    scheduler_cache_payload_unit_test.go:91: groups=10 expanded_bytes=121272 cached_bytes=2401
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=10 expanded_bytes=121272 cached_bytes=2401
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100/account
+    scheduler_cache_payload_unit_test.go:91: groups=100 expanded_bytes=1201549 cached_bytes=12484
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=100 expanded_bytes=1201549 cached_bytes=12484
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241/account
+    scheduler_cache_payload_unit_test.go:91: groups=241 expanded_bytes=2894959 cached_bytes=28699
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=241 expanded_bytes=2894959 cached_bytes=28699
+--- PASS: TestSchedulerCacheAccountOmitsExpandedGroups (0.04s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1 (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10 (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100 (0.01s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241 (0.02s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241/snapshot (0.00s)
+=== RUN   TestSchedulerCacheReadsLegacyExpandedGroups
+--- PASS: TestSchedulerCacheReadsLegacyExpandedGroups (0.00s)
+=== RUN   TestSchedulerCachePreservesRateMultiplier
+=== RUN   TestSchedulerCachePreservesRateMultiplier/metadata_payload_keeps_the_field
+=== RUN   TestSchedulerCachePreservesRateMultiplier/both_payloads_survive_a_decode_round-trip
+=== RUN   TestSchedulerCachePreservesRateMultiplier/zero_rate_survives_as_zero_rather_than_nil
+=== RUN   TestSchedulerCachePreservesRateMultiplier/SetAccount_then_GetAccount_preserves_the_field
+--- PASS: TestSchedulerCachePreservesRateMultiplier (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/metadata_payload_keeps_the_field (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/both_payloads_survive_a_decode_round-trip (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/zero_rate_survives_as_zero_rather_than_nil (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/SetAccount_then_GetAccount_preserves_the_field (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRepeatReadsFetchTagsAndExpiredLastUsed
+--- PASS: TestSchedulerCacheSnapshotMemoRepeatReadsFetchTagsAndExpiredLastUsed (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoLastUsedIsFreshAndCopiesAreIndependent
+--- PASS: TestSchedulerCacheSnapshotMemoLastUsedIsFreshAndCopiesAreIndependent (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoSetAccountIsVisibleImmediately
+--- PASS: TestSchedulerCacheSnapshotMemoSetAccountIsVisibleImmediately (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoDeleteAccountMisses
+--- PASS: TestSchedulerCacheSnapshotMemoDeleteAccountMisses (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoCrossBucketMetadataRewrite
+--- PASS: TestSchedulerCacheSnapshotMemoCrossBucketMetadataRewrite (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoUnencodableLastUsedDeletionMisses
+2026/12/02 21:03:12 WARN scheduler cache removes account with unencodable payload account_id=52 error="Time.MarshalJSON: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSnapshotMemoUnencodableLastUsedDeletionMisses (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoMembershipChangeByAccountIDs
+--- PASS: TestSchedulerCacheSnapshotMemoMembershipChangeByAccountIDs (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRetireReopenAndRepublish
+--- PASS: TestSchedulerCacheSnapshotMemoRetireReopenAndRepublish (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/empty_zset
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/nil_metadata
+--- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/empty_zset (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/nil_metadata (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoDecodeFailureIsNotCached
+--- PASS: TestSchedulerCacheSnapshotMemoDecodeFailureIsNotCached (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRedisErrorIsReturned
+--- PASS: TestSchedulerCacheSnapshotMemoRedisErrorIsReturned (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoConcurrentReadersAndWriters
+--- PASS: TestSchedulerCacheSnapshotMemoConcurrentReadersAndWriters (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/revisions_share_the_last_chunk
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/account_count_is_a_multiple_of_the_chunk_size
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_a_later_chunk_advances_the_global_revision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_the_last_chunk_advances_the_global_revision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/nothing_encodable
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=171 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/empty_platform_uses_the_global_revision
+--- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision (0.02s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/revisions_share_the_last_chunk (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/account_count_is_a_multiple_of_the_chunk_size (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_a_later_chunk_advances_the_global_revision (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_the_last_chunk_advances_the_global_revision (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/nothing_encodable (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/empty_platform_uses_the_global_revision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformRevisionScopesInvalidation
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformRevisionScopesInvalidation (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformChangeInvalidatesOldPlatformBuckets
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformChangeInvalidatesOldPlatformBuckets (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoNewAccountOnlyAdvancesPlatformRevision
+--- PASS: TestSchedulerCacheSnapshotMemoNewAccountOnlyAdvancesPlatformRevision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoAntigravityRevisionInvalidatesMixedBuckets
+--- PASS: TestSchedulerCacheSnapshotMemoAntigravityRevisionInvalidatesMixedBuckets (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/DeleteAccount
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/UpdateLastUsed_unencodable_deletion
+2026/12/02 21:03:12 WARN scheduler cache removes account with unencodable payload account_id=239 error="Time.MarshalJSON: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform (0.02s)
+    --- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/DeleteAccount (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/UpdateLastUsed_unencodable_deletion (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoFlushAllAndRepublishSameVersion
+--- PASS: TestSchedulerCacheSnapshotMemoFlushAllAndRepublishSameVersion (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoMaxAgeBoundsUnversionedWrites
+--- PASS: TestSchedulerCacheSnapshotMemoMaxAgeBoundsUnversionedWrites (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoExpiryHasNoStaleGrace
+--- PASS: TestSchedulerCacheSnapshotMemoExpiryHasNoStaleGrace (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoVersionChangeWaitsForReload
+--- PASS: TestSchedulerCacheSnapshotMemoVersionChangeWaitsForReload (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoConcurrentLoadsAreCoalesced
+--- PASS: TestSchedulerCacheSnapshotMemoConcurrentLoadsAreCoalesced (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoCanceledWaiterDoesNotAbortSharedLoad
+--- PASS: TestSchedulerCacheSnapshotMemoCanceledWaiterDoesNotAbortSharedLoad (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoReloadReusesUnchangedMasters
+--- PASS: TestSchedulerCacheSnapshotMemoReloadReusesUnchangedMasters (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoReloadRedecodesMastersAfterRuntimeMappingChange
+--- PASS: TestSchedulerCacheSnapshotMemoReloadRedecodesMastersAfterRuntimeMappingChange (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoExpiredEntryCoalescesWaitingReaders
+--- PASS: TestSchedulerCacheSnapshotMemoExpiredEntryCoalescesWaitingReaders (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoLastUsedWriteInvalidatesLocalCache
+--- PASS: TestSchedulerCacheSnapshotMemoLastUsedWriteInvalidatesLocalCache (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoChunkedMGetUsesOnePipeline
+--- PASS: TestSchedulerCacheSnapshotMemoChunkedMGetUsesOnePipeline (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoEvictsLongIdleEntries
+--- PASS: TestSchedulerCacheSnapshotMemoEvictsLongIdleEntries (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoKeepsNewerEntryOnLateStore
+--- PASS: TestSchedulerCacheSnapshotMemoKeepsNewerEntryOnLateStore (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPreparesSharedModelMapping
+--- PASS: TestSchedulerCacheSnapshotMemoPreparesSharedModelMapping (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRevisionValuesAreUnique
+--- PASS: TestSchedulerCacheSnapshotMemoRevisionValuesAreUnique (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformChangeInEarlierChunk
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformChangeInEarlierChunk (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoUnparsableOldMetadataAdvancesGlobalRevision
+--- PASS: TestSchedulerCacheSnapshotMemoUnparsableOldMetadataAdvancesGlobalRevision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoNilBeforeRealPipelineError
+2026/12/02 21:03:12 WARN scheduler cache falls back to unconditional account writes error="injected scheduler cache mget failure"
+--- PASS: TestSchedulerCacheSnapshotMemoNilBeforeRealPipelineError (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoCoalescesBackgroundGlobalRevisionWrites
+--- PASS: TestSchedulerCacheSnapshotMemoCoalescesBackgroundGlobalRevisionWrites (0.01s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnencodableTimes
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=112 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnencodableTimes (0.00s)
+=== RUN   TestSchedulerCacheSetAccountClearsUnencodablePayload
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=113 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSetAccountClearsUnencodablePayload (0.00s)
+=== RUN   TestSchedulerCacheUpdateLastUsedClearsUnencodablePayload
+2026/12/02 21:03:12 WARN scheduler cache removes account with unencodable payload account_id=114 error="Time.MarshalJSON: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheUpdateLastUsedClearsUnencodablePayload (0.00s)
+=== RUN   TestSchedulerCacheSnapshotAccountIDReusePreservesPayloadAndMembers
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=799 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSnapshotAccountIDReusePreservesPayloadAndMembers (0.00s)
+=== RUN   TestSchedulerCacheSetSnapshotMatchesIDPublishing
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=799 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=799 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSetSnapshotMatchesIDPublishing (0.00s)
+=== RUN   TestSchedulerCacheSnapshotAccountIDReuseKeepsEmptySnapshotSemantics
+2026/12/02 21:03:12 WARN scheduler cache skips account with unencodable payload account_id=811 error="marshal account: json: error calling MarshalJSON for type *time.Time: year outside of range [0,9999]"
+--- PASS: TestSchedulerCacheSnapshotAccountIDReuseKeepsEmptySnapshotSemantics (0.00s)
+=== RUN   TestSchedulerCacheSetSnapshotByAccountIDsKeepsFencing
+--- PASS: TestSchedulerCacheSetSnapshotByAccountIDsKeepsFencing (0.00s)
+=== RUN   TestSchedulerCacheSetSnapshotByAccountIDsDoesNotResurrectDeletedAccount
+--- PASS: TestSchedulerCacheSetSnapshotByAccountIDsDoesNotResurrectDeletedAccount (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/explicit_override
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/forbidden_billing_observation
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/explicit_override (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/forbidden_billing_observation (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_live_jwt
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_saved_tier
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_free_downgrade
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_basic_downgrade
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/unclassified_billing
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/malformed_token_fallback
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/other_platform_unchanged
+--- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_live_jwt (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_saved_tier (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_free_downgrade (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_basic_downgrade (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/unclassified_billing (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/malformed_token_fallback (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/other_platform_unchanged (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsSlimGroupMembership
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsSlimGroupMembership (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/anthropic_api_key_total_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_rolling_daily_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_expired_rolling_daily_window
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_fixed_weekly_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_expired_fixed_weekly_window
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts (0.01s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/anthropic_api_key_total_quota_exhausted (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_rolling_daily_quota_exhausted (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_expired_rolling_daily_window (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_fixed_weekly_quota_exhausted (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_expired_fixed_weekly_window (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIImageSizeTiers
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIImageSizeTiers (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsModelRateLimits
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsModelRateLimits (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsSparkShadowRoutingIdentity
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsSparkShadowRoutingIdentity (0.00s)
+=== RUN   TestSchedulerCacheBucketRetirementFencesWritersAndReopen
+--- PASS: TestSchedulerCacheBucketRetirementFencesWritersAndReopen (0.01s)
+=== RUN   TestSchedulerCacheActivationIsFencedAfterRetire
+--- PASS: TestSchedulerCacheActivationIsFencedAfterRetire (0.00s)
+=== RUN   TestSchedulerCacheConcurrentReopenReturnsSameToken
+--- PASS: TestSchedulerCacheConcurrentReopenReturnsSameToken (0.00s)
+=== RUN   TestSchedulerCacheReopenExpiresPreviousActiveSnapshot
+--- PASS: TestSchedulerCacheReopenExpiresPreviousActiveSnapshot (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseConcurrentAcquireSingleOwner
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseConcurrentAcquireSingleOwner (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseStaleReleaseCannotDeleteSuccessor
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseStaleReleaseCannotDeleteSuccessor (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseExpiredReleaseIsLost
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseExpiredReleaseIsLost (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseWrongOwnerAndCrossGroupAreLost
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseWrongOwnerAndCrossGroupAreLost (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseCanceledContextFailsClosed
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseCanceledContextFailsClosed (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseRejectsInvalidInput
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseRejectsInvalidInput (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_passthrough
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_oauth_passthrough
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_passthrough (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_oauth_passthrough (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughModelFilter
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughModelFilter (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/tiered
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/sticky_exempt
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/tiered (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/sticky_exempt (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnchangedPayloads
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnchangedPayloads (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsRewritesChangedPayloads
+--- PASS: TestSchedulerCacheWriteAccountIDsRewritesChangedPayloads (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnchangedChunks
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnchangedChunks (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsPlatformChangeAdvancesGlobalRevision
+--- PASS: TestSchedulerCacheWriteAccountIDsPlatformChangeAdvancesGlobalRevision (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsFallsBackWhenPayloadReadFails
+2026/12/02 21:03:12 WARN scheduler cache falls back to unconditional account writes error="injected scheduler cache mget failure"
+2026/12/02 21:03:12 WARN scheduler cache falls back to unconditional account writes error="injected scheduler cache mget failure"
+--- PASS: TestSchedulerCacheWriteAccountIDsFallsBackWhenPayloadReadFails (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsProcessesOneChunkAtATime
+--- PASS: TestSchedulerCacheWriteAccountIDsProcessesOneChunkAtATime (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsPublishesRevisionWithUnchangedFinalChunk
+--- PASS: TestSchedulerCacheWriteAccountIDsPublishesRevisionWithUnchangedFinalChunk (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsChecksActualReplacedPlatform
+--- PASS: TestSchedulerCacheWriteAccountIDsChecksActualReplacedPlatform (0.00s)
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/shared_5h
+2026/12/02 21:03:12 INFO account_scheduling_threshold_temp_unschedulable account_id=3 platform=anthropic window=5h scope="" threshold_percent=60 used_percent=60 until=2026-12-02T14:03:12.000Z
+2026/12/02 21:03:12 INFO account_scheduling_threshold_temp_unschedulable account_id=3 platform=anthropic window=5h scope="" threshold_percent=60 used_percent=60 until=2026-12-02T14:03:12.000Z
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/shared_7d
+2026/12/02 21:03:12 INFO account_scheduling_threshold_temp_unschedulable account_id=3 platform=anthropic window=7d scope="" threshold_percent=60 used_percent=66 until=2026-12-02T14:03:12.000Z
+2026/12/02 21:03:12 INFO account_scheduling_threshold_temp_unschedulable account_id=3 platform=anthropic window=7d scope="" threshold_percent=60 used_percent=66 until=2026-12-02T14:03:12.000Z
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/Fable_only
+2026/12/02 21:03:12 INFO anthropic_fable_scheduling_threshold_model_limited account_id=3 scope=claude-fable-5 threshold_percent=60 used_percent=75 until=2026-12-02T14:03:12.000Z
+2026/12/02 21:03:12 INFO anthropic_fable_scheduling_threshold_model_limited account_id=3 scope=claude-fable-5 threshold_percent=60 used_percent=75 until=2026-12-02T14:03:12.000Z
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/below_threshold
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/expired_windows
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/disabled_override
+--- PASS: TestSchedulerCacheAnthropicThresholdAdmission (0.02s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/shared_5h (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/shared_7d (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/Fable_only (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/below_threshold (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/expired_windows (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/disabled_override (0.00s)
+=== RUN   TestSchedulerCacheAnthropicUsageRefresh
+--- PASS: TestSchedulerCacheAnthropicUsageRefresh (0.00s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/repository	0.443s

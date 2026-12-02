@@ -1,0 +1,361 @@
+[
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_false/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 1348282.0,
+      "MB/s": 777.81,
+      "B/op": 5245599.0,
+      "allocs/op": 74.0
+    },
+    "merged": {
+      "ns/op": 1423874.0,
+      "MB/s": 736.52,
+      "B/op": 5245551.0,
+      "allocs/op": 73.0
+    },
+    "delta_percent": {
+      "ns/op": 5.61,
+      "B/op": -0.0,
+      "allocs/op": -1.35,
+      "MB/s": -5.31
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/1MiB/image_true/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 1359701.0,
+      "MB/s": 771.3,
+      "B/op": 5253823.0,
+      "allocs/op": 76.0
+    },
+    "merged": {
+      "ns/op": 1379341.0,
+      "MB/s": 760.32,
+      "B/op": 5253799.0,
+      "allocs/op": 76.0
+    },
+    "delta_percent": {
+      "ns/op": 1.44,
+      "B/op": -0.0,
+      "allocs/op": 0.0,
+      "MB/s": -1.42
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_false/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 11441051.0,
+      "MB/s": 733.21,
+      "B/op": 41947734.0,
+      "allocs/op": 85.0
+    },
+    "merged": {
+      "ns/op": 10566236.0,
+      "MB/s": 793.92,
+      "B/op": 41947644.0,
+      "allocs/op": 85.0
+    },
+    "delta_percent": {
+      "ns/op": -7.65,
+      "B/op": -0.0,
+      "allocs/op": 0.0,
+      "MB/s": 8.28
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkCodexTransformRetryCPU/8MiB/image_true/attempts_1/sparse-2",
+    "baseline": {
+      "ns/op": 11480827.0,
+      "MB/s": 730.68,
+      "B/op": 41956032.0,
+      "allocs/op": 86.0
+    },
+    "merged": {
+      "ns/op": 10175659.0,
+      "MB/s": 824.4,
+      "B/op": 41955748.0,
+      "allocs/op": 85.0
+    },
+    "delta_percent": {
+      "ns/op": -11.37,
+      "B/op": -0.0,
+      "allocs/op": -1.16,
+      "MB/s": 12.83
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkContentModerationInputCPU/8MiB/text/shared-2",
+    "baseline": {
+      "ns/op": 53792976.0,
+      "MB/s": 155.94,
+      "B/op": 73999328.0,
+      "allocs/op": 12.0
+    },
+    "merged": {
+      "ns/op": 55511398.0,
+      "MB/s": 151.12,
+      "B/op": 73999328.0,
+      "allocs/op": 12.0
+    },
+    "delta_percent": {
+      "ns/op": 3.19,
+      "B/op": 0.0,
+      "allocs/op": 0.0,
+      "MB/s": -3.09
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkForwardingWSComparable/bytes=16777216/escaped=true/legacy=false-2",
+    "baseline": {
+      "ns/op": 17235090.0,
+      "MB/s": 973.44,
+      "B/op": 2244.0,
+      "allocs/op": 38.0
+    },
+    "merged": {
+      "ns/op": 17229032.0,
+      "MB/s": 973.78,
+      "B/op": 2244.0,
+      "allocs/op": 38.0
+    },
+    "delta_percent": {
+      "ns/op": -0.04,
+      "B/op": 0.0,
+      "allocs/op": 0.0,
+      "MB/s": 0.03
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/15attempts/after-2",
+    "baseline": {
+      "ns/op": 56968337.0,
+      "MB/s": 147.25,
+      "B/op": 97387350.0,
+      "allocs/op": 287.0
+    },
+    "merged": {
+      "ns/op": 59608010.0,
+      "MB/s": 140.73,
+      "B/op": 96080289.0,
+      "allocs/op": 284.0
+    },
+    "delta_percent": {
+      "ns/op": 4.63,
+      "B/op": -1.34,
+      "allocs/op": -1.05,
+      "MB/s": -4.43
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/1attempts/after-2",
+    "baseline": {
+      "ns/op": 60005973.0,
+      "MB/s": 139.8,
+      "B/op": 97947066.0,
+      "allocs/op": 290.0
+    },
+    "merged": {
+      "ns/op": 60716595.0,
+      "MB/s": 138.16,
+      "B/op": 96080080.0,
+      "allocs/op": 285.0
+    },
+    "delta_percent": {
+      "ns/op": 1.18,
+      "B/op": -1.91,
+      "allocs/op": -1.72,
+      "MB/s": -1.17
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIResponsesRetryPreparation/8192KiB/5attempts/after-2",
+    "baseline": {
+      "ns/op": 56950596.0,
+      "MB/s": 147.3,
+      "B/op": 97806983.0,
+      "allocs/op": 287.0
+    },
+    "merged": {
+      "ns/op": 58237987.0,
+      "MB/s": 144.04,
+      "B/op": 96325638.0,
+      "allocs/op": 283.0
+    },
+    "delta_percent": {
+      "ns/op": 2.26,
+      "B/op": -1.51,
+      "allocs/op": -1.39,
+      "MB/s": -2.21
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIWSErrorEventFieldReuse-2",
+    "baseline": {
+      "ns/op": 580.8,
+      "B/op": 488.0,
+      "allocs/op": 13.0
+    },
+    "merged": {
+      "ns/op": 653.3,
+      "B/op": 488.0,
+      "allocs/op": 13.0
+    },
+    "delta_percent": {
+      "ns/op": 12.48,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkOpenAIWSForwarderHotPath-2",
+    "baseline": {
+      "ns/op": 81655.0,
+      "B/op": 33180.0,
+      "allocs/op": 847.0
+    },
+    "merged": {
+      "ns/op": 79241.0,
+      "B/op": 33183.0,
+      "allocs/op": 847.0
+    },
+    "delta_percent": {
+      "ns/op": -2.96,
+      "B/op": 0.01,
+      "allocs/op": 0.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_0_percent-2",
+    "baseline": {
+      "ns/op": 115449744.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79343615.0,
+      "allocs/op": 174117.0
+    },
+    "merged": {
+      "ns/op": 63769540.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": 53569962.0,
+      "allocs/op": 114704.0
+    },
+    "delta_percent": {
+      "ns/op": -44.76,
+      "allocs/op": -34.12,
+      "account-SET/op": -100.0,
+      "B/op": -32.48,
+      "write-payload-B/op": -100.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_100_percent-2",
+    "baseline": {
+      "ns/op": 154500011.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79345577.0,
+      "allocs/op": 174119.0
+    },
+    "merged": {
+      "ns/op": 120973669.0,
+      "MGET/op": 16.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 82727430.0,
+      "allocs/op": 194501.0
+    },
+    "delta_percent": {
+      "ns/op": -21.7,
+      "allocs/op": 11.71,
+      "account-SET/op": 0.0,
+      "B/op": 4.26,
+      "write-payload-B/op": 0.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  },
+  {
+    "name": "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_1_percent-2",
+    "baseline": {
+      "ns/op": 134320187.0,
+      "MGET/op": 0.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 79339569.0,
+      "allocs/op": 174114.0
+    },
+    "merged": {
+      "ns/op": 63221417.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 40.0,
+      "write-payload-B/op": 213906.0,
+      "B/op": 53865896.0,
+      "allocs/op": 115549.0
+    },
+    "delta_percent": {
+      "ns/op": -52.93,
+      "allocs/op": -33.64,
+      "account-SET/op": -99.0,
+      "B/op": -32.11,
+      "write-payload-B/op": -99.0
+    },
+    "samples": {
+      "baseline": 3,
+      "merged": 3
+    }
+  }
+]

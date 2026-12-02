@@ -1,0 +1,8 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_1-2         	    2004	    167174 ns/op	   7109888 decoded-retained-B	    209717 p95-ns	   50784 B/op	      64 allocs/op
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_10-2        	    2323	    162028 ns/op	  11313000 decoded-retained-B	    210038 p95-ns	   50784 B/op	      64 allocs/op
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_100-2       	    1990	    160095 ns/op	  47902512 decoded-retained-B	    195971 p95-ns	   50784 B/op	      64 allocs/op
+PASS

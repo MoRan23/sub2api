@@ -1,0 +1,8 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/handler
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/1attempts/after-2         	      19	  59319381 ns/op	 141.42 MB/s	98094535 B/op	     289 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/5attempts/after-2         	      19	  56950596 ns/op	 147.30 MB/s	97210197 B/op	     286 allocs/op
+BenchmarkOpenAIResponsesRetryPreparation/8192KiB/15attempts/after-2        	      20	  56968337 ns/op	 147.25 MB/s	97806988 B/op	     287 allocs/op
+PASS
