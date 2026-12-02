@@ -19,6 +19,8 @@ func TestCodexTelemetryCoverageReportsClientOnlySignalsWithoutCollection(t *test
 		"mcp_binding_catalog":        {"codex.mcp.binding_catalog.raw_definition_json_bytes"},
 		"model_search_discovery":     {"codex.model_search.discovery"},
 		"artifact_operation_metrics": {"codex.artifact.operation.started", "codex.artifact.operation.expected_output_count"},
+		"multi_agent_lifecycle":      {"codex.multi_agent.spawned", "codex.multi_agent.turn.lifecycle", "codex.multi_agent.stop_accepted"},
+		"tool_catalog_updates":       {"codex.thread.tools.namespaces_total", "codex.thread.tools.fragment_bytes", "codex.tools.incremental_updates", "codex.tools.spec_description_bytes"},
 	}
 	for _, policy := range []struct{ enabled, simulation, observation bool }{
 		{true, true, true}, {true, false, true}, {true, true, false}, {true, false, false},
@@ -29,7 +31,7 @@ func TestCodexTelemetryCoverageReportsClientOnlySignalsWithoutCollection(t *test
 		require.Equal(t, policy.enabled && (policy.simulation || policy.observation), result.EffectiveEnabled)
 		require.Empty(t, result.Items, "capability diagnostics are not telemetry events")
 		require.Equal(t, CodexTelemetryCounters{}, result.Counters)
-		require.Len(t, result.Coverage, 15)
+		require.Len(t, result.Coverage, 17)
 		require.Equal(t, CodexTelemetrySignalCoverage{
 			Signal: "skill_invocation", Type: "logs", Status: "unavailable",
 			EventNames: []string{"codex.skill_invocation"}, Reason: "client_skill_event_not_on_responses_wire",
@@ -64,11 +66,19 @@ func TestCodexTelemetryCoverageReportsClientOnlySignalsWithoutCollection(t *test
 		require.NoError(t, err)
 		require.NotContains(t, string(encoded), "user.account_id")
 		require.NotContains(t, string(encoded), "skill.name")
-		result.Coverage[2].EventNames[0] = "changed"
-		result.Coverage[3].Reason = "changed"
+		for i := range result.Coverage {
+			result.Coverage[i].EventNames[0] = "changed"
+			result.Coverage[i].Reason = "changed"
+		}
 		again := s.Observations(CodexTelemetryObservationQuery{})
 		require.Equal(t, "codex.skill_invocation", again.Coverage[2].EventNames[0])
 		require.Equal(t, "client_auth_storage_not_on_responses_wire", again.Coverage[3].Reason)
+		for _, coverage := range again.Coverage {
+			if eventNames, ok := pendingMetrics[coverage.Signal]; ok {
+				require.Equal(t, eventNames, coverage.EventNames)
+				require.NotEqual(t, "changed", coverage.Reason)
+			}
+		}
 	}
 
 	t.Setenv("CODEX_TELEMETRY_ENABLED", "false")
@@ -76,7 +86,7 @@ func TestCodexTelemetryCoverageReportsClientOnlySignalsWithoutCollection(t *test
 	result := s.Observations(CodexTelemetryObservationQuery{})
 	require.False(t, result.EffectiveEnabled)
 	require.Equal(t, "CODEX_TELEMETRY_ENABLED", result.ForcedOffReason)
-	require.Len(t, result.Coverage, 15, "capabilities remain visible while collection is disabled")
+	require.Len(t, result.Coverage, 17, "capabilities remain visible while collection is disabled")
 }
 
 func TestCodexTelemetryClientOnlySignalsAreNeverInferredFromResponses(t *testing.T) {

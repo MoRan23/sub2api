@@ -98,5 +98,15 @@ func codexTelemetrySignalCoverage() []CodexTelemetrySignalCoverage {
 			EventNames: []string{"codex_artifact_operation"},
 			Reason:     "client_artifact_operation_not_on_responses_wire",
 		},
+		{
+			Signal: "multi_agent_lifecycle", Type: "metrics", Status: "awaiting_source",
+			EventNames: []string{"codex.multi_agent.spawned", "codex.multi_agent.turn.lifecycle", "codex.multi_agent.stop_accepted"},
+			Reason:     "client_multi_agent_lifecycle_not_on_responses_wire",
+		},
+		{
+			Signal: "tool_catalog_updates", Type: "metrics", Status: "awaiting_source",
+			EventNames: []string{"codex.thread.tools.namespaces_total", "codex.thread.tools.fragment_bytes", "codex.tools.incremental_updates", "codex.tools.spec_description_bytes"},
+			Reason:     "client_tool_catalog_updates_not_on_responses_wire",
+		},
 	}
 }

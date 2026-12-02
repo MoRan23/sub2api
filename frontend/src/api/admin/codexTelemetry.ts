@@ -10,6 +10,7 @@ const coverageSignals = [
   'websocket_continuation', 'used_dictation', 'guardian_v2_classification',
   'exec_command_timing', 'multi_agent_spawn', 'additional_context', 'tool_registrations',
   'mcp_binding_catalog', 'model_search_discovery', 'artifact_operation_metrics', 'artifact_operation_analytics',
+  'multi_agent_lifecycle', 'tool_catalog_updates',
 ] as const
 
 export interface CodexTelemetrySignalCoverage {

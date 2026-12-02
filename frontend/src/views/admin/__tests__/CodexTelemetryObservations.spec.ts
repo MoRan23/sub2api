@@ -257,6 +257,8 @@ describe('CodexTelemetryObservations', () => {
       { signal: 'model_search_discovery', type: 'metrics', status: 'awaiting_source', event_names: ['codex.model_search.discovery'], reason: 'client_model_search_discovery_not_on_responses_wire' },
       { signal: 'artifact_operation_metrics', type: 'metrics', status: 'awaiting_source', event_names: ['codex.artifact.operation.started', 'codex.artifact.operation.expected_output_count'], reason: 'client_artifact_operation_not_on_responses_wire' },
       { signal: 'artifact_operation_analytics', type: 'analytics', status: 'awaiting_source', event_names: ['codex_artifact_operation'], reason: 'client_artifact_operation_not_on_responses_wire' },
+      { signal: 'multi_agent_lifecycle', type: 'metrics', status: 'awaiting_source', event_names: ['codex.multi_agent.spawned', 'codex.multi_agent.turn.lifecycle', 'codex.multi_agent.stop_accepted'], reason: 'client_multi_agent_lifecycle_not_on_responses_wire' },
+      { signal: 'tool_catalog_updates', type: 'metrics', status: 'awaiting_source', event_names: ['codex.thread.tools.namespaces_total', 'codex.thread.tools.fragment_bytes', 'codex.tools.incremental_updates', 'codex.tools.spec_description_bytes'], reason: 'client_tool_catalog_updates_not_on_responses_wire' },
     ]
     list.mockResolvedValue(response({ configured_enabled: false, effective_enabled: false, items: [], total: 0, coverage: signals }))
     const wrapper = mountPanel(locale)

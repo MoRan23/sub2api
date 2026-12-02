@@ -65,6 +65,8 @@ describe('codexTelemetryAPI', () => {
       { signal: 'mcp_binding_catalog', reason: 'client_mcp_binding_catalog_not_on_responses_wire', event_names: ['codex.mcp.binding_catalog.raw_definition_json_bytes'] },
       { signal: 'model_search_discovery', reason: 'client_model_search_discovery_not_on_responses_wire', event_names: ['codex.model_search.discovery'] },
       { signal: 'artifact_operation_metrics', reason: 'client_artifact_operation_not_on_responses_wire', event_names: ['codex.artifact.operation.started', 'codex.artifact.operation.expected_output_count'] },
+      { signal: 'multi_agent_lifecycle', reason: 'client_multi_agent_lifecycle_not_on_responses_wire', event_names: ['codex.multi_agent.spawned', 'codex.multi_agent.turn.lifecycle', 'codex.multi_agent.stop_accepted'] },
+      { signal: 'tool_catalog_updates', reason: 'client_tool_catalog_updates_not_on_responses_wire', event_names: ['codex.thread.tools.namespaces_total', 'codex.thread.tools.fragment_bytes', 'codex.tools.incremental_updates', 'codex.tools.spec_description_bytes'] },
     ].map((entry) => ({ ...entry, type: 'metrics', status: 'awaiting_source' }))
     get.mockResolvedValueOnce({ data: { items: [], coverage } })
     const result = await codexTelemetryAPI.list()
