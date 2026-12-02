@@ -156,3 +156,25 @@ NODE_OPTIONS=--max-old-space-size=8192 pnpm run typecheck
 本次为两处 SQL 判定及时间输入修改，未重复执行全仓库、race 或生产构建；未发送真实 QQ 消息、调用模型或部署。原有 17 份未跟踪排查文件保留。
 
 English: QQ health and OAuth retention now use only passed/mismatch as effective verdicts. Inconclusive probes preserve the previous verdict, while real account availability and authorization checks still apply. Pending false alerts are cancelled by the same delivery recheck. Expiry inputs display and edit local minutes without rewriting untouched timestamps. Isolated database tests (12 top-level cases plus 20 subcases), 11 focused frontend tests, lint and type checking passed. No deployment or live messages were performed.
+
+## 2026-12-02：账号限流触发缺号检查
+
+基线 `84e522206`，分支 `codex/qq-rate-limit-alerts`。原查询虽排除限流账号，但限流写入只更新调度系统，健康分组没有 QQ 检查触发。新增迁移 `314_qq_rate_limit_health.sql`，在 OAuth 账号级限流、临时停调、过载跨越可用性边界时，与账号更新同事务写入内部 `account_availability_changed` 事件。该事件只触发分组健康复查，不直接群发。重复延长同一限制窗口不新增事件；自然到期恢复沿用已有 shortage/checking 周期复查。
+
+母账号临时停调独立检测边界并覆盖影子账号所属组，母账号普通额度限流不影响影子独立额度。保存启用配置、更新监控路由及首次应用迁移时，对已有相关限制的监控组补查；没有对健康组增加周期全量扫描。触发器读配置持有共享行锁，与配置更新协调，避免“限流事务未提交、启用补查已完成”导致漏报。现有账号错误、调度规则、最近有效判定及发送前复查保持原行为。
+
+先用新测试复现两号全部限流仍保持 healthy，再复现并发启用配置与未提交限流事务导致漏报。修复后使用 Go 1.27.4、`GOEXPERIMENT=greenteagc,jsonv2`、`GOTOOLCHAIN=local`、`GOMAXPROCS=2`、`CI=1`，在隔离 PostgreSQL/Redis 执行：
+
+```bash
+go test -p 1 -tags=integration ./internal/repository -run '^TestQQ' -count=1 -v
+CGO_ENABLED=1 go test -race -p 1 -tags=integration ./internal/repository -run '^TestQQ(RateLimit|Concurrent|PendingHealthDelivery)' -count=1 -v
+```
+
+- 全 QQ：30 个顶层测试及 33 个子用例通过，无跳过，用时 12.074 秒。
+- 定向 race：14 个顶层测试及 15 个子用例通过，无竞态报告，用时 9.546 秒。
+- 覆盖部分/全部限流、重复写入与延长、自然恢复与再次缺号、发送前解除限制取消投递、通知/路由关闭、API Key/删除账号排除、事务回滚、启用与新路由补查、迁移重复执行保留配置及待发报告、母子账号和并发启用事务。
+- 独立复核确认配置共享行锁与现有 QQ advisory lock 没有反向等待环；复用现有父账号、账号分组索引。未新增普通请求查询或正文保存。
+
+未修改前端，未重复前端或全仓库测试；未调用真实模型、发送 QQ 消息或部署。新迁移随后端启动自动执行，旧迁移未修改；原有 17 份未跟踪排查文件保留。
+
+English: account-wide restriction transitions now enqueue durable internal health checks, including parent temporary holds affecting shadow groups. Repeated extensions do not accumulate events. Configuration changes and migration bootstrap cover existing restrictions, and a shared settings-row lock closes the concurrent-enable race. All 30 top-level QQ tests plus 33 subcases, and 14 focused race tests plus 15 subcases passed against isolated PostgreSQL/Redis. No frontend changes, live delivery or deployment were performed.

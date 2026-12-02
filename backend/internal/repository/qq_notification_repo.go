@@ -77,6 +77,19 @@ func (r *qqNotificationRepository) SaveConfig(ctx context.Context, c service.QQN
 	if _, err = tx.ExecContext(ctx, `UPDATE settings SET value=$2,updated_at=NOW() WHERE key=$1`, qqConfigKey, string(b)); err != nil {
 		return nil, err
 	}
+	if c.Enabled && len(ids) > 0 {
+		// Newly monitored accounts may already be limited, without another transition.
+		_, err = tx.ExecContext(ctx, `INSERT INTO qq_notification_events(dedup_key,kind,group_ids)
+ SELECT 'availability-config:'||$2::text,'account_availability_changed',array_agg(DISTINCT ag.group_id ORDER BY ag.group_id)
+ FROM account_groups ag JOIN accounts a ON a.id=ag.account_id AND a.type='oauth' AND a.deleted_at IS NULL
+ LEFT JOIN accounts p ON p.id=a.parent_account_id
+ JOIN groups g ON g.id=ag.group_id AND g.deleted_at IS NULL AND g.status='active'
+ WHERE ag.group_id=ANY($1) AND GREATEST(a.rate_limit_reset_at,a.temp_unschedulable_until,a.overload_until,p.temp_unschedulable_until)>NOW()
+ HAVING COUNT(*)>0 ON CONFLICT(dedup_key) DO NOTHING`, pq.Array(ids), c.Version)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
@@ -209,13 +222,13 @@ func qqFanoutEvents(ctx context.Context, tx *sql.Tx, cfg service.QQNotificationC
 	}
 	health := map[int64]struct{}{}
 	for _, e := range events {
-		if e.kind == "account_error" || e.kind == "attribution_mismatch" || e.kind == "account_deleted" || e.kind == "attribution_changed" {
+		if e.kind == "account_error" || e.kind == "attribution_mismatch" || e.kind == "account_deleted" || e.kind == "attribution_changed" || e.kind == "account_availability_changed" {
 			for _, id := range e.groups {
 				health[id] = struct{}{}
 			}
 		}
 		targets := map[string][]string{}
-		if e.kind != "attribution_mismatch" {
+		if e.kind != "attribution_mismatch" && e.kind != "account_availability_changed" {
 			for _, route := range cfg.Routes {
 				if !route.Enabled {
 					continue

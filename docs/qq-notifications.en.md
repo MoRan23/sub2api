@@ -71,6 +71,10 @@ OAuth accounts in monitored groups generate a change notice when attribution tes
 
 When an account enters error status or a completed test returns a mismatch, the service checks related groups for another available OAuth account with a passing result. Attribution-driven group changes include the relevant monitored groups before and after the change.
 
+Entering or clearing an account-wide rate limit, usage-threshold scheduling hold, or overload also queues a durable health check for its monitored groups. If every passing account is unavailable, the usual shortage notice is sent; a remaining available passing account suppresses it. Extending the same restriction window does not accumulate check events, and a continuous shortage is notified once. Periodic rechecks recognize natural expiry, allowing a new alert after recovery and a later shortage. Recovery before delivery cancels the message. A parent's temporary scheduling hold also rechecks its shadow accounts' groups; a parent's ordinary rate limit does not limit a shadow with independent quota. Model-specific restrictions retain the existing model scheduling behavior.
+
+Enabling notifications, updating routes, and initially applying migration `314_qq_rate_limit_health.sql` queue a check for monitored groups with existing account-wide restrictions. Internal availability events only initiate health checks and never send individual account messages. Reconciliation runs every 30 seconds, followed by the existing delivery queue; without a backlog, a notice normally arrives within 30–60 seconds.
+
 An account qualifies only if it:
 
 - Remains a current, undeleted group member, is active, and has scheduling enabled.
