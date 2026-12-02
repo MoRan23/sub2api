@@ -621,6 +621,9 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		if firstDelivery {
 			stageTurnStateHeader()
 		}
+		if stripped, ok := stripOpenAISafetyReviewDetailsForClient(message); ok {
+			message = stripped
+		}
 		frame := make([]byte, 0, len(message)+8)
 		frame = append(frame, "data: "...)
 		frame = append(frame, message...)
@@ -1065,7 +1068,7 @@ readLoop:
 		}
 
 		stageTurnStateHeader()
-		telemetryDelivered := writeOpenAIResponseDataWithDelivery(c, http.StatusOK, "application/json", finalResponse)
+		telemetryDelivered := writeOpenAIResponseDataWithDelivery(c, http.StatusOK, "application/json", stripOpenAISafetyReviewDetailsFromFailedResponseForClient(finalResponse))
 		telemetry.markDelivery(telemetryDelivered)
 		if telemetryDelivered {
 			for _, doneEvent := range pendingNonStreamingRemoteV2DoneEvents {

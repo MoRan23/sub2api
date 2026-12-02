@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -18,14 +18,14 @@ func TestSecurityAuditEnforcementIdentityIsServerOwnedAndStable(t *testing.T) {
 		return c
 	}
 	c := makeContext()
-	first := buildSecurityAuditRequest(c, nil, middleware2.AuthSubject{UserID: 5}, "responses", "model", nil, "http")
-	retry := buildSecurityAuditRequest(c, nil, middleware2.AuthSubject{UserID: 5}, "responses", "other", []byte(`{}`), "http")
+	first := buildSecurityAuditRequestFromLegacy(c, nil, service.ContentModerationCheckInput{UserID: 5, Protocol: "responses", Model: "model"}, nil, "http")
+	retry := buildSecurityAuditRequestFromLegacy(c, nil, service.ContentModerationCheckInput{UserID: 5, Protocol: "responses", Model: "other"}, []byte(`{}`), "http")
 	require.NotEmpty(t, first.EnforcementID)
 	require.NotEqual(t, "same-client-id", first.EnforcementID)
 	require.Equal(t, first.EnforcementID, retry.EnforcementID)
 	require.Equal(t, first.EnforcementStartedAt, retry.EnforcementStartedAt)
 	require.False(t, first.EnforcementStartedAt.IsZero())
-	second := buildSecurityAuditRequest(makeContext(), nil, middleware2.AuthSubject{UserID: 5}, "responses", "model", nil, "http")
+	second := buildSecurityAuditRequestFromLegacy(makeContext(), nil, service.ContentModerationCheckInput{UserID: 5, Protocol: "responses", Model: "model"}, nil, "http")
 	require.NotEqual(t, first.EnforcementID, second.EnforcementID)
 }
 

@@ -343,7 +343,10 @@ describe("GroupsView gateway settings", () => {
     await fireEvent.click(await view.findByRole("button", { name: "common.edit" }));
 
     expect(view.getByTestId("codex-manifest-value").textContent).toBe(
-      JSON.stringify(sourceGroup.codex_models_manifest_config),
+      JSON.stringify({
+        ...sourceGroup.codex_models_manifest_config,
+        keep_hidden_auto_modes: false,
+      }),
     );
 
     await fireEvent.click(view.getByRole("button", { name: "enable" }));
@@ -357,6 +360,7 @@ describe("GroupsView gateway settings", () => {
         enabled: true,
         account_ids: [17],
         fallback_to_scheduler: false,
+        keep_hidden_auto_modes: false,
       }),
     );
   });

@@ -153,10 +153,14 @@ func provideCleanup(
 	auditLog *service.AuditLogService,
 	openAIAutoReset *service.OpenAIQuotaAutoResetService,
 	promptAudit *securityaudit.PromptService,
+	contentModeration *service.ContentModerationService,
 	pluginManager *service.PluginManager,
 	usageExports *service.UsageExportService,
 ) func() {
 	return func() {
+		if contentModeration != nil {
+			contentModeration.Stop()
+		}
 		if usageExports != nil {
 			usageExports.Stop()
 		}

@@ -86,6 +86,18 @@ func (ledger *openAIWSTimezoneReplayLedger) Record(body []byte, state *RequestTi
 	return items, true, nil
 }
 
+// CloneRetainedItems preserves provenance while detaching history from a full frame.
+// The caller reserves the replay budget before copying.
+func (ledger *openAIWSTimezoneReplayLedger) CloneRetainedItems(items []json.RawMessage) []json.RawMessage {
+	cloned := CloneResponsesWSBridgeReplayItems(items)
+	for index, item := range items {
+		if record := ledger.items[openAIWSTimezoneReplayIdentity(item)]; record != nil {
+			ledger.items[openAIWSTimezoneReplayIdentity(cloned[index])] = record
+		}
+	}
+	return cloned
+}
+
 // ProjectReplay projects a copy of a neutral replay sequence for this account.
 // The supplied payload still describes the current turn: its non-input sources
 // are retained, while input provenance comes exclusively from recorded items.

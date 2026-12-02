@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-const usageExportColumnCount = 42
+const usageExportColumnCount = 44
 
 // The worksheet is written directly into its ZIP entry. Memory is independent
 // of the number of rows; inline strings avoid a workbook-sized string table.
@@ -169,7 +169,7 @@ func (x *usageXLSX) Close() error {
 		return x.err
 	}
 	x.closed = true
-	x.write(`</sheetData><autoFilter ref="A1:AP` + strconv.Itoa(x.rows) + `"/></worksheet>`)
+	x.write(`</sheetData><autoFilter ref="A1:AR` + strconv.Itoa(x.rows) + `"/></worksheet>`)
 	if x.err == nil {
 		x.err = x.sheet.Flush()
 	}
@@ -182,9 +182,9 @@ func (x *usageXLSX) Close() error {
 func usageExportHeaders(language string) []any {
 	var headers []string
 	if language == "zh" {
-		headers = []string{"时间", "用户", "用户名", "API 密钥", "账户", "请求", "发往上游", "上游响应", "上游响应模型不一致", "请求推理强度", "推理强度", "分组", "入站端点", "上游端点", "类型", "输入 Token", "输出 Token", "缓存读取 Token", "缓存创建 Token", "输入费用", "输出费用", "缓存读取费用", "缓存创建费用", "倍率", "账号倍率", "原始", "用户扣费", "账号计费", "首 Token", "耗时", "请求ID", "上游ID", "User-Agent", "IP", "请求结果", "Token 费用（用户扣费）", "安全拒绝固定费", "上游客户端请求 ID"}
+		headers = []string{"时间", "用户", "用户名", "API 密钥", "账户", "请求", "发往上游", "上游响应", "上游响应模型不一致", "请求推理强度", "推理强度", "分组", "入站端点", "上游端点", "类型", "输入 Token", "输出 Token", "缓存读取 Token", "缓存创建 Token", "输入费用", "输出费用", "图片输入费用", "图片输出费用", "缓存读取费用", "缓存创建费用", "倍率", "账号倍率", "原始", "用户扣费", "账号计费", "首 Token", "耗时", "请求ID", "上游ID", "User-Agent", "IP", "请求结果", "Token 费用（用户扣费）", "安全拒绝固定费", "上游客户端请求 ID"}
 	} else {
-		headers = []string{"Time", "User", "Username", "API Key", "Account", "Requested", "Sent upstream", "Upstream response", "Response model mismatch", "Requested reasoning effort", "Reasoning Effort", "Group", "Inbound Endpoint", "Upstream Endpoint", "Type", "Input Tokens", "Output Tokens", "Cache Read Tokens", "Cache Creation Tokens", "Input Cost", "Output Cost", "Cache Read Cost", "Cache Creation Cost", "Rate", "Account rate", "Original", "User billed", "Account billed", "First Token", "Duration", "Request ID", "Upstream ID", "User-Agent", "IP", "Request outcome", "Token cost (user billed)", "Fixed safety rejection fee", "Upstream client request ID"}
+		headers = []string{"Time", "User", "Username", "API Key", "Account", "Requested", "Sent upstream", "Upstream response", "Response model mismatch", "Requested reasoning effort", "Reasoning Effort", "Group", "Inbound Endpoint", "Upstream Endpoint", "Type", "Input Tokens", "Output Tokens", "Cache Read Tokens", "Cache Creation Tokens", "Input Cost", "Output Cost", "Image Input Cost", "Image Output Cost", "Cache Read Cost", "Cache Creation Cost", "Rate", "Account rate", "Original", "User billed", "Account billed", "First Token", "Duration", "Request ID", "Upstream ID", "User-Agent", "IP", "Request outcome", "Token cost (user billed)", "Fixed safety rejection fee", "Upstream client request ID"}
 	}
 	toolHeaders := []string{"DeepSeek Tool", "Successful Tool Calls", "Tool Price (USD/1000)", "Tool Rate Multiplier"}
 	if language == "zh" {
@@ -367,5 +367,5 @@ func usageExportRow(log *UsageLog, spec UsageExportSpec) []any {
 		toolRate = strconv.FormatFloat(tool.RateMultiplier, 'f', 8, 64)
 	}
 	fixed := func(v float64) string { return strconv.FormatFloat(v, 'f', 6, 64) }
-	return []any{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, fixed(log.InputCost), fixed(log.OutputCost), fixed(log.CacheReadCost), fixed(log.CacheCreationCost), usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID, toolOperation, toolCount, toolPrice, toolRate}
+	return []any{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, log.InputCost, log.OutputCost, log.ImageInputCost, log.ImageOutputCost, log.CacheReadCost, log.CacheCreationCost, usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID, toolOperation, toolCount, toolPrice, toolRate}
 }

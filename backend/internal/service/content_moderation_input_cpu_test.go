@@ -100,3 +100,23 @@ func BenchmarkContentModerationInputCPU(b *testing.B) {
 		}
 	}
 }
+
+func TestContentModerationSelectiveExtractionRetainsKeywordEvidence(t *testing.T) {
+	fixtures := map[string]string{
+		ContentModerationProtocolOpenAIResponses:   `{"input":[{"role":"user","content":[{"type":"input_text","text":"<system-reminder>blocked</system-reminder>"},{"type":"input_image","image_url":"https://example.test/image"}]}]}`,
+		ContentModerationProtocolAnthropicMessages: `{"messages":[{"role":"user","content":[{"type":"text","text":"<system-reminder>blocked</system-reminder>"},{"type":"image","source":{"type":"url","url":"https://example.test/image"}}]}]}`,
+		ContentModerationProtocolGemini:            `{"contents":[{"role":"user","parts":[{"text":"<system-reminder>blocked</system-reminder>"},{"inline_data":{"mime_type":"image/png","data":"AAAA"}}]}]}`,
+	}
+	for protocol, body := range fixtures {
+		t.Run(protocol, func(t *testing.T) {
+			content, keywords := extractContentModerationInputFast(protocol, []byte(body), true, false)
+			if content.Text != "" || len(content.Images) != 0 || keywords != "<system-reminder>blocked</system-reminder>" {
+				t.Fatalf("unexpected selective extraction: %+v keywords=%q", content, keywords)
+			}
+			_, keywords = extractContentModerationInputFast(protocol, []byte(body), false, true)
+			if keywords != "" {
+				t.Fatalf("keywords collected while disabled: %q", keywords)
+			}
+		})
+	}
+}

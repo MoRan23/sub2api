@@ -563,23 +563,27 @@ func TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision(t *testing.T)
 		require.Equal(t, []int64{131, 132, 133}, ids)
 
 		batches := recorder.pipelineBatches()
-		require.Len(t, batches, 2, "one execution per chunk")
+		require.Len(t, batches, 4, "one payload read and one write execution per chunk")
 		require.Equal(t, []string{
 			"set " + schedulerAccountKey("133"),
 			"set " + schedulerAccountMetaKey("133"),
 			"set " + memoAnthropicRevisionKey,
 			"set " + geminiRevisionKey,
-		}, batches[1])
-		require.NotContains(t, strings.Join(batches[0], "\n"), schedulerAccountMetaRevisionKey)
+		}, batches[3])
+		require.NotContains(t, strings.Join(batches[1], "\n"), schedulerAccountMetaRevisionKey)
 		require.Equal(t, 2, recorder.countPrefix("set "+schedulerAccountMetaRevisionKey), "no revision write outside the last chunk")
 		require.Empty(t, memoRevision(t, cache, schedulerAccountMetaRevisionKey))
 		first := memoRevision(t, cache, memoAnthropicRevisionKey)
 		require.Len(t, first, schedulerAccountMetaRevisionBytes*2)
 		require.Len(t, memoRevision(t, cache, geminiRevisionKey), schedulerAccountMetaRevisionBytes*2)
 
+		recorder.reset()
 		_, err = cache.writeAccountIDs(ctx, accounts[:1])
 		require.NoError(t, err)
-		require.NotEqual(t, first, memoRevision(t, cache, memoAnthropicRevisionKey))
+		require.Equal(t, []string{"mget " + schedulerAccountMetaKey("131"), "mget " + schedulerAccountKey("131")}, recorder.recorded(),
+			"an unchanged payload is only read back")
+		require.Equal(t, first, memoRevision(t, cache, memoAnthropicRevisionKey),
+			"an unchanged payload must not rewrite the account or advance its revision")
 	})
 
 	t.Run("account count is a multiple of the chunk size", func(t *testing.T) {
@@ -593,15 +597,16 @@ func TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision(t *testing.T)
 		require.NoError(t, err)
 
 		batches := recorder.pipelineBatches()
-		require.Len(t, batches, 2, "no extra execution for the revision")
+		require.Len(t, batches, 4, "payload read and write per chunk, no extra execution for the revision")
 		require.Equal(t, []string{
 			"set " + schedulerAccountKey("143"),
 			"set " + schedulerAccountMetaKey("143"),
 			"set " + schedulerAccountKey("144"),
 			"set " + schedulerAccountMetaKey("144"),
 			"set " + memoAnthropicRevisionKey,
-		}, batches[1])
-		require.Len(t, recorder.recorded(), 9, "every command travels inside the two pipelines")
+		}, batches[3])
+		require.Len(t, recorder.recorded(), 11, "one payload read per chunk plus every write inside the two write pipelines")
+		require.Equal(t, 2, recorder.countPrefix("mget "), "each chunk reads its old payloads once")
 	})
 
 	t.Run("failure in a later chunk advances the global revision", func(t *testing.T) {
@@ -615,7 +620,7 @@ func TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision(t *testing.T)
 
 		renamed := []service.Account{memoTestAccount(151, "a2"), memoTestAccount(152, "b2"), memoTestAccount(153, "c2")}
 		recorder.reset()
-		recorder.setFailPipelineAt(2)
+		recorder.setFailPipelineAt(4) // The second write, after two successful payload reads.
 		_, err := cache.writeAccountIDs(ctx, renamed)
 		require.Error(t, err)
 		recorder.setFailPipelineAt(0)
@@ -633,7 +638,7 @@ func TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision(t *testing.T)
 	t.Run("failure in the last chunk advances the global revision", func(t *testing.T) {
 		cache, _, recorder := newSchedulerCacheMemoUnit(t, 2)
 		recorder.reset()
-		recorder.setFailPipelineAt(1)
+		recorder.setFailPipelineAt(2) // The write follows its payload-read pipeline.
 		_, err := cache.writeAccountIDs(ctx, []service.Account{memoTestAccount(161, "a")})
 		require.Error(t, err)
 		recorder.setFailPipelineAt(0)
@@ -1209,12 +1214,14 @@ func TestSchedulerCacheSnapshotMemoNilBeforeRealPipelineError(t *testing.T) {
 	ctx := context.Background()
 	cache, mr, _ := newSchedulerCacheMemoUnit(t, defaultSchedulerSnapshotWriteChunkSize)
 	mr.HSet(schedulerAccountMetaKey("262"), "field", "value")
+	// 让写前读取失败，覆盖降级后的 SET ... GET 错误处理路径。
+	cache.rdb.AddHook(&schedulerCacheMGetFailHook{})
 
 	_, err := cache.writeAccountIDs(ctx, []service.Account{
 		memoTestAccount(261, "fresh"),
 		memoTestAccount(262, "wrong-type"),
 	})
-	require.Error(t, err, "a WRONGTYPE reply after a nil SET ... GET reply must fail the write")
+	require.Error(t, err, "a WRONGTYPE reply on the fallback SET ... GET path must fail the write")
 	require.Eventually(t, func() bool {
 		return memoRevisionValue(cache, schedulerAccountMetaRevisionKey) != ""
 	}, 2*time.Second, 5*time.Millisecond, "the global revision is advanced in the background")

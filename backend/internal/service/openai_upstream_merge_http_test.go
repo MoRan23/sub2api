@@ -83,7 +83,7 @@ func TestMappedGPT55FreezesNonLiteAllHTTPPaths(t *testing.T) {
 				plan.PolicySnapshot = defaultOpenAICodexFingerprintPolicy(0)
 				plan.ProjectionMode = OpenAIOAuthIdentityProjectionPassthrough
 				plan.CredentialOwnerNamespace = openAIOutboundSessionIdentityNamespace(account)
-				_, err := gateway.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "test-token", body, len(body), "gpt-5.5", "", "", "", "", 1, func([]byte) error { return nil }, &plan)
+				_, err := gateway.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "test-token", body, len(body), "gpt-5.5", "", "", "", "", 1, nil, func([]byte) error { return nil }, &plan)
 				require.NoError(t, err)
 				require.False(t, plan.WireProfile.ToolNamespacesAllowed)
 			} else {

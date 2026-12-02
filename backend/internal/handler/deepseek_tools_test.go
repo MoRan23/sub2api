@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -284,4 +286,73 @@ func TestDeepSeekAlphaKeepsOriginalOpenAIUpstream(t *testing.T) {
 	urls, _, _ := upstream.snapshot()
 	require.Equal(t, []string{"https://api.openai.com/v1/alpha/search"}, urls)
 	require.Empty(t, records.logs)
+}
+
+func TestDeepSeekToolsSelectedAccountModeration(t *testing.T) {
+	for _, operation := range []string{"search", "fetch"} {
+		for _, excluded := range []bool{false, true} {
+			t.Run(operation+"/excluded="+strconv.FormatBool(excluded), func(t *testing.T) {
+				body := `{"query":"query","input":"risky-secret"}`
+				response := `{"results":[{"url":"https://example.com","snippet":"result"}]}`
+				if operation == "fetch" {
+					body = `{"url":"https://example.com","input":"risky-secret"}`
+					response = `{"content":"page"}`
+				}
+				upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusOK, response))
+				h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
+				h.contentModerationService, h.securityAuditCoordinator = newDeferredModerationTestSuite(t, nil)
+				if excluded {
+					account.ID = 101
+				}
+				c, recorder := newAstraProFailoverContext(t, body)
+				key, _ := middleware.GetAPIKeyFromContext(c)
+				key.UserID = key.User.ID
+				*key.GroupID = 7
+				key.Group.ID = 7
+				key.Group.Platform = service.PlatformDeepseek
+				c.Request.URL.Path = "/v1/tools/" + operation
+				h.deepSeekTool(c, operation)
+				urls, _, _ := upstream.snapshot()
+				if excluded {
+					require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+					require.Len(t, urls, 1)
+					require.Len(t, records.logs, 1)
+					return
+				}
+				require.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
+				require.Equal(t, "content_policy_violation", gjson.Get(recorder.Body.String(), "error.type").String())
+				require.Empty(t, urls)
+				require.Empty(t, records.logs)
+			})
+		}
+	}
+}
+
+func TestDeepSeekAlphaSharesDeferredModerationAcrossOperations(t *testing.T) {
+	responses := make([]*http.Response, 4)
+	for i := range responses {
+		responses[i] = deepSeekHandlerResponse(http.StatusOK, `{"results":[{"url":"https://example.com","title":"Title","snippet":"found"}]}`)
+	}
+	upstream := newAstraProCapturedUpstream(responses...)
+	h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
+	var moderationCalls atomic.Int32
+	h.contentModerationService, h.securityAuditCoordinator = newDeferredModerationTestSuite(t, &moderationCalls)
+	require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"deepseek-flash-cyber":"deepseek-flash-cyber"}}`), &account.Credentials))
+	c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","input":"safe question","commands":{"search_query":[{"q":"one"},{"q":"two"},{"q":"three"},{"q":"four"}]}}`)
+	key, _ := middleware.GetAPIKeyFromContext(c)
+	key.UserID = key.User.ID
+	*key.GroupID = 7
+	key.Group.ID = 7
+	key.Group.Platform = service.PlatformDeepseek
+	c.Request.URL.Path = "/v1/alpha/search"
+	h.AlphaSearch(c)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Equal(t, int64(4), gjson.Get(recorder.Body.String(), "results.#").Int())
+	require.Equal(t, int32(1), moderationCalls.Load())
+	pending, exists := c.Get(pendingAccountModerationContextKey)
+	require.True(t, exists)
+	require.True(t, pending.(*pendingAccountModeration).checkedNonExcl)
+	urls, _, _ := upstream.snapshot()
+	require.Len(t, urls, 4)
+	require.Len(t, records.logs, 4)
 }

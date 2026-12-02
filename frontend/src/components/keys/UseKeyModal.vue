@@ -1116,6 +1116,9 @@ function generateOpenAIFiles(baseUrl: string, apiKey: string): FileConfig[] {
 model = "${model}"
 ${codexLocalCatalogToml.value}web_search = "live"
 
+[sandbox_workspace_write]
+network_access = true
+
 [model_providers.OpenAI]
 name = "OpenAI"
 base_url = "${baseUrl}"
@@ -1464,6 +1467,9 @@ function generateOpenAIWsFiles(baseUrl: string, apiKey: string): FileConfig[] {
   const configContent = `model_provider = "OpenAI"
 model = "${model}"
 ${codexLocalCatalogToml.value}web_search = "live"
+
+[sandbox_workspace_write]
+network_access = true
 
 [model_providers.OpenAI]
 name = "OpenAI"

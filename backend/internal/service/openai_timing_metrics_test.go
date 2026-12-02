@@ -231,7 +231,7 @@ func TestOpenAITimingMetricsProtocolBridges(t *testing.T) {
 			c.Request.Header = cloneHeader(headers)
 			payload := []byte(`{"type":"response.create","model":"gpt-5.5","stream":true,"input":"hi"}`)
 			result, err = svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "test-key", payload, len(payload),
-				"gpt-5.5", "", "", "", "", 1, func([]byte) error { return nil })
+				"gpt-5.5", "", "", "", "", 1, nil, func([]byte) error { return nil })
 			require.NoError(t, err)
 			require.Equal(t, 2, result.Usage.InputTokens)
 			got, _ = openAITimingMetricsValues(upstream.lastReq.Header)

@@ -1224,7 +1224,9 @@ export default {
         searchEmpty: '未找到匹配账号',
         fallback: '选定账号全部不可用时调度备用目录来源',
         fallbackHint: '关闭时返回 503 / 上游错误；开启时按账号调度策略选择备用目录来源。OpenAI 已知模型的描述符仍优先使用官方目录。',
-        selectAtLeastOne: '开启固定账号后至少选择一个账号'
+        selectAtLeastOne: '开启固定账号后至少选择一个账号',
+        keepHiddenAutoModes: '保留上游隐藏的 Codex 自动模式',
+        keepHiddenAutoModesHint: '保留 codex-auto-review 等上游已在模型选择器中隐藏的自动模式，不再移除。Codex 将使用专用审查模型完成自动审批；上游清单没有其他改动时可沿用上游 ETag。默认关闭。'
       },
       compositeRoutes: {
         action: '路由',

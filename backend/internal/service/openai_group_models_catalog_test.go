@@ -427,3 +427,83 @@ func TestOpenAIGroupCatalogSourceRefreshUsesOverallDeadline(t *testing.T) {
 		require.NoError(t, result.Err)
 	}
 }
+
+func TestOpenAIGroupCatalogHiddenAutoModesRespectScopeAndRawDescriptor(t *testing.T) {
+	const raw = `{"slug":"codex-auto-balanced","visibility":"hide","shell_type":"shell_command","unknown":null,"model_messages":{"instructions_template":"source"}}`
+	live := catalogFixture(`{"models":[` + raw + `,{"slug":"codex-auto-visible","visibility":"list"}]}`)
+	empty := catalogFixture(`{"models":[]}`)
+	for _, tc := range []struct {
+		name       string
+		keep       bool
+		allowlist  []string
+		blocked    bool
+		fixed      bool
+		publicOnly bool
+		listed     bool
+		present    bool
+	}{
+		{name: "default disabled"},
+		{name: "enabled retains raw hidden", keep: true, present: true},
+		{name: "exact selection lists", keep: true, allowlist: []string{"codex-auto-balanced"}, listed: true, present: true},
+		{name: "allowlist excludes", keep: true, allowlist: []string{"gpt-6-sol"}},
+		{name: "account excludes", keep: true, blocked: true},
+		{name: "fixed source retains hidden", keep: true, fixed: true, present: true},
+		{name: "public fallback cannot add hidden", keep: true, publicOnly: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			group := &Group{ID: 1, Platform: PlatformOpenAI, CodexModelsManifestConfig: GroupCodexModelsManifestConfig{KeepHiddenAutoModes: tc.keep}, ModelAllowlist: GroupModelAllowlist{Enabled: len(tc.allowlist) > 0, Models: tc.allowlist}}
+			account := groupCatalogAccount(1, nil)
+			if tc.blocked {
+				account = groupCatalogAccount(1, map[string]any{"gpt-6-sol": "gpt-6-sol"})
+			}
+			var fixed []pinnedOpenAIModelsResult
+			official, public := live, empty
+			if tc.publicOnly {
+				official, public = live, live
+			}
+			if tc.fixed {
+				fixed = []pinnedOpenAIModelsResult{{account: &account, response: &OpenAIModelsResponse{Body: []byte(`{"data":[]}`), upstreamSourceBody: live.Body}}}
+				official = empty
+			}
+			response, _, err := buildOpenAIGroupModelsCatalog(group, []Account{account}, []Account{account}, fixed, official, public, "", true, nil)
+			require.NoError(t, err)
+			models := decodeCodexManifestModels(t, response.Body)
+			var found map[string]any
+			for _, model := range models {
+				require.NotEqual(t, "codex-auto-visible", model["slug"])
+				if model["slug"] == "codex-auto-balanced" {
+					found = model
+				}
+			}
+			if !tc.present {
+				require.Nil(t, found)
+				return
+			}
+			require.NotNil(t, found)
+			if tc.listed {
+				require.Equal(t, "list", found["visibility"])
+				return
+			}
+			expected := make(map[string]any)
+			require.NoError(t, json.Unmarshal([]byte(raw), &expected))
+			require.Equal(t, expected, found)
+		})
+	}
+}
+
+func TestOpenAIGroupCatalogCacheNotModifiedKeepsSourceAuthorization(t *testing.T) {
+	svc := &OpenAIGatewayService{}
+	group := &Group{ID: 1, Platform: PlatformOpenAI}
+	account := groupCatalogAccount(1, map[string]any{"gpt-6-sol": "gpt-6-sol"})
+	live := catalogFixture(`{"models":[{"slug":"gpt-6-sol"}]}`)
+	live.sourceScopes = []codexModelsETagSource{{ETag: `"source"`, Identity: codexModelsETagSourceIdentity(&account)}}
+	empty := catalogFixture(`{"models":[]}`)
+	first, _, err := svc.cachedOpenAIGroupModelsCatalog(context.Background(), group, []Account{account}, []Account{account}, nil, live, empty, "", "0.173.0", "version", true, &account)
+	require.NoError(t, err)
+	second, _, err := svc.cachedOpenAIGroupModelsCatalog(context.Background(), group, []Account{account}, []Account{account}, nil, live, empty, first.ETag, "0.173.0", "version", true, &account)
+	require.NoError(t, err)
+	require.True(t, second.NotModified)
+	require.Empty(t, second.Body)
+	require.Equal(t, first.sourceScopes, second.sourceScopes)
+	require.NotEmpty(t, first.Body)
+}

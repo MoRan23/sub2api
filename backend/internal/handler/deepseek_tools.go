@@ -30,6 +30,7 @@ type deepSeekToolRequest struct {
 	sessionID       string
 	inboundEndpoint string
 	log             *zap.Logger
+	moderation      *pendingAccountModeration
 }
 
 type deepSeekToolHTTPError struct {
@@ -126,8 +127,11 @@ func (h *OpenAIGatewayHandler) prepareDeepSeekToolRequest(c *gin.Context, body [
 		return nil, false
 	}
 	subscription, _ := middleware2.GetSubscriptionFromContext(c)
+	pending, _ := c.Get(pendingAccountModerationContextKey)
+	moderation, _ := pending.(*pendingAccountModeration)
 	return &deepSeekToolRequest{
-		handler: h, request: c.Request, apiKey: apiKey, subscription: subscription, concurrency: subject.Concurrency, model: model,
+		moderation: moderation,
+		handler:    h, request: c.Request, apiKey: apiKey, subscription: subscription, concurrency: subject.Concurrency, model: model,
 		searchPrice: apiKey.Group.GetDeepSeekSearchPricePer1K(), fetchPrice: apiKey.Group.GetDeepSeekFetchPricePer1K(),
 		multiplier: h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), subject.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier),
 		userAgent:  c.GetHeader("User-Agent"), clientIP: ip.GetClientIP(c), sessionID: service.ExtractClientSessionID(c), inboundEndpoint: GetInboundEndpoint(c), log: reqLog,
@@ -139,6 +143,9 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 	// Each Alpha callback has its own Gin keys, request context and reservation.
 	// These non-streaming helpers never access a response writer.
 	c := &gin.Context{Request: r.request.WithContext(ctx)}
+	if r.moderation != nil {
+		c.Set(pendingAccountModerationContextKey, r.moderation)
+	}
 	c.Set(string(middleware2.ContextKeyAPIKey), r.apiKey)
 	streamStarted := false
 	userRelease, err := h.concurrencyHelper.AcquireUserSlotWithWait(c, r.apiKey.UserID, r.concurrency, false, &streamStarted)
@@ -180,6 +187,12 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 				return nil, lastFailover
 			}
 			return nil, &deepSeekToolHTTPError{http.StatusServiceUnavailable, "No available DeepSeek tool accounts"}
+		}
+		if decision := checkSelectedAccountModeration(c, selection.Account.ID); decision != nil && !decision.AllowNextStage {
+			if release := selectionReleaseFunc(selection); release != nil {
+				release()
+			}
+			return nil, &accountModerationBlockedError{decision: decision}
 		}
 		var slotErr error
 		release, slot := h.acquireOpenAIAccountSlot(c, r.apiKey.GroupID, "", selection, false, &streamStarted, r.log, func(status int, _ string, _ string, message string) {
@@ -250,6 +263,11 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 }
 
 func (h *OpenAIGatewayHandler) writeDeepSeekToolError(c *gin.Context, err error) {
+	var moderation *accountModerationBlockedError
+	if errors.As(err, &moderation) {
+		h.openAISecurityAuditError(c, moderation.decision)
+		return
+	}
 	var upstream *service.UpstreamFailoverError
 	if errors.As(err, &upstream) {
 		h.handleFailoverExhausted(c, upstream, false)

@@ -11,31 +11,42 @@ import (
 	"strings"
 )
 
+var contextTagName = regexp.MustCompile(`^[A-Za-z0-9_]{1,128}$`)
+
 var selectedPageName = regexp.MustCompile(`^codex_apps_selected_page_part_([1-9][0-9]*)_of_([1-9][0-9]*)$`)
 
 // UntrustedOutput recognizes external context carried by Codex as a standalone
 // named output. Forwarding and audit extraction share this exact boundary.
 func UntrustedOutput(kind, namespace, name, output string, callID any, hasCallID bool) (string, bool) {
-	switch name {
-	case "browser_info", "terminal_info", "goal_objective", "untrusted_context", "ide_context", "untrusted_content", "proposed_plan":
-		if kind != "function_call_output" || namespace != "agent" || !ValidUntrustedContext(name, output) {
+	if kind != "function_call_output" || namespace != "agent" {
+		return "", false
+	}
+	if hasCallID {
+		id, ok := callID.(string)
+		if !ok || strings.TrimSpace(id) != "" {
 			return "", false
 		}
-		if hasCallID {
-			id, ok := callID.(string)
-			if !ok || strings.TrimSpace(id) != "" {
-				return "", false
-			}
-		}
-		return "<external_" + name + ">" + output + "</external_" + name + ">", true
-	default:
+	}
+	if name == "codex_apps_open_page" || selectedPageName.MatchString(name) {
 		return PageOutput(kind, namespace, name, output, callID, hasCallID)
 	}
+	switch name {
+	case "browser_info", "browser_tabs", "terminal_info", "goal_objective", "untrusted_context", "ide_context", "untrusted_content", "proposed_plan":
+		if !ValidUntrustedContext(name, output) {
+			return "", false
+		}
+		return "<external_" + name + ">" + output + "</external_" + name + ">", true
+	}
+	tag := "agent_context"
+	if contextTagName.MatchString(name) {
+		tag = name
+	}
+	return "<external_" + tag + ">" + output + "</external_" + tag + ">", true
 }
 
 func ValidUntrustedContext(name, output string) bool {
 	switch name {
-	case "browser_info", "terminal_info", "goal_objective", "untrusted_context", "ide_context":
+	case "browser_info", "browser_tabs", "terminal_info", "goal_objective", "untrusted_context", "ide_context":
 		return strings.TrimSpace(output) != ""
 	case "untrusted_content":
 		return true

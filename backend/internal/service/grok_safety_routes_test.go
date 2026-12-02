@@ -84,7 +84,7 @@ func TestGrokSafetyWSBridgeMultilineAndPerTurnIsolation(t *testing.T) {
 				"data: \"usage\":{\"input_tokens\":11,\"output_tokens\":3}}}\n\n"))}
 		var messages [][]byte
 		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "fixture-token", request, len(request), "grok-4.7", "", "", "", "", turn,
-			func(message []byte) error { messages = append(messages, bytes.Clone(message)); return nil })
+			nil, func(message []byte) error { messages = append(messages, bytes.Clone(message)); return nil })
 		require.ErrorIs(t, err, ErrGrokSafetyRejected)
 		require.NotNil(t, result.GrokSafetyRejection)
 		require.Equal(t, fee, result.GrokSafetyRejection.Fee)

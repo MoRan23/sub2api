@@ -188,13 +188,14 @@ func TestProxyResponsesWebSocketFromClient_MarksCyberPolicyBeforeEarlyReturn(t *
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name          string
-		upstreamEvent []byte
-		terminalEvent []byte
-		wantFailover  bool
-		wantClientMsg bool
-		wantInput     int
-		wantOutput    int
+		name            string
+		upstreamEvent   []byte
+		terminalEvent   []byte
+		wantFailover    bool
+		wantClientMsg   bool
+		wantClientEvent []byte
+		wantInput       int
+		wantOutput      int
 	}{
 		{
 			name:          "bare_policy_error_drains_terminal_usage",
@@ -202,6 +203,14 @@ func TestProxyResponsesWebSocketFromClient_MarksCyberPolicyBeforeEarlyReturn(t *
 			terminalEvent: []byte(`{"type":"response.failed","response":{"id":"resp_cyber_usage","error":{"code":"cyber_policy","message":"blocked by cyber policy"},"usage":{"input_tokens":19,"output_tokens":3,"input_tokens_details":{"cached_tokens":11}}}}`),
 			wantClientMsg: true,
 			wantInput:     19, wantOutput: 3,
+		},
+		{
+			name:            "policy_error_strips_safety_details_before_early_return",
+			upstreamEvent:   []byte(`{"type":"error","error":{"code":"cyber_policy","message":"blocked by cyber policy","misalignment":{"detailed_explanation":"private project summary"}},"usage":{"input_tokens":5,"output_tokens":1}}`),
+			wantClientEvent: []byte(`{"type":"error","error":{"code":"cyber_policy","message":"blocked by cyber policy"},"usage":{"input_tokens":5,"output_tokens":1}}`),
+			wantClientMsg:   true,
+			wantInput:       5,
+			wantOutput:      1,
 		},
 		{
 			name:          "error_policy_overrides_rate_limit",
@@ -307,7 +316,11 @@ func TestProxyResponsesWebSocketFromClient_MarksCyberPolicyBeforeEarlyReturn(t *
 				_, message, readErr := clientConn.Read(readCtx)
 				cancelRead()
 				require.NoError(t, readErr)
-				require.JSONEq(t, string(tt.upstreamEvent), string(message), "deliver the original structured refusal")
+				expected := tt.upstreamEvent
+				if tt.wantClientEvent != nil {
+					expected = tt.wantClientEvent
+				}
+				require.JSONEq(t, string(expected), string(message), "deliver the structured refusal without safety review details")
 			}
 			if tt.terminalEvent != nil {
 				readCtx, cancelRead := context.WithTimeout(context.Background(), 3*time.Second)

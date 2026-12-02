@@ -297,6 +297,7 @@ type OpenAIWSIngressHooks struct {
 	// including successful JSON rewrites of the handler-validated input.
 	InitialPayloadValidated bool
 	ValidateClientPayload   func(payload []byte) error
+	BridgeHistory           *ResponsesWSBridgeHistory
 	// ClientLifecycleContext is the request context before an ingress lease
 	// adds its independent cancellation signal. Downstream writes bind to it
 	// so shutdown and disconnect cancellation remain direct during lease loss.

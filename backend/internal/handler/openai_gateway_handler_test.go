@@ -1353,6 +1353,14 @@ func (r *contentModerationHandlerTestRepo) UpdateLogEmailSent(ctx context.Contex
 	return nil
 }
 
+func (r *contentModerationHandlerTestRepo) SearchModerationAccounts(context.Context, service.ContentModerationAccountSearchFilter) ([]service.ContentModerationExcludedAccount, error) {
+	return []service.ContentModerationExcludedAccount{}, nil
+}
+
+func (r *contentModerationHandlerTestRepo) ListModerationAccountsByIDs(context.Context, []int64) ([]service.ContentModerationExcludedAccount, error) {
+	return []service.ContentModerationExcludedAccount{}, nil
+}
+
 func TestOpenAIResponsesWebSocket_ContentModerationBlocksFirstFrame(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -1749,6 +1757,10 @@ func TestOpenAIChannelForwardModelForScheduler(t *testing.T) {
 }
 
 func TestShouldReportOpenAIWSProxyAccountFailure(t *testing.T) {
+	t.Run("bridge history capacity does not penalize account", func(t *testing.T) {
+		require.False(t, shouldReportOpenAIWSProxyAccountFailure(nil, service.NewResponsesWSBridgeHistoryCloseError()))
+	})
+
 	t.Run("network failures do not penalize account", func(t *testing.T) {
 		for _, err := range []error{
 			fmt.Errorf("read upstream: %w", io.ErrUnexpectedEOF),

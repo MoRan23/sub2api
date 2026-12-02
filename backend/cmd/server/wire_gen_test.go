@@ -99,12 +99,14 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // codexTelemetry
 		candyTestSvc,
 		nil, // attribution
+		nil, // qqNotifications
 		nil, // egressLocation
 		nil, // adminService
 		nil, // openAIOutboundSessionV1Cleanup
 		nil, // scheduledTestRunner
 		nil, // backupSvc
 		nil, // paymentOrderExpiry
+		nil, // subscriptionTopupMail
 		nil, // channelMonitorRunner
 		nil, // channelMonitorV2Aggregator
 		nil, // officialStatus
@@ -115,6 +117,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // auditLog
 		nil, // openAIAutoReset
 		nil, // promptAudit
+		service.NewContentModerationService(nil, nil, nil, nil, nil, nil, nil, nil),
 		nil, // pluginManager
 		nil, // usageExports
 	)

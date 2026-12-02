@@ -250,7 +250,7 @@ func TestOpenAIWSHTTPBridgeFailedWriterBoundsCleanup(t *testing.T) {
 		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(
 			context.Background(), c, passthroughLifecycleAccount(), "sk-test", payload, len(payload),
 			"gpt-5.1", "", "", "", "", 1,
-			func([]byte) error { close(wrote); return io.EOF },
+			nil, func([]byte) error { close(wrote); return io.EOF },
 		)
 		finished <- nativeControlTestSettlement{result: result, err: err}
 	}()

@@ -25,6 +25,7 @@ func extractContentModerationKeywordText(protocol string, body []byte) string {
 type moderationTextCollector struct {
 	filterReminders bool
 	keywordParts    *[]string
+	skipImages      bool
 }
 
 func extractContentModerationInput(protocol string, body []byte, filterReminders bool) ContentModerationInput {
@@ -39,11 +40,18 @@ func extractContentModerationInput(protocol string, body []byte, filterReminders
 // views in one pass: keywords include reminder text, semantic moderation does
 // not. Only the owned result may leave this synchronous borrowed-body reader.
 func extractContentModerationInputs(protocol string, body []byte) (ContentModerationInput, string) {
+	return extractContentModerationInputFast(protocol, body, true, true)
+}
+
+func extractContentModerationInputFast(protocol string, body []byte, includeKeywords, includeImages bool) (ContentModerationInput, string) {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return ContentModerationInput{}, ""
 	}
 	var keywords []string
-	collector := moderationTextCollector{filterReminders: true, keywordParts: &keywords}
+	collector := moderationTextCollector{filterReminders: true, skipImages: !includeImages}
+	if includeKeywords {
+		collector.keywordParts = &keywords
+	}
 	content := collector.extract(protocol, parseRawJSONView(body))
 	return content, strings.Clone(normalizeContentModerationText(strings.Join(keywords, "\n")))
 }
@@ -313,7 +321,9 @@ func (collector moderationTextCollector) collectLastGeminiContent(contents gjson
 	if arr := last.Get("parts"); arr.IsArray() {
 		arr.ForEach(func(_, part gjson.Result) bool {
 			collector.addModerationText(&candidate, part.Get("text").String())
-			addGeminiModerationImage(&candidateImages, part)
+			if !collector.skipImages {
+				addGeminiModerationImage(&candidateImages, part)
+			}
 			return true
 		})
 	}
@@ -371,33 +381,35 @@ func moderationObjectFields(object gjson.Result) map[string]gjson.Result {
 
 func (collector moderationTextCollector) collectContentObject(fields map[string]gjson.Result, parts *[]string, images *[]string) {
 	typ := strings.ToLower(strings.TrimSpace(fields["type"].String()))
-	imageURL := fields["image_url"]
-	imageURLChild := imageURL.Get("url").String()
-	if duplicate := fields["$duplicate:image_url"]; duplicate.Exists() {
-		imageURLChild = duplicate.Get("image_url.url").String()
+	if !collector.skipImages {
+		imageURL := fields["image_url"]
+		imageURLChild := imageURL.Get("url").String()
+		if duplicate := fields["$duplicate:image_url"]; duplicate.Exists() {
+			imageURLChild = duplicate.Get("image_url.url").String()
+		}
+		addModerationImage(images, imageURLChild)
+		addModerationImage(images, imageURL.String())
+		addModerationImage(images, fields["url"].String())
+		source := moderationObjectFields(fields["source"])
+		sourceURL := source["url"].String()
+		sourceData, data := source["data"].String(), fields["data"].String()
+		sourceMediaType, sourceMediaTypeCamel := source["media_type"].String(), source["mediaType"].String()
+		if duplicate := fields["$duplicate:source"]; duplicate.Exists() {
+			sourceURL = duplicate.Get("source.url").String()
+			sourceData = duplicate.Get("source.data").String()
+			sourceMediaType = duplicate.Get("source.media_type").String()
+			sourceMediaTypeCamel = duplicate.Get("source.mediaType").String()
+		}
+		addModerationImage(images, sourceURL)
+		addModerationImageData(images, sourceMediaType, sourceData)
+		addModerationImageData(images, sourceMediaTypeCamel, sourceData)
+		addModerationImageData(images, fields["media_type"].String(), data)
+		addModerationImageData(images, fields["mime_type"].String(), data)
+		addModerationImageData(images, fields["mimeType"].String(), data)
+		addModerationImage(images, sourceData)
+		addModerationImage(images, data)
+		addModerationImage(images, fields["base64"].String())
 	}
-	addModerationImage(images, imageURLChild)
-	addModerationImage(images, imageURL.String())
-	addModerationImage(images, fields["url"].String())
-	source := moderationObjectFields(fields["source"])
-	sourceURL := source["url"].String()
-	sourceData, data := source["data"].String(), fields["data"].String()
-	sourceMediaType, sourceMediaTypeCamel := source["media_type"].String(), source["mediaType"].String()
-	if duplicate := fields["$duplicate:source"]; duplicate.Exists() {
-		sourceURL = duplicate.Get("source.url").String()
-		sourceData = duplicate.Get("source.data").String()
-		sourceMediaType = duplicate.Get("source.media_type").String()
-		sourceMediaTypeCamel = duplicate.Get("source.mediaType").String()
-	}
-	addModerationImage(images, sourceURL)
-	addModerationImageData(images, sourceMediaType, sourceData)
-	addModerationImageData(images, sourceMediaTypeCamel, sourceData)
-	addModerationImageData(images, fields["media_type"].String(), data)
-	addModerationImageData(images, fields["mime_type"].String(), data)
-	addModerationImageData(images, fields["mimeType"].String(), data)
-	addModerationImage(images, sourceData)
-	addModerationImage(images, data)
-	addModerationImage(images, fields["base64"].String())
 	switch typ {
 	case "", "text", "input_text", "message":
 		if text := fields["text"]; text.Exists() {

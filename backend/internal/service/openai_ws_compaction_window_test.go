@@ -452,7 +452,7 @@ func TestOpenAIWSHTTPBridgeLocalCompactionRetryKeepsWindowAndCommitsOnce(t *test
 		"",
 		"",
 		1,
-		func(message []byte) error {
+		nil, func(message []byte) error {
 			delivered = append(delivered, append([]byte(nil), message...))
 			return nil
 		},
@@ -566,7 +566,7 @@ func TestOpenAIWSHTTPBridgeLocalCompactionClientDisconnectDoesNotCommit(t *testi
 		"",
 		"",
 		1,
-		func([]byte) error { return io.EOF },
+		nil, func([]byte) error { return io.EOF },
 		&plan,
 	)
 	require.NoError(t, err)

@@ -59,7 +59,7 @@ func TestPreparedPromptPageContextIsOwnedAndDoesNotBecomeUserIntent(t *testing.T
 	}
 }
 
-func TestPromptPageContextOnlyRecognizesStandaloneDesktopOutputs(t *testing.T) {
+func TestPromptContextOnlyRecognizesStandaloneAgentOutputs(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		change func(map[string]any)
@@ -70,7 +70,7 @@ func TestPromptPageContextOnlyRecognizesStandaloneDesktopOutputs(t *testing.T) {
 		{"tool result", func(item map[string]any) { item["call_id"] = "call_1" }, false},
 		{"null call ID", func(item map[string]any) { item["call_id"] = nil }, false},
 		{"other namespace", func(item map[string]any) { item["namespace"] = "other" }, false},
-		{"unknown name", func(item map[string]any) { item["name"] = "other_page" }, false},
+		{"unknown standalone context", func(item map[string]any) { item["name"] = "other_page" }, true},
 		{"missing page ID", func(item map[string]any) { item["output"] = `{"text":"orchid"}` }, false},
 		{"duplicate snapshot key", func(item map[string]any) { item["output"] = `{"page_id":"one","page_id":"two","text":"orchid"}` }, false},
 		{"multipart", func(item map[string]any) {
@@ -98,7 +98,7 @@ func TestPreparedPromptAdditionalContextIsOwnedAndNotUserIntent(t *testing.T) {
 		CombinationPolicies: []CombinationPolicy{{ID: "garden", Name: "garden", Enabled: true, TopicRules: []string{"orchid"}, IntentRules: []string{"prune"}}},
 	}, true, prefixEncryptor{})
 	require.NoError(t, err)
-	for _, name := range []string{"browser_info", "terminal_info", "goal_objective", "untrusted_context"} {
+	for _, name := range []string{"browser_info", "terminal_info", "goal_objective", "untrusted_context", "other_page", "unknown</external>"} {
 		for _, user := range []string{"prune it", "read context", ""} {
 			t.Run(name+"/"+user, func(t *testing.T) {
 				items := []any{}

@@ -310,7 +310,7 @@ func TestCodex0165WSHTTPBridgePreservesNativeAbsenceAndStreamOptions(t *testing.
 		payload, err := sjson.SetBytes(body, "prompt_cache_key", "intermediate-cache")
 		require.NoError(t, err)
 		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "oauth-token", payload, len(payload),
-			"gpt-6.1-sol", "", "", "", "", 1, func([]byte) error { return nil }, &plan)
+			"gpt-6.1-sol", "", "", "", "", 1, nil, func([]byte) error { return nil }, &plan)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())

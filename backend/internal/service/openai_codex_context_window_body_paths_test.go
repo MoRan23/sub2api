@@ -159,7 +159,7 @@ func TestOpenAICodexContextWindowBodyPathsWSHTTPBridge(t *testing.T) {
 	c, _ := newOpenAIIdentityPathContext(t, "/v1/responses", body, 922)
 	c.Request.Method = http.MethodGet
 	frames := 0
-	result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, func([]byte) error { frames++; return nil })
+	result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, nil, func([]byte) error { frames++; return nil })
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Positive(t, frames)

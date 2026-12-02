@@ -270,6 +270,34 @@
               </div>
             </div>
 
+            <div
+              v-if="excludedAccountsCount > 0"
+              data-test="excluded-accounts-overview"
+              class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900/30 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <Icon name="shield" size="sm" class="flex-shrink-0 text-gray-400" />
+                <span class="font-medium">{{ t('admin.riskControl.excludedAccounts.title') }}</span>
+                <span class="truncate text-gray-500 dark:text-gray-400">{{ excludedAccountsSummary }}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="acc in excludedAccountPreviewItems"
+                  :key="acc.id"
+                  class="inline-flex max-w-[200px] items-center gap-1 truncate rounded-md bg-white px-2 py-1 text-xs text-gray-600 shadow-sm dark:bg-dark-800 dark:text-gray-300"
+                >
+                  <span class="font-mono text-gray-400">#{{ acc.id }}</span>
+                  <span class="truncate">{{ acc.name }}</span>
+                </span>
+                <span
+                  v-if="hiddenExcludedAccountCount > 0"
+                  class="inline-flex rounded-md bg-white px-2 py-1 text-xs text-gray-500 shadow-sm dark:bg-dark-800 dark:text-gray-400"
+                >
+                  +{{ hiddenExcludedAccountCount }}
+                </span>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
               <Select v-model="filters.result" :options="resultOptions" @change="reloadLogsFromFirstPage" />
               <Select v-model="filters.group_id" :options="groupFilterOptions" @change="reloadLogsFromFirstPage" />
@@ -840,6 +868,11 @@
                 />
               </div>
             </div>
+            <RiskControlExcludedAccountsSelector
+              v-model="configForm.excluded_accounts"
+              :all-groups="configForm.all_groups"
+              :group-ids="configForm.group_ids"
+            />
           </div>
 
           <div v-else-if="activeSettingsTab === 'runtime'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1231,6 +1264,7 @@ import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
+import RiskControlExcludedAccountsSelector from '@/components/admin/RiskControlExcludedAccountsSelector.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import AdminUserMultiSelect from '@/views/admin/settings/AdminUserMultiSelect.vue'
 import { adminAPI } from '@/api/admin'
@@ -1238,6 +1272,7 @@ import type {
   ContentModerationAPIKeyLoad,
   ContentModerationAPIKeyStatus,
   ContentModerationConfig,
+  ContentModerationExcludedAccount,
   ContentModerationLog,
   ContentModerationModelFilter,
   ContentModerationModelFilterType,
@@ -1354,6 +1389,7 @@ const configForm = reactive({
   all_groups: true,
   group_ids: [] as number[],
   content_moderation_whitelist_user_ids: [] as number[],
+  excluded_accounts: [] as ContentModerationExcludedAccount[],
   record_non_hits: false,
   worker_count: 4,
   queue_size: 32768,
@@ -1588,6 +1624,20 @@ const modelFilterSummary = computed(() => {
 const modelFilterPreviewModels = computed(() => configForm.model_filter_models.slice(0, 6))
 
 const hiddenModelFilterModelCount = computed(() => Math.max(0, configForm.model_filter_models.length - modelFilterPreviewModels.value.length))
+
+const excludedAccountsCount = computed(() => configForm.excluded_accounts.length)
+
+const excludedAccountsSummary = computed(() =>
+  excludedAccountsCount.value > 0
+    ? t('admin.riskControl.excludedAccounts.summaryCount', { count: excludedAccountsCount.value })
+    : t('admin.riskControl.excludedAccounts.summaryNone')
+)
+
+const excludedAccountPreviewItems = computed(() => configForm.excluded_accounts.slice(0, 6))
+
+const hiddenExcludedAccountCount = computed(() =>
+  Math.max(0, configForm.excluded_accounts.length - excludedAccountPreviewItems.value.length)
+)
 
 const filteredGroups = computed(() => {
   const keyword = groupSearch.value.trim().toLowerCase()
@@ -1886,6 +1936,7 @@ function applyConfig(config: ContentModerationConfig) {
   configForm.content_moderation_whitelist_user_ids = Array.isArray(config.content_moderation_whitelist_user_ids)
     ? [...config.content_moderation_whitelist_user_ids]
     : []
+  configForm.excluded_accounts = config.excluded_accounts.map((item) => ({ ...item }))
   configForm.record_non_hits = config.record_non_hits
   configForm.worker_count = config.worker_count || 4
   configForm.queue_size = config.queue_size || 32768
@@ -1987,6 +2038,7 @@ async function saveConfig() {
       all_groups: configForm.all_groups,
       group_ids: configForm.all_groups ? [] : [...configForm.group_ids],
       content_moderation_whitelist_user_ids: [...configForm.content_moderation_whitelist_user_ids],
+      excluded_account_ids: configForm.excluded_accounts.map((item) => item.id),
       record_non_hits: configForm.record_non_hits,
       clear_api_key: configForm.clear_api_key,
       worker_count: Number(configForm.worker_count) || 4,

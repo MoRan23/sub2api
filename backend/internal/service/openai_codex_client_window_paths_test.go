@@ -89,7 +89,7 @@ func codexClientWindowPathBuild(t *testing.T, transport string, svc *OpenAIGatew
 		c.Request.Method = http.MethodGet
 		upstream.resp = openAICompatSSECompletedResponse("resp_client_window_bridge", "gpt-5.4")
 		frames := 0
-		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, func([]byte) error { frames++; return nil })
+		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, nil, func([]byte) error { frames++; return nil })
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Positive(t, frames)
@@ -219,7 +219,7 @@ func TestOpenAICodexClientWindowPathsSameWSConnectionFrames(t *testing.T) {
 				if transport == "websocket_http_bridge" {
 					upstream.resp = openAICompatSSECompletedResponse("resp_client_window_same_connection", "gpt-5.4")
 					delivered := 0
-					result, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, func([]byte) error { delivered++; return nil }, &plan)
+					result, err := svc.proxyOpenAIWSHTTPBridgeTurn(c.Request.Context(), c, account, "oauth-token", body, len(body), "gpt-5.4", "", "", "", "", 1, nil, func([]byte) error { delivered++; return nil }, &plan)
 					require.NoError(t, err)
 					require.NotNil(t, result)
 					require.Positive(t, delivered)

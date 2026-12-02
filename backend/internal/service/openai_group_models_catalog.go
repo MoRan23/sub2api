@@ -285,15 +285,39 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 		}
 		ids = filtered
 	}
+	// Hidden automatic modes come only from authorized live source catalogs.
+	// Keep their descriptor untouched so internal clients see upstream capability
+	// fields, while the group and account filters still control membership.
+	hiddenAuto := make(map[string]json.RawMessage)
+	if codex && group.CodexModelsManifestConfig.KeepHiddenAutoModes {
+		liveEntries := make(map[string]json.RawMessage)
+		if official != public {
+			maps.Copy(liveEntries, officialByID)
+		}
+		maps.Copy(liveEntries, fixedByID)
+		hiddenIDs := make([]string, 0)
+		for id, raw := range liveEntries {
+			if strings.HasPrefix(id, codexAutoModelPrefix) && codexModelHidden(raw) && openAIGroupCatalogCanRoute(group, accounts, id) {
+				hiddenAuto[id] = raw
+				hiddenIDs = append(hiddenIDs, id)
+			}
+		}
+		sort.Strings(hiddenIDs)
+		ids = append(ids, hiddenIDs...)
+	}
 	ids = uniqueOpenAIGroupCatalogIDs(ids)
 	if group.ModelAllowlistEnabled() {
 		ids = group.ModelAllowlist.FilterForListing(ids)
 	}
 	ids = filterRetiredOpenAIModelIDs(accounts, ids)
-	// Automatic internal models have the same explicit opt-in rule in both
-	// representations. Media remain visible only in the standard API catalog.
+	// Hidden auto modes are retained only for the opted-in Codex representation.
+	// Other auto modes still require an explicit model selection.
 	filteredIDs := make([]string, 0, len(ids))
 	for _, id := range ids {
+		if hiddenAuto[id] != nil {
+			filteredIDs = append(filteredIDs, id)
+			continue
+		}
 		if !codex && isCodexDedicatedMediaModel(id) {
 			filteredIDs = append(filteredIDs, id)
 		} else if len(FilterCodexModelIDsForGroup([]string{id}, group)) != 0 {
@@ -306,6 +330,10 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	unknownIDs := make([]string, 0)
 	descriptors := make(map[string]json.RawMessage, len(ids))
 	for _, id := range ids {
+		if raw := hiddenAuto[id]; raw != nil && !(group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, id)) {
+			descriptors[id] = raw
+			continue
+		}
 		target := openAIGroupCatalogMetadataTarget(group, accounts, id)
 		if fixedMetadata[id] != nil {
 			// Fill a partial native entry from its own official model, not the
@@ -386,6 +414,12 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 		}
 	}
 	response := &OpenAIModelsResponse{Body: body, ETag: codexModelsManifestBodyETag(body)}
+	response.sourceETags = append(response.sourceETags, official.upstreamCatalogETags()...)
+	response.sourceScopes = append(response.sourceScopes, official.sourceScopes...)
+	for _, result := range fixed {
+		response.sourceETags = append(response.sourceETags, result.response.upstreamCatalogETags()...)
+		response.sourceScopes = append(response.sourceScopes, result.response.sourceScopes...)
+	}
 	if codexModelsManifestETagMatches(ifNoneMatch, response.ETag) {
 		response.Body = nil
 		response.NotModified = true
@@ -518,6 +552,9 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 		sourceID = publicID
 	}
 	fields["shell_type"] = json.RawMessage(`"unified_exec"`)
+	if explicitlyConfigured && strings.HasPrefix(publicID, codexAutoModelPrefix) {
+		fields["visibility"] = json.RawMessage(`"list"`)
+	}
 	if !audioInput {
 		var modalities []string
 		if json.Unmarshal(fields["input_modalities"], &modalities) == nil && stringSliceContains(modalities, "audio") {

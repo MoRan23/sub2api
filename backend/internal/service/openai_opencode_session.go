@@ -84,6 +84,9 @@ func maySendOpenCodeSessionHeader(account *Account) bool {
 	if account == nil || account.Type != AccountTypeAPIKey {
 		return false
 	}
+	if account.IsOpenAIApiKey() && account.getExtraBool(OpenAIChatSessionIDExtraKey) {
+		return true
+	}
 	if account.IsOpenCodeGoPlan() {
 		return true
 	}

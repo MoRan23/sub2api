@@ -75,6 +75,8 @@ type Request struct {
 	EnforcementID        string
 	EnforcementStartedAt time.Time
 	RequestID            string
+	AccountID            int64
+	SkipLegacy           bool
 	UserID               int64
 	Username             string
 	UserEmail            string

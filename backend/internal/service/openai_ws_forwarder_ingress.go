@@ -565,6 +565,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	writeClientMessage := func(message []byte) error {
 		writeCtx, cancel := newOpenAIWSDownstreamWriteContext(ctx, hooks, s.openAIWSWriteTimeout())
 		defer cancel()
+		message, _ = stripOpenAISafetyReviewDetailsForClient(message)
+		message = rewriteCodexResponseMetadataModelsETagForClient(c, account, message)
 		return clientConn.Write(writeCtx, coderws.MessageText, message)
 	}
 
@@ -680,6 +682,12 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		// is resolved again for each turn below so an in-connection model switch
 		// cannot reuse another model's upstream cache identity.
 		grokCacheSeedPayload := firstPayload.payloadRaw
+		history := openAIWSLegacyBridgeHistory{budget: &ResponsesWSBridgeHistory{}}
+		if hooks != nil && hooks.BridgeHistory != nil {
+			history.budget = hooks.BridgeHistory
+		}
+		defer history.close()
+		historyLost := false
 		var bridgeReplayInput []json.RawMessage
 		bridgeReplayInputExists := false
 		var bridgeAccountFailoverInput []json.RawMessage
@@ -738,6 +746,18 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if c != nil && sessionHash != "" {
 				c.Set(openAIWSIngressSessionHashContextKey, sessionHash)
 			}
+			toolOutputCoverage := AnalyzeToolCallOutputContextCoverageBytes(currentBridgePayload.payloadRaw)
+			needsBridgeReplay := currentBridgePayload.previousResponseID != "" ||
+				(toolOutputCoverage.HasFunctionCallOutput && !toolOutputCoverage.ContextCoversAllCallIDs)
+			if needsBridgeReplay && historyLost {
+				return NewResponsesWSBridgeHistoryCloseError()
+			}
+			if !needsBridgeReplay {
+				bridgeReplayInput, bridgeAccountFailoverInput = nil, nil
+				bridgeReplayInputExists, bridgeAccountFailoverInputExists = false, false
+				bridgeTimezoneReplay.Trim()
+				history.resize(0)
+			}
 			bridgeCurrentItems, bridgeCurrentItemsExist, extractErr := bridgeTimezoneReplay.Record(
 				currentBridgePayload.payloadRaw, currentBridgePayload.timezoneState)
 			if extractErr != nil {
@@ -764,24 +784,34 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			bridgePayloadRaw := currentBridgePayload.payloadRaw
 			bridgePayloadBytes := currentBridgePayload.payloadBytes
-			toolOutputCoverage := AnalyzeToolCallOutputContextCoverageBytes(currentBridgePayload.payloadRaw)
-			needsBridgeReplay := currentBridgePayload.previousResponseID != "" ||
-				(toolOutputCoverage.HasFunctionCallOutput && !toolOutputCoverage.ContextCoversAllCallIDs)
-			// 一次解析当前 input，正常 replay 与 account-failover 两份序列共享同一批正文。
-			turnReplayInput, turnReplayInputExists := buildOpenAIWSReplayInputSequenceFromItems(
-				bridgeReplayInput,
-				bridgeReplayInputExists,
-				bridgeCurrentItems,
-				bridgeCurrentItemsExist,
-				needsBridgeReplay,
-			)
-			turnAccountFailoverInput, turnAccountFailoverInputExists := buildOpenAIWSReplayInputSequenceFromItems(
-				bridgeAccountFailoverInput,
-				bridgeAccountFailoverInputExists,
-				bridgeCurrentItems,
-				bridgeCurrentItemsExist,
-				needsBridgeReplay,
-			)
+			var turnReplayInput, turnAccountFailoverInput []json.RawMessage
+			var turnReplayInputExists, turnAccountFailoverInputExists bool
+			cacheTurn := ResponsesWSBridgeReplayInputFits(currentBridgePayload.payloadRaw, ResponsesWSBridgeHistoryLimit)
+			if !cacheTurn {
+				history.budget.LogLimit(openAIWSLegacyBridgeHistoryPath, "connection")
+			}
+			if cacheTurn {
+				cacheTurn = history.reserve(ResponsesWSBridgeReplayItemsBytes(bridgeCurrentItems))
+				if cacheTurn {
+					items := bridgeTimezoneReplay.CloneRetainedItems(bridgeCurrentItems)
+					turnReplayInput, turnReplayInputExists = buildOpenAIWSReplayInputSequenceFromItems(
+						bridgeReplayInput, bridgeReplayInputExists, items, bridgeCurrentItemsExist, needsBridgeReplay,
+					)
+					turnAccountFailoverInput, turnAccountFailoverInputExists = buildOpenAIWSReplayInputSequenceFromItems(
+						bridgeAccountFailoverInput, bridgeAccountFailoverInputExists, items, bridgeCurrentItemsExist, needsBridgeReplay,
+					)
+					cacheTurn = history.resize(ResponsesWSBridgeReplayUnionBytes(turnReplayInput, turnAccountFailoverInput))
+				}
+			}
+			if !cacheTurn {
+				if needsBridgeReplay {
+					return NewResponsesWSBridgeHistoryCloseError()
+				}
+				turnReplayInput, turnReplayInputExists = nil, false
+				history.resize(0)
+				// Keep standalone failover input only for this turn, outside retained history.
+				turnAccountFailoverInput, turnAccountFailoverInputExists = bridgeCurrentItems, bridgeCurrentItemsExist
+			}
 			if needsBridgeReplay && turnReplayInputExists {
 				projectedInput, replayState, projected := bridgeTimezoneReplay.ProjectReplay(
 					currentBridgePayload.payloadRaw, turnReplayInput, openAIWSTimezoneTarget(currentBridgePayload.timezoneState), currentBridgePayload.timezoneState)
@@ -823,6 +853,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				}
 			}
 			bridgeTurnCtx := nativeControl.beginBridge(withOpenAIServiceTierPolicySnapshot(ctx, account, currentBridgePayload.serviceTierPolicy))
+			collector := &openAIWSToolCallReplayCollector{
+				all:      openAIWSReplayOutput{reserve: history.reserve},
+				reserve:  history.reserve,
+				disabled: !cacheTurn,
+			}
 			result, bridgeErr := s.proxyOpenAIWSHTTPBridgeTurn(
 				bridgeTurnCtx,
 				c,
@@ -836,6 +871,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				currentBridgePayload.imageInputSize,
 				grokCacheIdentity,
 				turn,
+				collector,
 				writeClientMessage,
 				bridgeIdentityPlan,
 			)
@@ -890,26 +926,33 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if result == nil {
 				return errors.New("websocket http bridge turn result is nil")
 			}
-			bridgeTimezoneReplay.Commit(turnReplayInput)
-			bridgeTimezoneReplay.Commit(turnAccountFailoverInput)
-			// turnReplayInput/turnAccountFailoverInput 可能共享同一头数组（转移自
-			// bridgeCurrentItems），保存历史必须经 combine 新建头，禁止就地 append。
-			bridgeReplayInput = turnReplayInput
-			bridgeReplayInputExists = turnReplayInputExists
-			if result.wsReplayInputExists {
-				bridgeReplayInput = combineOpenAIWSReplayItems(bridgeReplayInput, result.wsReplayInput)
-				bridgeReplayInputExists = true
+			historyLost = !cacheTurn || collector.overflow
+			if !historyLost {
+				bridgeTimezoneReplay.Commit(turnReplayInput)
+				bridgeTimezoneReplay.Commit(turnAccountFailoverInput)
+				bridgeReplayInput = turnReplayInput
+				bridgeReplayInputExists = turnReplayInputExists
+				if result.wsReplayInputExists {
+					bridgeReplayInput = combineOpenAIWSReplayItems(bridgeReplayInput, result.wsReplayInput)
+					bridgeReplayInputExists = true
+				}
+				bridgeAccountFailoverInput = turnAccountFailoverInput
+				bridgeAccountFailoverInputExists = turnAccountFailoverInputExists
+				if len(result.wsAccountFailoverReplayInput) > 0 {
+					bridgeAccountFailoverInput = combineOpenAIWSReplayItems(bridgeAccountFailoverInput, result.wsAccountFailoverReplayInput)
+					bridgeAccountFailoverInputExists = true
+				}
+				historyLost = !history.resize(ResponsesWSBridgeReplayUnionBytes(bridgeReplayInput, bridgeAccountFailoverInput))
 			}
-			bridgeAccountFailoverInput = turnAccountFailoverInput
-			bridgeAccountFailoverInputExists = turnAccountFailoverInputExists
-			if len(result.wsAccountFailoverReplayInput) > 0 {
-				bridgeAccountFailoverInput = combineOpenAIWSReplayItems(
-					bridgeAccountFailoverInput,
-					result.wsAccountFailoverReplayInput,
-				)
-				bridgeAccountFailoverInputExists = true
+			if historyLost {
+				bridgeReplayInput, bridgeAccountFailoverInput = nil, nil
+				bridgeReplayInputExists, bridgeAccountFailoverInputExists = false, false
+				history.resize(0)
 			}
 			bridgeTimezoneReplay.Trim(bridgeReplayInput, bridgeAccountFailoverInput)
+			// Expanded projections are attempt-local; retain only the bounded neutral history.
+			SetRequestTimezoneState(c, currentBridgePayload.timezoneState)
+			history.budget.LogSize(openAIWSLegacyBridgeHistoryPath)
 			turnState = s.applyOpenAIWSHTTPBridgeDeliveredTurnState(c, account, turnState, result, bridgeIdentityPlan)
 			responseID := strings.TrimSpace(result.RequestID)
 			if responseID != "" && stateStore != nil {
@@ -1219,16 +1262,29 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		if daybreakErr != nil {
 			return nil, wrapOpenAIWSIngressTurnError("write_upstream_daybreak", daybreakErr, false)
 		}
-		payloadBytes = len(payload)
-		CaptureFinalOpenAIReasoningEffort(ctx, payload)
+		upstreamPayload := payload
+		if account.UsesOpenAICodexProtocol() {
+			// 与 HTTP 路径 applyCodexOAuthTransform 对齐：codex 后端只收列表形式的 input，
+			// 字符串会被以 "Input must be a list" 拒绝。只改发往原生上游 WS 的副本，
+			// 会话内保存的客户端载荷（跨轮前缀比对、http_bridge 路径）保持原样。
+			listPayload, converted, inputErr := normalizeOpenAIWSCodexStringInput(payload)
+			if inputErr != nil {
+				return nil, wrapOpenAIWSIngressTurnError("normalize_input", inputErr, false)
+			}
+			if converted {
+				upstreamPayload = listPayload
+			}
+		}
+		payloadBytes = len(upstreamPayload)
+		CaptureFinalOpenAIReasoningEffort(ctx, upstreamPayload)
 		responseEvidence := beginOpenAIResponseEvidence(c, gjson.GetBytes(payload, "model").String())
 		observeOpenAIResponseEvidenceHeaders(responseEvidence, lease.ClaimResponseEvidenceHeaders(), "connection")
 		timezoneState, _ := RequestTimezoneStateFromContext(c)
-		recordFrameObservation := s.freezeFingerprintObservationWSFrameWithTierPolicy(c, account, timezoneState, payload, lease.FingerprintObservationHeaders(), openAIWSObservationFramePlan(account, &pinnedIdentityPlan), serviceTierPolicy, daybreakDecision)
+		recordFrameObservation := s.freezeFingerprintObservationWSFrameWithTierPolicy(c, account, timezoneState, upstreamPayload, lease.FingerprintObservationHeaders(), openAIWSObservationFramePlan(account, &pinnedIdentityPlan), serviceTierPolicy, daybreakDecision)
 		recordOpenAICodexGuardianSourceThread(pinnedIdentityPlan, nil, payload)
-		telemetry = s.beginCodexTelemetryWS(withCodexTelemetryGatewayContext(ctx, c, account, fmt.Sprintf("ws:%d", turn), &pinnedIdentityPlan), account, lease.FingerprintObservationHeaders(), baseAcquireReq.Headers, payload)
+		telemetry = s.beginCodexTelemetryWS(withCodexTelemetryGatewayContext(ctx, c, account, fmt.Sprintf("ws:%d", turn), &pinnedIdentityPlan), account, lease.FingerprintObservationHeaders(), baseAcquireReq.Headers, upstreamPayload)
 		telemetryWriteStarted := time.Now()
-		telemetryWriteErr := lease.WriteJSONWithContextTimeout(turnReadCtx, json.RawMessage(payload), s.openAIWSWriteTimeout())
+		telemetryWriteErr := lease.WriteJSONWithContextTimeout(turnReadCtx, json.RawMessage(upstreamPayload), s.openAIWSWriteTimeout())
 		telemetry.sent(telemetryWriteStarted, time.Now(), telemetryWriteErr)
 		if err := telemetryWriteErr; err != nil {
 			telemetry.writeFailed()
@@ -1516,6 +1572,9 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				if eventType == "error" || eventType == "response.failed" {
 					if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(clientMessage); changed {
 						clientMessage = rewritten
+					}
+					if stripped, ok := stripOpenAISafetyReviewDetailsForClient(clientMessage); ok {
+						clientMessage = stripped
 					}
 				}
 				if err := writeClientMessage(clientMessage); err != nil {

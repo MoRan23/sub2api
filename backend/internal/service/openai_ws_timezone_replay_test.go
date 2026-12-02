@@ -296,3 +296,36 @@ func TestOpenAIWSTimezoneReplayTrimPreservesCacheUnionWithoutAuthorizingCopies(t
 	require.Empty(t, untracked.Conversions)
 	require.JSONEq(t, string(result[0]), string(unchanged[0]))
 }
+
+func TestOpenAIWSTimezoneReplayRetainedClonePreservesFrozenSource(t *testing.T) {
+	ledger := newOpenAIWSTimezoneReplayLedger()
+	body := timezoneWSBody(timezoneWSEnvironment)
+	projected, state := prepareTimezoneReplayTestState(t, body, time.Date(2026, 1, 2, 7, 59, 0, 0, time.UTC), openAIRequestSearchLocation())
+	items, exists, err := ledger.Record(projected, state)
+	require.NoError(t, err)
+	require.True(t, exists)
+	history := openAIWSLegacyBridgeHistory{budget: &ResponsesWSBridgeHistory{}}
+	defer history.close()
+	require.True(t, history.reserve(ResponsesWSBridgeReplayItemsBytes(items)))
+	cloned := ledger.CloneRetainedItems(items)
+	require.Equal(t, items, cloned)
+	require.True(t, openAIWSTimezoneReplayIdentity(items[0]) != openAIWSTimezoneReplayIdentity(cloned[0]))
+	ledger.Trim(cloned)
+	_, originalRetained := ledger.items[openAIWSTimezoneReplayIdentity(items[0])]
+	require.False(t, originalRetained)
+
+	first, _, ok := ledger.ProjectReplay(projected, cloned, openAIRequestSearchLocation(), state)
+	require.True(t, ok)
+	ledger.Commit(first)
+	ledger.Trim(cloned)
+	require.Empty(t, ledger.projectedItems, "completed projections must not retain expanded frame buffers")
+	result, _, ok := ledger.ProjectReplay(projected, cloned, timezoneReplayTestTokyo(), state)
+	require.True(t, ok)
+	text := gjson.GetBytes(result[0], "content.0.text").String()
+	require.Contains(t, text, "<timezone>Asia/Tokyo</timezone>")
+	require.Contains(t, text, "<current_date>2026-01-01</current_date>")
+
+	ledger.Trim()
+	require.Empty(t, ledger.items)
+	require.Empty(t, ledger.projectedItems)
+}

@@ -104,7 +104,10 @@ func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Contex
 	}
 	cached := value.(*OpenAIModelsResponse)
 	if codexModelsManifestETagMatches(ifNoneMatch, cached.ETag) {
-		return &OpenAIModelsResponse{ETag: cached.ETag, NotModified: true}, selected, nil
+		response := *cached
+		response.Body = nil
+		response.NotModified = true
+		return &response, selected, nil
 	}
 	// A response wrapper is caller-owned. The encoded bytes are immutable and are
 	// written directly by the handlers; do not clone the complete JSON for a hit.

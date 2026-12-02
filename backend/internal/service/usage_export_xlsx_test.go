@@ -61,8 +61,8 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		require.Contains(t, sheet, `_x0000__x005F_x000A_`)
 		require.Contains(t, sheet, `<c r="C2"><v>123</v></c>`)
 		require.Contains(t, sheet, `<c r="D2"><v>4.5</v></c>`)
-		require.Contains(t, sheet, `<c r="AP2" t="inlineStr">`)
-		require.Contains(t, sheet, `<autoFilter ref="A1:AP2"/>`)
+		require.Contains(t, sheet, `<c r="AR2" t="inlineStr">`)
+		require.Contains(t, sheet, `<autoFilter ref="A1:AR2"/>`)
 		require.NotContains(t, sheet, `<f>`)
 		require.Error(t, writer.WriteRow(row))
 	}
@@ -102,18 +102,18 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	}
 	row := usageExportRow(log, UsageExportSpec{Language: "en", Timezone: "Asia/Tokyo"})
 	require.Len(t, row, usageExportColumnCount)
-	require.Len(t, row, 42)
+	require.Len(t, row, 44)
 	require.Equal(t, "Username", usageExportHeaders("en")[2])
 	require.Equal(t, "用户名", usageExportHeaders("zh")[2])
 	require.Equal(t, "2026-11-16T01:02:03.0000004Z", row[0])
 	require.Equal(t, []any{"user@example.invalid", "Alice", "key", "account"}, row[1:5])
 	require.Equal(t, []any{"public", "mapped", "actual-model", "Yes", "Max", "XHigh", "group"}, row[5:12])
 	require.Equal(t, []any{1, 2, 3, 4}, row[15:19])
-	require.Equal(t, []any{"0.000001", "0.000002", "0.000003", "0.000005"}, row[19:23])
-	require.Equal(t, []any{"0.000", "0.000", "1.000000", "0.700000", "0.200000"}, row[23:28])
-	require.Equal(t, firstToken, row[28])
-	require.Equal(t, "", row[29])
-	require.Equal(t, []any{"0.50000000", "0.20000000", "up-client"}, row[35:38])
+	require.Equal(t, []any{0.0000012, 0.0000023, 0.0, 0.0, 0.0000034, 0.0000045}, row[19:25])
+	require.Equal(t, []any{"0.000", "0.000", "1.000000", "0.700000", "0.200000"}, row[25:30])
+	require.Equal(t, firstToken, row[30])
+	require.Equal(t, "", row[31])
+	require.Equal(t, []any{"0.50000000", "0.20000000", "up-client"}, row[37:40])
 	log.GrokSafetyRejection = nil
 	log.AccountStatsCost = nil
 	log.AccountRateMultiplier = nil
@@ -126,8 +126,8 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	require.Equal(t, "-", row[9])
 	require.Equal(t, "-", row[10])
 	require.Equal(t, "流式", row[14])
-	require.Equal(t, "1.000000", row[27])
-	for _, cell := range row[34:] {
+	require.Equal(t, "1.000000", row[29])
+	for _, cell := range row[36:] {
 		require.Equal(t, "", cell)
 	}
 }
@@ -137,17 +137,52 @@ func TestUsageExportDeepSeekToolDetails(t *testing.T) {
 		log := &UsageLog{TotalCost: 0.005, ActualCost: 0.0025,
 			DeepSeekToolUsage: &DeepSeekToolUsage{CallID: "private-call", Operation: operation, Count: 1, PricePer1K: 5, RateMultiplier: 0.5}}
 		row := usageExportRow(log, UsageExportSpec{Language: "en"})
-		require.Equal(t, operation, row[38])
-		require.Equal(t, "1", row[39])
-		require.Equal(t, "5.00000000", row[40])
-		require.Equal(t, "0.50000000", row[41])
-		require.Equal(t, "0.002500", row[26])
+		require.Equal(t, operation, row[40])
+		require.Equal(t, "1", row[41])
+		require.Equal(t, "5.00000000", row[42])
+		require.Equal(t, "0.50000000", row[43])
+		require.Equal(t, "0.002500", row[28])
 		require.NotContains(t, row, "private-call")
 		log.DeepSeekToolUsage.PricePer1K = 0
 		log.DeepSeekToolUsage.RateMultiplier = 0
 		row = usageExportRow(log, UsageExportSpec{Language: "zh"})
-		require.Equal(t, "0.00000000", row[40])
-		require.Equal(t, "0.00000000", row[41])
+		require.Equal(t, "0.00000000", row[42])
+		require.Equal(t, "0.00000000", row[43])
+	}
+}
+
+func TestUsageExportNumericCostComponents(t *testing.T) {
+	logs := []*UsageLog{
+		{InputCost: 0.001, ImageInputCost: 0.020, ImageOutputCost: 0.120, TotalCost: 0.141},
+		{OutputCost: 0.003, CacheReadCost: 0.002, CacheCreationCost: 0.004, TotalCost: 0.009},
+	}
+	for _, language := range []string{"en", "zh"} {
+		var output bytes.Buffer
+		writer, err := newUsageXLSX(&output, language)
+		require.NoError(t, err)
+		for _, log := range logs {
+			require.NoError(t, writer.WriteRow(usageExportRow(log, UsageExportSpec{Language: language})))
+		}
+		require.NoError(t, writer.Close())
+		var sheet struct {
+			Rows []struct {
+				Cells []struct {
+					Reference string `xml:"r,attr"`
+					Type      string `xml:"t,attr"`
+					Value     string `xml:"v"`
+				} `xml:"c"`
+			} `xml:"sheetData>row"`
+		}
+		require.NoError(t, xml.Unmarshal(usageWorkbookSheet(t, output.Bytes()), &sheet))
+		require.Len(t, sheet.Rows, 3)
+		want := [][]string{{"0.001", "0", "0.02", "0.12", "0", "0"}, {"0", "0.003", "0", "0", "0.002", "0.004"}}
+		for i, costs := range want {
+			for j, cost := range costs {
+				cell := sheet.Rows[i+1].Cells[j+19]
+				require.Empty(t, cell.Type, cell.Reference)
+				require.Equal(t, cost, cell.Value, cell.Reference)
+			}
+		}
 	}
 }
 

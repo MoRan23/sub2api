@@ -1,18 +1,17 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/codexcontext"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 // Codex injects external context as standalone outputs, without a model tool call.
 // Use the legacy user-message representation for HTTP Responses interoperability.
 func normalizeCodexUntrustedContext(body []byte) ([]byte, bool) {
-	if !mayContainCodexCallOutputCandidate(body,
-		"codex_apps_open_page", "codex_apps_selected_page_part_",
-		"browser_info", "terminal_info", "goal_objective", "untrusted_context", "untrusted_content", "ide_context", "proposed_plan",
-	) || !hasUniqueJSONMembers(body) {
+	if !mayContainCodexAgentContext(body) || !hasUniqueJSONMembers(body) {
 		return body, false
 	}
 	var request map[string]json.RawMessage
@@ -87,4 +86,12 @@ func validCodexPageContext(name, output string) bool {
 
 func validCodexPageSnapshot(text string) bool {
 	return codexcontext.ValidPageSnapshot(text)
+}
+
+func mayContainCodexAgentContext(body []byte) bool {
+	if !service.JSONMayEscapePlainASCII(body) &&
+		(!bytes.Contains(body, []byte("function_call_output")) || !bytes.Contains(body, []byte("agent"))) {
+		return false
+	}
+	return service.ResponsesInputHasAgentFunctionCallOutput(body)
 }

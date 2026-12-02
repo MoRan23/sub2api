@@ -106,7 +106,7 @@ func TestOpenAI166GuardianTransportHTTP(t *testing.T) {
 			var frames [][]byte
 			if transport == "ws_to_http" {
 				payload := []byte(`{"type":"response.create","model":"gpt-5.5","input":"hello"}`)
-				result, err = svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "sk-test", payload, len(payload), "gpt-5.5", "", "", "", "", 1, func(frame []byte) error {
+				result, err = svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "sk-test", payload, len(payload), "gpt-5.5", "", "", "", "", 1, nil, func(frame []byte) error {
 					frames = append(frames, append([]byte(nil), frame...))
 					return nil
 				})

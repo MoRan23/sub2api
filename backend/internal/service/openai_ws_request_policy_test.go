@@ -468,7 +468,7 @@ func TestOpenAIWSRequestPolicyHTTPV2MapAndBridge(t *testing.T) {
 			map[string]any{"role": "assistant", "content": "retained"}, map[string]any{"role": "user", "content": gjson.GetBytes(prepared, "input.0.content.0.text").String()},
 		}})
 		require.NoError(t, err)
-		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "test", replay, len(replay), "gpt-5.1", "", "", "", "", 1, func([]byte) error { return nil })
+		result, err := svc.proxyOpenAIWSHTTPBridgeTurn(context.Background(), c, account, "test", replay, len(replay), "gpt-5.1", "", "", "", "", 1, nil, func([]byte) error { return nil })
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		require.Equal(t, "retained", gjson.GetBytes(upstream.lastBody, "input.0.content").String())
