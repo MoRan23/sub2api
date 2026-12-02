@@ -78,7 +78,7 @@ var instructionsGPT51 string
 var instructionsGPT52 string
 
 // Mainstream templates below match model_messages.instructions_template in
-// openai/codex codex-rs/models-manager/models.json at rust-v0.172.0. The three GPT-5.6
+// openai/codex codex-rs/models-manager/models.json at rust-v0.173.0. The three GPT-5.6
 // variants and codex-auto-review share one template. GPT-6.1 Terra explicitly
 // shares Astra's identical main template; its other policies remain independent.
 // Daybreak keeps its existing local templates.
@@ -106,8 +106,8 @@ var instructionsDaybreakBlue string
 //go:embed instructions_daybreak_red.txt
 var instructionsDaybreakRed string
 
-// Complete descriptors from the 2026-11-17 Codex catalog (client 0.169.0),
-// with instruction templates synced to rust-v0.172.0.
+// Complete descriptors from openai/codex rust-v0.173.0, with the existing
+// available_access_programs, Sol audio declaration, and compatibility extensions preserved.
 // They describe models, not the selected account's authorization.
 //
 //go:embed codex_gpt62_sol.json
@@ -133,8 +133,8 @@ func codexInstructionsTemplate(metadata []byte) string {
 }
 
 // CodexGPT61SolMetadata is the complete official descriptor from openai/codex
-// e742db9f7ba98e63e502b310857d49d047888518, codex-rs/models-manager/models.json.
-// Its instruction template is synced to rust-v0.172.0 and decoded once below.
+// rust-v0.173.0, codex-rs/models-manager/models.json.
+// Its instruction template is decoded once below.
 //
 //go:embed codex_gpt61_sol.json
 var CodexGPT61SolMetadata []byte

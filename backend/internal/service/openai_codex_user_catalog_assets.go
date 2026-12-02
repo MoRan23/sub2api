@@ -3,12 +3,11 @@ package service
 import (
 	_ "embed"
 	"encoding/json"
-
-	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// Complete offline fallback for the public catalog, from openai/codex commit
-// 126a0ee92ed2c5e73cd8a8f7e37563e8527552d7, models-manager/models.json.
+// Complete offline fallback from openai/codex rust-v0.173.0,
+// codex-rs/models-manager/models.json, retaining the local Daybreak descriptors
+// and GPT-6.2 Sol audio declaration.
 // Unlike the legacy synthesis defaults, this preserves every official field,
 // including instructions and explicit nulls. It is metadata, not account access
 // evidence, and must never be observed by the OAuth capability cache.
@@ -16,7 +15,7 @@ import (
 //go:embed openai_codex_official_catalog.json
 var bundledOfficialCodexCatalogBaseJSON []byte
 
-// Merge newly published full descriptors once, retaining the raw JSON fields.
+// Index the complete bundled descriptors once, retaining the raw JSON fields.
 // The immutable index also covers a model missing from a successful older public
 // snapshot. Neither these bytes nor their tiers are account capability evidence.
 var bundledOfficialCodexCatalogJSON, bundledOfficialCodexDescriptors = loadBundledOfficialCodexCatalog()
@@ -30,7 +29,7 @@ func loadBundledOfficialCodexCatalog() ([]byte, map[string]json.RawMessage) {
 	if err := json.Unmarshal(catalog["models"], &models); err != nil {
 		panic("invalid bundled official Codex models")
 	}
-	models = append(models, openai.CodexGPT62SolMetadata, openai.CodexGPT62AstraMetadata)
+
 	index := make(map[string]json.RawMessage, len(models))
 	for _, raw := range models {
 		var model struct {

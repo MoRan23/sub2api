@@ -7,9 +7,9 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// Bundled metadata from openai/codex at e742db9f7ba98e63e502b310857d49d047888518
-// (Codex 0.165.0), codex-rs/models-manager/models.json. Only the main
-// model_messages.instructions_template is omitted: pkg/openai embeds those
+// Bundled metadata from openai/codex rust-v0.173.0, with the existing local
+// Daybreak descriptors preserved. Main instructions (instructions_template and
+// the compatibility base_instructions copy) are omitted: pkg/openai embeds them
 // separately for both catalog generation and requests without instructions.
 //
 //go:embed openai_codex_model_defaults.json
@@ -24,14 +24,14 @@ func loadBundledCodexModelDefaults() map[string]json.RawMessage {
 	if err := json.Unmarshal(bundledCodexModelDefaultsJSON, &catalog); err != nil {
 		panic("invalid bundled Codex model defaults")
 	}
-	catalog.Models = append(catalog.Models, openai.CodexGPT62SolMetadata, openai.CodexGPT62AstraMetadata)
+
 	models := make(map[string]json.RawMessage, len(catalog.Models))
 	for _, raw := range catalog.Models {
 		var model struct {
 			Slug string `json:"slug"`
 		}
-		if err := json.Unmarshal(raw, &model); err != nil || model.Slug == "" {
-			panic("invalid bundled Codex model entry")
+		if err := json.Unmarshal(raw, &model); err != nil || model.Slug == "" || models[model.Slug] != nil {
+			panic("invalid or duplicate bundled Codex model entry")
 		}
 		models[model.Slug] = raw
 	}

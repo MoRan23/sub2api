@@ -153,7 +153,7 @@ func TestBundledCodexModelDefaultsKnownAliasesOnly(t *testing.T) {
 	}
 }
 
-func TestBundledCodexModelDefaults0165MessageFields(t *testing.T) {
+func TestBundledCodexModelDefaults0173MessageFields(t *testing.T) {
 	var catalog struct {
 		Models []struct {
 			Slug          string                     `json:"slug"`
@@ -161,7 +161,7 @@ func TestBundledCodexModelDefaults0165MessageFields(t *testing.T) {
 		} `json:"models"`
 	}
 	require.NoError(t, json.Unmarshal(bundledCodexModelDefaultsJSON, &catalog))
-	require.Len(t, catalog.Models, 12)
+	require.Len(t, catalog.Models, 14)
 	seen := make(map[string]bool)
 	for _, model := range catalog.Models {
 		require.False(t, seen[model.Slug], "duplicate catalog model %s", model.Slug)
@@ -169,16 +169,20 @@ func TestBundledCodexModelDefaults0165MessageFields(t *testing.T) {
 		require.NotContains(t, model.ModelMessages, "instructions_template")
 		body, err := BuildCodexModelsManifest([]string{model.Slug})
 		require.NoError(t, err)
-		messages, ok := decodeCodexManifestModels(t, body)[0]["model_messages"].(map[string]any)
-		require.True(t, ok)
-		if model.Slug == "gpt-6.1-terra" {
-			require.JSONEq(t, "null", string(model.ModelMessages["instructions_variables"]))
-			require.Contains(t, messages, "instructions_variables")
-			require.Nil(t, messages["instructions_variables"])
-		} else {
-			require.NotContains(t, model.ModelMessages, "instructions_variables")
-			require.NotContains(t, messages, "instructions_variables")
+		var built struct {
+			Models []struct {
+				Messages map[string]json.RawMessage `json:"model_messages"`
+			} `json:"models"`
 		}
+		require.NoError(t, json.Unmarshal(body, &built))
+		require.Len(t, built.Models, 1)
+		variables, present := model.ModelMessages["instructions_variables"]
+		if !present {
+			require.NotContains(t, built.Models[0].Messages, "instructions_variables")
+			continue
+		}
+		require.JSONEq(t, "null", string(variables))
+		require.JSONEq(t, string(variables), string(built.Models[0].Messages["instructions_variables"]))
 	}
 }
 

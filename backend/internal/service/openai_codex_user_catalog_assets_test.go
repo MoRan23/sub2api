@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/stretchr/testify/require"
 )
 
@@ -13,7 +14,9 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 		Models []map[string]json.RawMessage `json:"models"`
 	}
 	require.NoError(t, json.Unmarshal(bundledOfficialCodexCatalogJSON, &catalog))
-	require.NotEmpty(t, catalog.Models)
+	require.Len(t, catalog.Models, 14)
+	require.Len(t, bundledOfficialCodexDescriptors, 14)
+	require.Len(t, bundledCodexModelDefaults, 14)
 	seen := make(map[string]bool, len(catalog.Models))
 	for _, model := range catalog.Models {
 		var slug string
@@ -27,9 +30,13 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 		require.NoError(t, json.Unmarshal(messages["instructions_template"], &instructions))
 		require.NotEmpty(t, instructions, "complete instructions for %s", slug)
 	}
-	require.True(t, seen["gpt-6.1-terra"])
-	require.True(t, seen["gpt-6.2-sol"])
-	require.True(t, seen["gpt-6.2-astra"])
+	for _, slug := range []string{
+		"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra",
+		"gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+		"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5", "codex-auto-review",
+	} {
+		require.True(t, seen[slug], "missing model %s", slug)
+	}
 }
 
 func TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *testing.T) {
@@ -119,5 +126,108 @@ func TestUserCatalogCyberDescriptorsPreserveDeclaredCapabilities(t *testing.T) {
 	for _, unknown := range []string{"gpt-6", "gpt-6-cyber-custom", "gpt-5.6-cyber-preview"} {
 		_, ok := codexUserModelDescriptorOverride(unknown)
 		require.False(t, ok)
+	}
+}
+
+func TestUserCatalog0173ResourcesStayConsistent(t *testing.T) {
+	for slug, raw := range bundledOfficialCodexDescriptors {
+		t.Run(slug, func(t *testing.T) {
+			var full, defaults map[string]json.RawMessage
+			require.NoError(t, json.Unmarshal(raw, &full))
+			require.NoError(t, json.Unmarshal(bundledCodexModelDefaults[slug], &defaults))
+			var messages map[string]json.RawMessage
+			require.NoError(t, json.Unmarshal(full["model_messages"], &messages))
+			var instructions string
+			require.NoError(t, json.Unmarshal(messages["instructions_template"], &instructions))
+			require.Equal(t, openai.CodexBaseInstructionsForModel(slug), instructions)
+			if base, present := full["base_instructions"]; present {
+				var compatibilityInstructions string
+				require.NoError(t, json.Unmarshal(base, &compatibilityInstructions))
+				require.Equal(t, instructions, compatibilityInstructions)
+			}
+
+			delete(messages, "instructions_template")
+			delete(full, "base_instructions")
+			encodedMessages, err := json.Marshal(messages)
+			require.NoError(t, err)
+			full["model_messages"] = encodedMessages
+			require.Len(t, defaults, len(full))
+			for field, value := range full {
+				require.JSONEq(t, string(value), string(defaults[field]), "slim catalog must preserve %s", field)
+			}
+		})
+	}
+	for slug, resource := range map[string][]byte{
+		"gpt-6.1-sol": openai.CodexGPT61SolMetadata, "gpt-6.1-terra": openai.CodexGPT61TerraMetadata,
+		"gpt-6.2-sol": openai.CodexGPT62SolMetadata, "gpt-6.2-astra": openai.CodexGPT62AstraMetadata,
+	} {
+		require.JSONEq(t, string(resource), string(bundledOfficialCodexDescriptors[slug]), slug)
+	}
+}
+
+func TestUserCatalog0173SubpromptsAndNulls(t *testing.T) {
+	for _, tc := range []struct {
+		slug, channel, confirmation string
+	}{
+		{"gpt-6.2-sol", "analysis", "This is required even if the user has pre-approved the action."},
+		{"gpt-6.2-astra", "commentary", "Approval covers retries, alternate flows for that action"},
+	} {
+		var descriptor struct {
+			Messages struct {
+				MultiAgent struct {
+					Role map[string]string `json:"role"`
+					Mode json.RawMessage   `json:"mode"`
+				} `json:"multi_agent"`
+				ConfirmationPolicies map[string]string `json:"confirmation_policies"`
+				Variables            json.RawMessage   `json:"instructions_variables"`
+				Permissions          json.RawMessage   `json:"permissions"`
+			} `json:"model_messages"`
+			AccessPrograms map[string]json.RawMessage `json:"available_access_programs"`
+			CodeModeTools  json.RawMessage            `json:"multi_agent_tools_in_code_mode"`
+		}
+		require.NoError(t, json.Unmarshal(bundledOfficialCodexDescriptors[tc.slug], &descriptor))
+		require.Contains(t, descriptor.Messages.MultiAgent.Role["root"], "messages in the "+tc.channel+" channel")
+		require.Contains(t, descriptor.Messages.MultiAgent.Role["subagent"], "messages in the "+tc.channel+" channel")
+		require.JSONEq(t, "null", string(descriptor.Messages.MultiAgent.Mode))
+		require.JSONEq(t, "null", string(descriptor.Messages.Variables))
+		require.JSONEq(t, "null", string(descriptor.Messages.Permissions))
+		require.JSONEq(t, "null", string(descriptor.CodeModeTools))
+		require.JSONEq(t, `["standard"]`, string(descriptor.AccessPrograms["cyber"]))
+		require.JSONEq(t, `"unavailable_for_model"`, string(descriptor.AccessPrograms["daybreak_availability"]))
+		for _, name := range []string{"browser_use", "computer_use"} {
+			require.Contains(t, descriptor.Messages.ConfirmationPolicies[name], "# Computer/Browser Use Confirmation Policy")
+			require.Contains(t, descriptor.Messages.ConfirmationPolicies[name], tc.confirmation)
+		}
+	}
+}
+
+func TestUserCatalogDaybreakRetainsLocalContract(t *testing.T) {
+	for _, tc := range []struct {
+		slug, name, effort string
+		context, max       int
+		apps               bool
+	}{
+		{"gpt-daybreak-blue-latest", "Daybreak Blue", "low", 272000, 872000, true},
+		{"gpt-daybreak-red-latest", "Daybreak Red", "medium", 372000, 372000, false},
+	} {
+		var descriptor struct {
+			Name       string `json:"display_name"`
+			Visibility string `json:"visibility"`
+			Specialty  string `json:"model_specialty"`
+			Effort     string `json:"default_reasoning_level"`
+			Context    int    `json:"context_window"`
+			Max        int    `json:"max_context_window"`
+			Apps       bool   `json:"include_apps_usage_instructions"`
+			Plugins    bool   `json:"include_plugin_usage_instructions"`
+		}
+		require.NoError(t, json.Unmarshal(bundledOfficialCodexDescriptors[tc.slug], &descriptor))
+		require.Equal(t, tc.name, descriptor.Name)
+		require.Equal(t, "hide", descriptor.Visibility)
+		require.Equal(t, "cyber", descriptor.Specialty)
+		require.Equal(t, tc.effort, descriptor.Effort)
+		require.Equal(t, tc.context, descriptor.Context)
+		require.Equal(t, tc.max, descriptor.Max)
+		require.Equal(t, tc.apps, descriptor.Apps)
+		require.Equal(t, tc.apps, descriptor.Plugins)
 	}
 }
