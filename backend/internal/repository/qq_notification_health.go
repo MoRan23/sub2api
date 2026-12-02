@@ -30,8 +30,8 @@ func qqAuthorizationIdentitySQL(account, credential string) string {
 	 'agent_runtime_id',` + account + `.credentials->'agent_runtime_id') ELSE '{}'::jsonb END`
 }
 
-// Read completed and pending jobs in one live snapshot. Skipped tests do not
-// expire the last effective verdict; a newer failure or changed authorization does.
+// Read completed and pending jobs in one live snapshot. Only passed/mismatch
+// establish a verdict; incomplete, failed or abnormal probes do not replace it.
 // A test may finish after the worker's timestamp while it waits for the lock.
 var qqOAuthHealthSQL = `
 WITH members AS MATERIALIZED (
@@ -52,7 +52,7 @@ WITH members AS MATERIALIZED (
  CROSS JOIN LATERAL (
   (SELECT j.status,j.authorization_digest,COALESCE((j.snapshot->>'version')::integer,0) AS version
    FROM model_attribution_jobs j WHERE j.account_id=a.id AND j.finished_at IS NOT NULL
-    AND j.status IN ('passed','mismatch','failed','abnormal')
+    AND j.status IN ('passed','mismatch')
     AND COALESCE(j.result->>'action','') NOT LIKE 'stale%'
    ORDER BY j.finished_at DESC,j.id DESC LIMIT 1)
   UNION ALL

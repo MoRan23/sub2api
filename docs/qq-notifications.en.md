@@ -13,7 +13,7 @@ Account creation, editing, and bulk editing support the following `extra` fields
 | `openai_short_term_enabled` | Boolean, default `false` | Disabled means a long-term account |
 | `openai_expected_expires_at` | Optional RFC3339 timestamp or `null` | Expected expiry of a short-term account |
 
-The form uses the browser's local time; the API normalizes stored timestamps to UTC. An account can be marked short-term without an expected expiry. Until a time is supplied, expiry notices and expiry-based deletion do not apply. Disabling short-term mode preserves the timestamp for reuse; explicitly sending `null` clears it.
+The form displays and selects the browser's local time to the minute. Editing the time clears seconds and milliseconds; the API normalizes stored timestamps to UTC. Opening the form leaves existing timestamps unchanged. An account can be marked short-term without an expected expiry. Until a time is supplied, expiry notices and expiry-based deletion do not apply. Disabling short-term mode preserves the timestamp for reuse; explicitly sending `null` clears it.
 
 Partial updates preserve omitted fields. Stale background snapshots cannot overwrite the administrator's latest settings. Imports and bulk updates use the same validation. These fields are rejected for other platforms, account types, and shadow accounts. Duplicating OAuth accounts remains unsupported.
 
@@ -77,7 +77,7 @@ An account qualifies only if it:
 - Meets existing authorization, hard-expiry, rate-limit, overload, temporary scheduling, and authorization-refresh requirements.
 - Has its own latest valid completed test marked passed, matching its current authorization; a pass does not expire after 15 minutes.
 
-Valid results include passed, mismatch, execution failure, and abnormal. A newer mismatch or error replaces an older pass. Cancelled, skipped, and unfinished jobs do not become the latest valid result. An available account whose latest valid result passed still prevents shortage alerts after repeated skipped tests. Execution errors remain distinct from attribution mismatches. Shadows use their own test records and also require usable parent authorization; results are not inherited between accounts. Momentary concurrency saturation does not establish a shortage.
+Valid results include only passed and mismatch. A newer mismatch replaces an older pass. Execution failures, abnormal results, cancelled, skipped, and unfinished jobs do not replace that verdict. An available account whose latest valid result passed still prevents shortage alerts after repeated inconclusive tests. History cleanup preserves the same effective verdict. Accounts with persisted error status or disabled scheduling remain unavailable. Shadows use their own test records and also require usable parent authorization; results are not inherited between accounts. Momentary concurrency saturation does not establish a shortage.
 
 If no account qualifies but an otherwise available, scheduling-enabled OAuth account has a queued, running, or retry-wait attribution test, the shortage alert waits for that result. The job must match the current authorization, and a running job must have a valid lease. Tests on scheduling-disabled, errored, unauthorized, or otherwise unavailable accounts do not suppress alerts. Waiting groups are rechecked every 30 seconds: a valid pass restores health; otherwise an alert is generated after testing ends.
 

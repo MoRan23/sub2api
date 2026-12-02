@@ -7,7 +7,7 @@
     <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.openai.shortTermHint') }}</p>
     <label v-if="modelValue.enabled" class="block">
       <span class="input-label">{{ t('admin.accounts.openai.expectedExpiry') }}</span>
-      <input v-model="localExpiry" type="datetime-local" step="0.001" class="input w-full" data-testid="short-term-expiry" />
+      <input v-model="localExpiry" type="datetime-local" step="60" class="input w-full" data-testid="short-term-expiry" />
       <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.openai.expectedExpiryHint') }}</span>
     </label>
   </div>
@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 import type { OpenAIShortTermSettings } from './openaiShortTermSettings'
 
 const props = defineProps<{ modelValue: OpenAIShortTermSettings }>()
@@ -27,17 +28,17 @@ function setEnabled(event: Event) {
 const localExpiry = computed({
   get: () => {
     if (!props.modelValue.expectedExpiresAt) return ''
-    const date = new Date(props.modelValue.expectedExpiresAt)
-    if (!Number.isFinite(date.getTime())) return ''
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, -1)
+    return formatDateTimeLocalInput(new Date(props.modelValue.expectedExpiresAt).getTime() / 1000)
   },
   set: (value: string) => {
     if (!value) {
       emit('update:modelValue', { ...props.modelValue, expectedExpiresAt: null })
       return
     }
-    const date = new Date(value)
-    if (!Number.isFinite(date.getTime())) return
+    const timestamp = parseDateTimeLocalInput(value)
+    if (timestamp === null) return
+    const date = new Date(timestamp * 1000)
+    date.setSeconds(0, 0)
     emit('update:modelValue', { ...props.modelValue, expectedExpiresAt: date.toISOString() })
   }
 })

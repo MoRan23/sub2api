@@ -128,3 +128,31 @@ go build -p 1 -o "$BUILD_OUTPUT" ./cmd/server
 每个唯一账号仍使用现有索引读取最新有效记录，普通请求未增加查询或正文复制。未修改前端，未运行前端或全仓库套件，未调用真实模型、发送 QQ 消息、部署或修改生产配置。原有 17 份未跟踪排查文件保留。
 
 English: the 15-minute QQ pass expiry was removed. Skipped/cancelled jobs preserve the latest effective verdict, while newer failures and current authorization/availability checks still apply. OAuth history pruning retains one older non-stale effective result. The focused repository race suite, including retention regressions, and the backend build passed against isolated PostgreSQL/Redis. No production change or live message/model call was made.
+
+## 2026-12-02：异常保留有效判定与过期时间精度
+
+基线 `b6ef923bf`，分支 `codex/qq-preserve-effective-verdict`。本次修正上一节中“执行失败、异常覆盖旧通过”的规则：缺号检查及 OAuth 历史保留只认 `passed/mismatch`，异常、执行失败、跳过、取消不覆盖最近有效结论。真实不通过仍覆盖旧通过；当前账号错误、关闭调度和授权变化仍排除账号。发送前复核采用相同判断，取消已排队的误报。API Key 的历史保留规则保持不变。
+
+短期账号过期时间组件改为分钟步长，复用本地时间格式化与解析方法。既有时间仅缩短显示，不因打开表单或关闭短期开关被改写；用户修改时间后秒和毫秒归零。
+
+只新增回归测试时，原实现明确复现异常覆盖通过、历史清理丢失通过及发送前误报三类问题。修复后使用 Go 1.27.4、`GOEXPERIMENT=greenteagc,jsonv2`、`GOTOOLCHAIN=local`、`GOMAXPROCS=2`、`CI=1`，在隔离 PostgreSQL/Redis 执行：
+
+```bash
+go test -p 1 -tags=integration ./internal/repository -run '^TestQQ(Health|PendingHealth)|^TestChannelMonitorV2OverviewAttributionPruningPreservesHistoryIntegration$' -count=1 -v
+```
+
+12 个顶层测试及 20 个子用例全部通过，无跳过，用时 8.837 秒。工具链曾出现一次 `internal/saferio` 瞬时读取失败，确认文件存在后以原命令复跑通过，未修改工具链。
+
+前端执行：
+
+```bash
+pnpm exec vitest run src/components/account/__tests__/openaiShortTermSettings.spec.ts src/components/account/__tests__/EditAccountModal.spec.ts src/components/account/__tests__/CreateAccountModal.spec.ts -t 'short-term|short term|expiry'
+pnpm exec eslint src/components/account/OpenAIShortTermSettings.vue src/components/account/__tests__/openaiShortTermSettings.spec.ts
+NODE_OPTIONS=--max-old-space-size=8192 pnpm run typecheck
+```
+
+11 项定向测试、lint、类型检查通过；224 项无关测试由名称筛选排除。覆盖本地时区分钟显示、已有值不被重写、修改后保存、清空及创建/编辑账号行为。独立只读复核确认 failed/abnormal 代表执行失败或无法形成判定，缺号事件没有绕过健康查询的独立生成路径。
+
+本次为两处 SQL 判定及时间输入修改，未重复执行全仓库、race 或生产构建；未发送真实 QQ 消息、调用模型或部署。原有 17 份未跟踪排查文件保留。
+
+English: QQ health and OAuth retention now use only passed/mismatch as effective verdicts. Inconclusive probes preserve the previous verdict, while real account availability and authorization checks still apply. Pending false alerts are cancelled by the same delivery recheck. Expiry inputs display and edit local minutes without rewriting untouched timestamps. Isolated database tests (12 top-level cases plus 20 subcases), 11 focused frontend tests, lint and type checking passed. No deployment or live messages were performed.

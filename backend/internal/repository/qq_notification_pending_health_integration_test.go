@@ -54,7 +54,7 @@ func TestQQPendingHealthRechecksAfterCompletion(t *testing.T) {
 			require.NoError(t, err)
 			qqCheckGroup(t, r, group, now)
 			require.Equal(t, "healthy", qqPendingHealthState(t, group), "an old valid pass takes priority over pending work")
-			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET status='failed' WHERE id=$1`, previous.ID)
+			_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET status='mismatch' WHERE id=$1`, previous.ID)
 			require.NoError(t, err)
 			qqCheckGroup(t, r, group, now)
 			require.Equal(t, "checking", qqPendingHealthState(t, group))
@@ -202,7 +202,7 @@ func TestQQPendingHealthDeliveryRechecksAndDefersSameOutage(t *testing.T) {
 	}
 }
 
-func TestQQPendingHealthDeliveryRechecksOldPassAfterSkippedRuns(t *testing.T) {
+func TestQQPendingHealthDeliveryRechecksOldPassAfterNonVerdictRuns(t *testing.T) {
 	ctx := context.Background()
 	r, _, a, group := qqFixture(t)
 	now := time.Now().UTC()
@@ -217,9 +217,9 @@ func TestQQPendingHealthDeliveryRechecksOldPassAfterSkippedRuns(t *testing.T) {
 	passed := attributionRun(t, attribution, a.ID, "passed")
 	_, err = integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, passed.ID, now.Add(-21*time.Minute))
 	require.NoError(t, err)
-	for i, status := range []string{"skipped", "cancelled", "skipped"} {
+	for i, status := range []string{"skipped", "cancelled", "failed", "abnormal"} {
 		job := attributionRun(t, attribution, a.ID, status)
-		_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, job.ID, now.Add(time.Duration(i-3)*5*time.Minute))
+		_, err := integrationDB.Exec(`UPDATE model_attribution_jobs SET finished_at=$2 WHERE id=$1`, job.ID, now.Add(time.Duration(i-4)*5*time.Minute))
 		require.NoError(t, err)
 	}
 	cfg, err := r.IsCurrent(ctx, delivery, now)

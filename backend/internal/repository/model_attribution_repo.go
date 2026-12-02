@@ -247,8 +247,8 @@ func attributionRows(rows *sql.Rows) ([]*service.AttributionJob, error) {
 func pruneAttribution(ctx context.Context, tx *sql.Tx, accountIDs ...int64) error {
 	// Keep the latest 100 jobs and the overview's 200-minute timeline plus its
 	// 15-minute lookback. Preserve one older effective result for API-key
-	// overviews and OAuth QQ health, even after many cancelled/skipped jobs.
-	// OAuth health excludes stale results; API-key overview selection is unchanged.
+	// overviews and OAuth QQ health, even after many jobs without a verdict.
+	// OAuth health retains passed/mismatch only; API-key overview selection is unchanged.
 	_, err := tx.ExecContext(ctx, `WITH history AS (
 		SELECT id, account_id, finished_at, status,
 		       ROW_NUMBER() OVER (PARTITION BY account_id ORDER BY id DESC) AS rn
@@ -269,7 +269,7 @@ func pruneAttribution(ctx context.Context, tx *sql.Tx, accountIDs ...int64) erro
 			WHERE j.account_id = a.id
 			  AND j.finished_at < NOW() - INTERVAL '215 minutes'
 			  AND (a.type = 'apikey' OR COALESCE(j.result->>'action','') NOT LIKE 'stale%')
-			  AND j.status IN ('passed', 'mismatch', 'failed', 'abnormal')
+			  AND (j.status IN ('passed', 'mismatch') OR (a.type = 'apikey' AND j.status IN ('failed', 'abnormal')))
 			ORDER BY j.finished_at DESC, j.id DESC LIMIT 1
 		) anchor
 	)
