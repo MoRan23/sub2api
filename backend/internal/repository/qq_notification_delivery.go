@@ -91,14 +91,17 @@ func (r *qqNotificationRepository) IsCurrent(ctx context.Context, d *service.QQN
 			}
 			return nil, tx.Commit()
 		}
-		if err = qqUpdateGroupHealth(ctx, tx, now, d.Event.GroupIDs); err != nil {
+		if err = qqUpdateGroupHealth(ctx, tx, *cfg, now, d.Event.GroupIDs); err != nil {
 			return nil, err
 		}
 		var state string
 		err = tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT s.state FROM qq_notification_events e
  JOIN qq_notification_states s ON s.scope='group' AND e.group_ids @> ARRAY[s.subject_id]
  JOIN groups g ON g.id=s.subject_id AND g.deleted_at IS NULL AND g.status='active'
- WHERE e.id=$1 AND e.dedup_key='shortage:'||s.subject_id||':'||s.generation LIMIT 1),'')`, d.Event.ID).Scan(&state)
+ WHERE e.id=$1 AND s.state IN ('checking','shortage')
+	 AND ((COALESCE(cardinality($3::bigint[]),0)=0 AND e.dedup_key='shortage:'||s.subject_id||':'||s.generation)
+ OR EXISTS(SELECT 1 FROM unnest($2::bigint[],$3::bigint[]) expected(group_id,generation) WHERE expected.group_id=s.subject_id AND expected.generation=s.generation))
+ ORDER BY CASE WHEN s.state='checking' THEN 0 ELSE 1 END LIMIT 1),'')`, d.Event.ID, pq.Array(d.Event.GroupIDs), pq.Array(d.Event.GroupGenerations)).Scan(&state)
 		if err != nil {
 			return nil, err
 		}

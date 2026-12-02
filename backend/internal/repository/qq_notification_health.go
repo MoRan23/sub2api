@@ -139,11 +139,11 @@ func qqReconcileHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificati
 			ids = append(ids, id)
 		}
 	}
-	return qqUpdateGroupHealth(ctx, tx, now, ids)
+	return qqUpdateGroupHealth(ctx, tx, cfg, now, ids)
 }
 
 // Used by reconciliation and the final delivery check under the QQ worker lock.
-func qqUpdateGroupHealth(ctx context.Context, tx *sql.Tx, now time.Time, ids []int64) error {
+func qqUpdateGroupHealth(ctx context.Context, tx *sql.Tx, cfg service.QQNotificationConfig, now time.Time, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -193,7 +193,7 @@ func qqUpdateGroupHealth(ctx context.Context, tx *sql.Tx, now time.Time, ids []i
 			states[i] = state
 		}
 	}
-	_, err = tx.ExecContext(ctx, `WITH changed AS (
+	rows, err = tx.QueryContext(ctx, `WITH changed AS (
 	 INSERT INTO qq_notification_states(scope,subject_id,state,generation,updated_at)
 	 SELECT 'group',input.id,input.state,1,$3 FROM unnest($1::bigint[],$2::text[]) input(id,state)
 	 JOIN groups g ON g.id=input.id AND g.deleted_at IS NULL AND g.status='active'
@@ -203,13 +203,78 @@ func qqUpdateGroupHealth(ctx context.Context, tx *sql.Tx, now time.Time, ids []i
 	 updated_at=EXCLUDED.updated_at
 	 WHERE qq_notification_states.state IS DISTINCT FROM EXCLUDED.state
 	 RETURNING subject_id,state,generation
-	) INSERT INTO qq_notification_events(dedup_key,kind,group_ids,payload,created_at)
-	 SELECT 'shortage:'||c.subject_id||':'||c.generation,'group_unavailable',ARRAY[c.subject_id],
-	 jsonb_build_object('kind','group_unavailable','group_ids',jsonb_build_array(c.subject_id),
-	 'group_names',jsonb_build_array(g.name),'occurred_at',$3::timestamptz),$3
-	 FROM changed c JOIN groups g ON g.id=c.subject_id WHERE c.state='shortage'
-	 ON CONFLICT(dedup_key) DO NOTHING`, pq.Array(ids), pq.Array(states), now)
-	return err
+	) SELECT subject_id,generation FROM changed WHERE state='shortage' ORDER BY subject_id`, pq.Array(ids), pq.Array(states), now)
+	if err != nil {
+		return err
+	}
+	type shortage struct {
+		groupID    int64
+		generation int64
+	}
+	shortages := []shortage{}
+	for rows.Next() {
+		var item shortage
+		if err = rows.Scan(&item.groupID, &item.generation); err != nil {
+			rows.Close()
+			return err
+		}
+		shortages = append(shortages, item)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	type recipient struct {
+		groups map[int64]int64
+	}
+	shortageGenerations := make(map[int64]int64, len(shortages))
+	for _, item := range shortages {
+		shortageGenerations[item.groupID] = item.generation
+	}
+	recipients := map[string]*recipient{}
+	for _, route := range cfg.Routes {
+		if !route.Enabled {
+			continue
+		}
+		for _, groupID := range route.GroupIDs {
+			generation, ok := shortageGenerations[groupID]
+			if !ok {
+				continue
+			}
+			destination := recipients[route.QQGroupID]
+			if destination == nil {
+				destination = &recipient{groups: map[int64]int64{}}
+				recipients[route.QQGroupID] = destination
+			}
+			destination.groups[groupID] = generation
+		}
+	}
+	targets := make([]string, 0, len(recipients))
+	for target := range recipients {
+		targets = append(targets, target)
+	}
+	sort.Strings(targets)
+	for _, target := range targets {
+		groupGenerations := recipients[target].groups
+		groupIDs := make([]int64, 0, len(groupGenerations))
+		for id := range groupGenerations {
+			groupIDs = append(groupIDs, id)
+		}
+		sort.Slice(groupIDs, func(i, j int) bool { return groupIDs[i] < groupIDs[j] })
+		generations := make([]int64, 0, len(groupIDs))
+		dedupGroups := make([]string, 0, len(groupIDs))
+		for _, id := range groupIDs {
+			generation := groupGenerations[id]
+			generations = append(generations, generation)
+			dedupGroups = append(dedupGroups, fmt.Sprintf("%d:%d", id, generation))
+		}
+		event := service.QQNotificationEvent{Kind: "group_unavailable", GroupIDs: groupIDs, GroupGenerations: generations, TargetQQGroupID: target, OccurredAt: now}
+		if err = qqEnqueueEvent(ctx, tx, "shortage-batch:"+target+":"+strings.Join(dedupGroups, ","), event); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func qqAttributionChanges(j *service.AttributionJob) []string {

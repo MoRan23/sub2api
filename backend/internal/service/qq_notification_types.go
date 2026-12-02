@@ -81,6 +81,8 @@ type QQNotificationEvent struct {
 	AccountName       string               `json:"account_name,omitempty"`
 	GroupIDs          []int64              `json:"group_ids"`
 	GroupNames        []string             `json:"group_names"`
+	GroupGenerations  []int64              `json:"group_generations,omitempty"`
+	TargetQQGroupID   string               `json:"target_qq_group_id,omitempty"`
 	OccurredAt        time.Time            `json:"occurred_at"`
 	ExpectedExpiresAt *time.Time           `json:"expected_expires_at,omitempty"`
 	Changes           []string             `json:"changes,omitempty"`

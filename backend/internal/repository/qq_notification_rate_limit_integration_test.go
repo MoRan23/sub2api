@@ -360,3 +360,32 @@ func TestQQRateLimitHealthConcurrentEnableSeesUncommittedLimit(t *testing.T) {
 	require.Equal(t, "shortage", qqPendingHealthState(t, group))
 	require.Equal(t, 1, qqCountKind(t, "group_unavailable"))
 }
+
+func TestQQRateLimitLegacyShortageDeliveryRemainsCurrent(t *testing.T) {
+	ctx := context.Background()
+	r, accounts, account, group := qqRateLimitFixture(t)
+	now := time.Now().UTC()
+	require.NoError(t, accounts.SetRateLimited(ctx, account.ID, now.Add(time.Hour)))
+	for range 2 {
+		_, err := r.Reconcile(ctx, now, 200)
+		require.NoError(t, err)
+	}
+
+	_, err := integrationDB.ExecContext(ctx, `UPDATE qq_notification_events e
+	 SET dedup_key='shortage:'||s.subject_id||':'||s.generation,
+	     payload=e.payload-'group_generations'-'target_qq_group_id'
+	 FROM qq_notification_states s
+	 WHERE e.kind='group_unavailable'
+	 AND s.scope='group' AND s.subject_id=$1 AND s.state='shortage'`, group)
+	require.NoError(t, err)
+
+	delivery, err := r.Claim(ctx, now, time.Minute)
+	require.NoError(t, err)
+	require.NotNil(t, delivery)
+	require.Empty(t, delivery.Event.GroupGenerations)
+	require.Empty(t, delivery.Event.TargetQQGroupID)
+
+	cfg, err := r.IsCurrent(ctx, delivery, now)
+	require.NoError(t, err)
+	require.NotNil(t, cfg, "legacy shortage deliveries remain valid while their generation is active")
+}

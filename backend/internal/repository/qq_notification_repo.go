@@ -197,19 +197,20 @@ func qqBatchLimit(limit int) int {
 }
 
 func qqFanoutEvents(ctx context.Context, tx *sql.Tx, cfg service.QQNotificationConfig, now time.Time, limit int) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id,kind,group_ids FROM qq_notification_events WHERE processed_at IS NULL ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`, limit)
+	rows, err := tx.QueryContext(ctx, `SELECT id,kind,group_ids,COALESCE(payload->>'target_qq_group_id','') FROM qq_notification_events WHERE processed_at IS NULL ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`, limit)
 	if err != nil {
 		return nil, err
 	}
 	type pending struct {
-		id     int64
-		kind   string
-		groups []int64
+		id              int64
+		kind            string
+		groups          []int64
+		targetQQGroupID string
 	}
 	events := []pending{}
 	for rows.Next() {
 		var e pending
-		if err = rows.Scan(&e.id, &e.kind, pq.Array(&e.groups)); err != nil {
+		if err = rows.Scan(&e.id, &e.kind, pq.Array(&e.groups), &e.targetQQGroupID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -230,7 +231,7 @@ func qqFanoutEvents(ctx context.Context, tx *sql.Tx, cfg service.QQNotificationC
 		targets := map[string][]string{}
 		if e.kind != "attribution_mismatch" && e.kind != "account_availability_changed" {
 			for _, route := range cfg.Routes {
-				if !route.Enabled {
+				if !route.Enabled || (e.targetQQGroupID != "" && route.QQGroupID != e.targetQQGroupID) {
 					continue
 				}
 				if qqGroupsOverlap(route.GroupIDs, e.groups) {

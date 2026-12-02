@@ -210,3 +210,72 @@ func TestQQHealthShadowUsesOwnVerdictAndParentCredentialAvailability(t *testing.
 	qqCheckGroup(t, r, group, time.Now().UTC())
 	require.Equal(t, 2, qqCountKind(t, "group_unavailable"))
 }
+
+func TestQQGroupShortageAlertsMergePerRecipient(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		secondQQID string
+	}{
+		{name: "same recipient", secondQQID: "123456"},
+		{name: "different recipients", secondQQID: "654321"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			r, accounts, account, firstGroup := qqFixture(t)
+			secondGroup := attributionActionGroup(t, "qq-monitored-second")
+			groups := []int64{firstGroup, secondGroup}
+			require.NoError(t, accounts.BindGroups(ctx, account.ID, groups))
+
+			config, err := r.GetConfig(ctx)
+			require.NoError(t, err)
+			config.Routes = []service.QQNotificationRoute{
+				{ID: "first", Enabled: true, QQGroupID: "123456", GroupIDs: []int64{firstGroup}},
+				{ID: "second", Enabled: true, QQGroupID: tc.secondQQID, GroupIDs: []int64{secondGroup}},
+			}
+			config, err = r.SaveConfig(ctx, *config, config.Version)
+			require.NoError(t, err)
+
+			now := time.Now().UTC()
+			tx, err := integrationDB.BeginTx(ctx, nil)
+			require.NoError(t, err)
+			require.NoError(t, qqReconcileHealth(ctx, tx, *config, now, groups))
+			require.NoError(t, tx.Commit())
+
+			_, err = r.Reconcile(ctx, now, 200)
+			require.NoError(t, err)
+
+			wantGroups := map[string][]int64{"123456": {firstGroup}}
+			wantNames := map[string][]string{"123456": {"qq-monitored"}}
+			if tc.secondQQID == "123456" {
+				wantGroups["123456"] = groups
+				wantNames["123456"] = []string{"qq-monitored", "qq-monitored-second"}
+			}
+			if tc.secondQQID != "123456" {
+				wantGroups["654321"] = []int64{secondGroup}
+				wantNames["654321"] = []string{"qq-monitored-second"}
+			}
+
+			deliveries := map[string][]*service.QQNotificationDelivery{}
+			for range len(wantGroups) + 1 {
+				delivery, err := r.Claim(ctx, now, time.Minute)
+				require.NoError(t, err)
+				if delivery == nil {
+					break
+				}
+				deliveries[delivery.QQGroupID] = append(deliveries[delivery.QQGroupID], delivery)
+			}
+
+			require.Len(t, deliveries, len(wantGroups))
+			for qqGroupID, expectedGroups := range wantGroups {
+				require.Len(t, deliveries[qqGroupID], 1)
+				delivery := deliveries[qqGroupID][0]
+				require.ElementsMatch(t, expectedGroups, delivery.Event.GroupIDs)
+				require.ElementsMatch(t, wantNames[qqGroupID], delivery.Event.GroupNames)
+			}
+
+			extra, err := r.Claim(ctx, now, time.Minute)
+			require.NoError(t, err)
+			require.Nil(t, extra, "one shortage message per recipient should be queued")
+		})
+	}
+}
