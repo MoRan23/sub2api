@@ -77,6 +77,28 @@ func TestPromptNotificationWorkerCommittedDelivery(t *testing.T) {
 	require.Equal(t, service.NotificationEmailEventPromptAuditBanned, sender.calls[1].Event)
 }
 
+func TestPromptNotificationInputJailbreakCategory(t *testing.T) {
+	for _, tc := range []struct {
+		locale string
+		label  string
+	}{
+		{"zh-CN", "破甲关键词"},
+		{"en", "Jailbreak keywords"},
+	} {
+		t.Run(tc.locale, func(t *testing.T) {
+			n := &EnforcementNotification{Categories: []string{"jailbreak"}, UserStatus: "active"}
+			input := promptNotificationInput(n, tc.locale)
+			require.Equal(t, service.NotificationEmailEventPromptAuditWarning, input.Event)
+			require.Equal(t, tc.label, input.Variables["categories"])
+
+			n.AutoBanned = true
+			input = promptNotificationInput(n, tc.locale)
+			require.Equal(t, service.NotificationEmailEventPromptAuditBanned, input.Event)
+			require.Equal(t, tc.label, input.Variables["categories"])
+		})
+	}
+}
+
 func TestPromptNotificationWorkerRejectsInvalidatedClaims(t *testing.T) {
 	for _, checkErr := range []error{nil, errors.New("database down")} {
 		store := &notificationStoreStub{n: &EnforcementNotification{ID: 5}, checkErr: checkErr}

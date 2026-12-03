@@ -35,6 +35,36 @@ func TestNotificationEmailPromptAuditTemplates(t *testing.T) {
 	}
 }
 
+func TestNotificationEmailPromptAuditShowsActualBlockReason(t *testing.T) {
+	svc := NewNotificationEmailService(newNotificationEmailMemorySettingRepo(), nil)
+	for _, event := range []string{NotificationEmailEventPromptAuditWarning, NotificationEmailEventPromptAuditBanned} {
+		for _, tc := range []struct {
+			name       string
+			locale     string
+			categories string
+			absent     string
+		}{
+			{"jailbreak_zh", "zh-CN", "破甲关键词", "主题"},
+			{"combination_zh", "zh-CN", "主题与意图组合规则", "破甲"},
+			{"jailbreak_en", "en", "Jailbreak keywords", "Topic"},
+			{"combination_en", "en", "Topic and intent rules", "Jailbreak"},
+			{"mixed_zh", "zh-CN", "破甲关键词, 主题与意图组合规则", "{{categories}}"},
+		} {
+			t.Run(event+"/"+tc.name, func(t *testing.T) {
+				preview, err := svc.PreviewTemplate(context.Background(), NotificationEmailPreviewInput{
+					Event: event, Locale: tc.locale,
+					Variables: map[string]string{"categories": tc.categories},
+				})
+				require.NoError(t, err)
+				require.Contains(t, preview.Subject, tc.categories)
+				require.Contains(t, preview.HTML, tc.categories)
+				require.NotContains(t, preview.Subject, tc.absent)
+				require.NotContains(t, preview.HTML, tc.absent)
+			})
+		}
+	}
+}
+
 func TestNotificationEmailPromptAuditEscapesEvidenceFreeSummary(t *testing.T) {
 	svc := NewNotificationEmailService(newNotificationEmailMemorySettingRepo(), nil)
 	for _, event := range []string{NotificationEmailEventPromptAuditWarning, NotificationEmailEventPromptAuditBanned} {

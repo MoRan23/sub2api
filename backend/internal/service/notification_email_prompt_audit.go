@@ -28,16 +28,16 @@ func addNotificationEmailPromptAuditSampleVariables(values map[string]string, ev
 }
 
 func notificationEmailPromptAuditTemplates(banned bool) map[string]notificationEmailOfficialTemplate {
-	enTitle, zhTitle := "Prompt audit warning", "提示词审计警告"
-	enIntro := "Some of your requests were blocked by the platform's jailbreak or topic-intent rules. Please review your use of the service."
-	zhIntro := "您的部分请求命中了平台破甲或主题意图组合规则，已被拦截。请检查服务使用行为。"
+	enTitle, zhTitle := "Prompt audit warning: {{categories}}", "提示词审计警告：{{categories}}"
+	enIntro := "Some of your requests were blocked for triggering {{categories}} rules. Please review your use of the service."
+	zhIntro := "您的部分请求因命中「{{categories}}」规则而被拦截。请检查服务使用行为。"
 	enAdvice := "Repeated violations may lead to automatic account suspension."
 	zhAdvice := "在统计窗口内继续触发违规，可能导致账户被自动停用。"
 	color := "#d97706"
 	if banned {
-		enTitle, zhTitle, color = "Account disabled by prompt audit", "账户已因提示词审计停用", "#b91c1c"
-		enIntro = "Your account reached the prompt audit violation threshold and was automatically disabled."
-		zhIntro = "您的账户在统计窗口内达到提示词审计违规阈值，已被自动停用。"
+		enTitle, zhTitle, color = "Account disabled by prompt audit: {{categories}}", "账户已因提示词审计停用：{{categories}}", "#b91c1c"
+		enIntro = "Your requests triggered {{categories}} rules and reached the prompt audit violation threshold. Your account was automatically disabled."
+		zhIntro = "您的请求命中「{{categories}}」规则，并在统计窗口内达到提示词审计违规阈值，账户已被自动停用。"
 		enAdvice = "Please contact the administrator to request a review and restore access."
 		zhAdvice = "如需申诉或恢复访问，请联系管理员复核。"
 	}
