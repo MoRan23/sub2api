@@ -362,20 +362,23 @@ describe("GroupsView OpenAI forced service tier", () => {
     wrapper.unmount();
   });
 
-  it("does not show DeepSeek tool pricing for OpenAI", async () => {
-    const wrapper = await openEditDialog(sourceGroup);
+  it.each(["openai", "anthropic"] as const)("does not show DeepSeek tool pricing for %s", async (platform) => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform });
     expect(wrapper.find('[data-testid="edit-deepseek-search-price"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="edit-deepseek-fetch-price"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
-  it("keeps the Cyber catalog override disabled without a supporting account", async () => {
-    const wrapper = await openEditDialog(sourceGroup);
-    expect(wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]').element.disabled).toBe(true);
+  it.each(["openai", "anthropic", "deepseek", "composite"] as const)("keeps the %s Cyber catalog override disabled without a supporting account", async (platform) => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform });
+    const control = wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]');
+    expect(control.element.disabled).toBe(true);
+    expect(control.element.checked).toBe(false);
     expect(await submit(wrapper)).toMatchObject({ deepseek_cyber_catalog_override: false });
     wrapper.unmount();
   });
 
-  it.each(["openai", "deepseek", "composite"] as const)("enables the Cyber override for an eligible %s group", async (platform) => {
+  it.each(["openai", "anthropic", "deepseek", "composite"] as const)("enables the Cyber override for an eligible %s group", async (platform) => {
     getGroup.mockResolvedValue({ deepseek_cyber_catalog_eligible: true });
     const wrapper = await openEditDialog({ ...sourceGroup, platform });
     const control = wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]');
@@ -385,8 +388,8 @@ describe("GroupsView OpenAI forced service tier", () => {
     wrapper.unmount();
   });
 
-  it("allows disabling an existing override after its supporting account is removed", async () => {
-    const wrapper = await openEditDialog({ ...sourceGroup, deepseek_cyber_catalog_override: true });
+  it.each(["openai", "anthropic", "deepseek", "composite"] as const)("allows disabling an existing %s override after its supporting account is removed", async (platform) => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform, deepseek_cyber_catalog_override: true });
     const control = wrapper.get<HTMLInputElement>('[data-testid="edit-deepseek-cyber-catalog"]');
     expect(control.element.disabled).toBe(false);
     await control.setValue(false);

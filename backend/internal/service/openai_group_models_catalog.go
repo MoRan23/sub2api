@@ -286,8 +286,8 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 		ids = filtered
 	}
 	// Hidden automatic modes come only from authorized live source catalogs.
-	// Keep their descriptor untouched so internal clients see upstream capability
-	// fields, while the group and account filters still control membership.
+	// Preserve their capabilities while the group and account filters control
+	// membership; retained entries use the same visible picker policy as others.
 	hiddenAuto := make(map[string]json.RawMessage)
 	if codex && group.CodexModelsManifestConfig.KeepHiddenAutoModes {
 		liveEntries := make(map[string]json.RawMessage)
@@ -331,7 +331,10 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	descriptors := make(map[string]json.RawMessage, len(ids))
 	for _, id := range ids {
 		if raw := hiddenAuto[id]; raw != nil && !(group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, id)) {
-			descriptors[id] = raw
+			descriptors[id], _, err = codexModelWithVisibility(raw, "list")
+			if err != nil {
+				return nil, nil, err
+			}
 			continue
 		}
 		target := openAIGroupCatalogMetadataTarget(group, accounts, id)
@@ -356,7 +359,7 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 		}
 		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
 			openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-			openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id), group.DeepSeekCyberCatalogOverride)
+			group.DeepSeekCyberCatalogOverride)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -377,7 +380,7 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			}
 			descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
 				openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-				openAIGroupCatalogModelExplicitlyConfigured(group, accounts, id), group.DeepSeekCyberCatalogOverride)
+				group.DeepSeekCyberCatalogOverride)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -526,14 +529,14 @@ func selectOpenAIGroupCodexDescriptor(publicID, targetID string, fixed, official
 	return nil, targetID
 }
 
-func projectOpenAIGroupCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, explicitlyConfigured, deepSeekCyberOverride bool) (json.RawMessage, error) {
+func projectOpenAIGroupCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, deepSeekCyberOverride bool) (json.RawMessage, error) {
 	if deepSeekCyberOverride && (publicID == deepSeekFlashCyberCatalogModel || (metadataID == deepSeekFlashCyberCatalogModel && len(upstreamFields) == 0)) {
 		return projectDeepSeekFlashCyberDescriptor(publicID)
 	}
-	return projectOfficialCodexDescriptor(raw, publicID, metadataID, upstreamFields, audioInput, explicitlyConfigured)
+	return projectOfficialCodexDescriptor(raw, publicID, metadataID, upstreamFields, audioInput)
 }
 
-func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, explicitlyConfigured bool) (json.RawMessage, error) {
+func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput bool) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return nil, err
@@ -552,43 +555,19 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 		sourceID = publicID
 	}
 	fields["shell_type"] = json.RawMessage(`"unified_exec"`)
-	if explicitlyConfigured && strings.HasPrefix(publicID, codexAutoModelPrefix) {
-		fields["visibility"] = json.RawMessage(`"list"`)
-	}
+	fields["visibility"] = json.RawMessage(`"list"`)
 	if !audioInput {
 		var modalities []string
 		if json.Unmarshal(fields["input_modalities"], &modalities) == nil && stringSliceContains(modalities, "audio") {
 			fields["input_modalities"], _ = json.Marshal(codexAudioInputModalities(modalities, false))
 		}
 	}
-	// Add Fast to Blue, including aliases using Blue metadata. Explicit local
-	// model choices also override the upstream picker's hidden visibility.
-	// Keep the raw upstream catalog unchanged for capability checks.
+	// Add Fast to Blue, including aliases using Blue metadata.
 	if sourceID == "gpt-daybreak-blue-latest" || publicID == "gpt-daybreak-blue-latest" || metadataID == "gpt-daybreak-blue-latest" {
-		if explicitlyConfigured {
-			fields["visibility"] = json.RawMessage(`"list"`)
-		}
 		fields["additional_speed_tiers"] = json.RawMessage(`["fast"]`)
 		fields["service_tiers"] = json.RawMessage(`[{"id":"priority","name":"Fast","description":"1.5x speed, increased usage"}]`)
 	}
 	return json.Marshal(fields)
-}
-
-func openAIGroupCatalogModelExplicitlyConfigured(group *Group, accounts []Account, modelID string) bool {
-	if group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, modelID) {
-		return true
-	}
-	routed := group.GetRoutingAccountIDs(modelID)
-	for i := range accounts {
-		account := &accounts[i]
-		if !account.IsOpenAI() || openAIGroupCatalogIgnoresModelMapping(account) || (len(routed) != 0 && !containsInt64(routed, account.ID)) {
-			continue
-		}
-		if _, configured := account.GetModelMapping()[modelID]; configured && account.IsModelSupported(modelID) {
-			return true
-		}
-	}
-	return false
 }
 
 func uniqueOpenAIGroupCatalogIDs(ids []string) []string {

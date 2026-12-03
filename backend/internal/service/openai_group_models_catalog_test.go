@@ -32,6 +32,7 @@ func TestOpenAIGroupCatalogOfficialDescriptorsRemainComplete(t *testing.T) {
 	models := decodeCodexManifestModels(t, response.Body)
 	require.Len(t, models, 2)
 	for _, model := range models {
+		require.Equal(t, "list", model["visibility"])
 		require.EqualValues(t, 272000, model["context_window"])
 		require.Equal(t, "unified_exec", model["shell_type"])
 		require.Equal(t, true, model["use_responses_lite"])
@@ -68,15 +69,14 @@ func TestOpenAIGroupCatalogDaybreakBlueFastIncludesMappedPublicModel(t *testing.
 		models := decodeCodexManifestModels(t, response.Body)
 		require.Len(t, models, 3)
 		for _, model := range models {
+			require.Equal(t, "list", model["visibility"])
 			if model["slug"] == "gpt-6-sol" {
 				if catalogs[1] == official {
-					require.Equal(t, "hide", model["visibility"])
 					require.Empty(t, model["additional_speed_tiers"])
 					require.Empty(t, model["service_tiers"])
 				}
 				continue
 			}
-			require.Equal(t, "list", model["visibility"])
 			require.Equal(t, []any{"fast"}, model["additional_speed_tiers"])
 			require.Equal(t, []any{map[string]any{"id": "priority", "name": "Fast", "description": "1.5x speed, increased usage"}}, model["service_tiers"])
 			if catalogs[1] == official {
@@ -112,6 +112,7 @@ func TestOpenAIGroupCatalogMappingPreservesNativePublicDescriptor(t *testing.T) 
 	var expected map[string]any
 	require.NoError(t, json.Unmarshal([]byte(sol), &expected))
 	expected["shell_type"] = "unified_exec"
+	expected["visibility"] = "list"
 	for _, tc := range []struct {
 		name   string
 		live   *OpenAIModelsResponse
@@ -135,7 +136,7 @@ func TestOpenAIGroupCatalogMappingPreservesNativePublicDescriptor(t *testing.T) 
 	}
 }
 
-func TestOpenAIGroupCatalogHiddenBlueRequiresExplicitModelChoice(t *testing.T) {
+func TestOpenAIGroupCatalogHiddenBlueIsListedWhenRoutable(t *testing.T) {
 	const blue = "gpt-daybreak-blue-latest"
 	source := catalogFixture(`{"models":[{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","visibility":"hide","supported_in_api":true}]}`)
 	for _, tc := range []struct {
@@ -145,8 +146,8 @@ func TestOpenAIGroupCatalogHiddenBlueRequiresExplicitModelChoice(t *testing.T) {
 		fixed      bool
 		visibility string
 	}{
-		{name: "unrestricted source stays hidden", account: groupCatalogAccount(1, nil), visibility: "hide"},
-		{name: "wildcard choice stays hidden", allowlist: []string{"gpt-*"}, account: groupCatalogAccount(1, nil), visibility: "hide"},
+		{name: "unrestricted source is listed", account: groupCatalogAccount(1, nil), visibility: "list"},
+		{name: "wildcard choice is listed", allowlist: []string{"gpt-*"}, account: groupCatalogAccount(1, nil), visibility: "list"},
 		{name: "exact group choice is listed", allowlist: []string{blue}, account: groupCatalogAccount(1, nil), visibility: "list"},
 		{name: "fixed source exact choice is listed", allowlist: []string{blue}, account: groupCatalogAccount(1, nil), fixed: true, visibility: "list"},
 		{name: "blocked account does not expose Blue", allowlist: []string{blue}, account: groupCatalogAccount(1, map[string]any{"gpt-6-sol": "gpt-6-sol"})},
@@ -184,7 +185,7 @@ func TestOpenAIGroupCatalogHiddenBlueRequiresExplicitModelChoice(t *testing.T) {
 func TestOpenAIGroupCatalogMappedNativeStandardMetadata(t *testing.T) {
 	group := &Group{ID: 1, Platform: PlatformOpenAI}
 	account := groupCatalogAccount(1, map[string]any{"gpt-5.6-sol": "gpt-daybreak-blue-latest"})
-	source := []byte(`{"data":[{"id":"gpt-5.6-sol","display_name":"Account Sol","context_window":111111,"service_tiers":[],"additional_speed_tiers":[],"unknown":null,"shell_type":"shell_command"},{"id":"gpt-daybreak-blue-latest","context_window":999999}]}`)
+	source := []byte(`{"data":[{"id":"gpt-5.6-sol","display_name":"Account Sol","visibility":"none","context_window":111111,"service_tiers":[],"additional_speed_tiers":[],"unknown":null,"shell_type":"shell_command"},{"id":"gpt-daybreak-blue-latest","context_window":999999}]}`)
 	projected, err := projectAccountModelsBody(source, &account, group, false)
 	require.NoError(t, err)
 	fixed := []pinnedOpenAIModelsResult{{account: &account, response: &OpenAIModelsResponse{Body: projected, upstreamSourceBody: source}}}
@@ -219,6 +220,7 @@ func TestOpenAIGroupCatalogMappedNativeStandardMetadata(t *testing.T) {
 		require.Nil(t, models[0]["unknown"])
 		require.Equal(t, "unified_exec", models[0]["shell_type"])
 		if codex {
+			require.Equal(t, "list", models[0]["visibility"])
 			instructions := "Sol instructions"
 			if tc.catalog != official {
 				var descriptor struct {
@@ -233,6 +235,7 @@ func TestOpenAIGroupCatalogMappedNativeStandardMetadata(t *testing.T) {
 		}
 	}
 	require.Contains(t, string(source), `"shell_type":"shell_command"`)
+	require.Contains(t, string(source), `"visibility":"none"`)
 }
 
 func TestOpenAIGroupCatalogCyberOverrideAndUnknownSynthesis(t *testing.T) {
@@ -439,15 +442,15 @@ func TestOpenAIGroupCatalogHiddenAutoModesRespectScopeAndRawDescriptor(t *testin
 		blocked    bool
 		fixed      bool
 		publicOnly bool
-		listed     bool
+		explicit   bool
 		present    bool
 	}{
 		{name: "default disabled"},
-		{name: "enabled retains raw hidden", keep: true, present: true},
-		{name: "exact selection lists", keep: true, allowlist: []string{"codex-auto-balanced"}, listed: true, present: true},
+		{name: "enabled lists retained mode", keep: true, present: true},
+		{name: "exact selection lists", keep: true, allowlist: []string{"codex-auto-balanced"}, explicit: true, present: true},
 		{name: "allowlist excludes", keep: true, allowlist: []string{"gpt-6-sol"}},
 		{name: "account excludes", keep: true, blocked: true},
-		{name: "fixed source retains hidden", keep: true, fixed: true, present: true},
+		{name: "fixed source lists retained mode", keep: true, fixed: true, present: true},
 		{name: "public fallback cannot add hidden", keep: true, publicOnly: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -480,13 +483,19 @@ func TestOpenAIGroupCatalogHiddenAutoModesRespectScopeAndRawDescriptor(t *testin
 				return
 			}
 			require.NotNil(t, found)
-			if tc.listed {
-				require.Equal(t, "list", found["visibility"])
-				return
-			}
-			expected := make(map[string]any)
+			require.Equal(t, "list", found["visibility"])
+			require.Equal(t, `{"models":[`+raw+`,{"slug":"codex-auto-visible","visibility":"list"}]}`, string(live.Body))
+			expected := make(map[string]json.RawMessage)
 			require.NoError(t, json.Unmarshal([]byte(raw), &expected))
-			require.Equal(t, expected, found)
+			expected["visibility"] = json.RawMessage(`"list"`)
+			if tc.explicit {
+				expected["shell_type"] = json.RawMessage(`"unified_exec"`)
+			}
+			expectedJSON, err := json.Marshal(expected)
+			require.NoError(t, err)
+			foundJSON, err := json.Marshal(found)
+			require.NoError(t, err)
+			require.JSONEq(t, string(expectedJSON), string(foundJSON))
 		})
 	}
 }

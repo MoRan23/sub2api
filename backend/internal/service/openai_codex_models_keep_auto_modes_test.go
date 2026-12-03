@@ -15,8 +15,8 @@ func keepHiddenAutoModesGroup(groupID int64, keep bool) *Group {
 	}
 }
 
-// Scenario: with the group switch on, an upstream manifest whose automatic
-// mode is hidden by upstream is forwarded byte-for-byte and keeps its ETag.
+// Scenario: with the group switch on, hidden automatic modes are retained and
+// listed with their original capabilities; the client ETag reflects visibility.
 func TestMergeGroupConfiguredCodexModelsKeepsHiddenAutoModesWhenEnabled(t *testing.T) {
 	t.Parallel()
 
@@ -28,8 +28,30 @@ func TestMergeGroupConfiguredCodexModelsKeepsHiddenAutoModesWhenEnabled(t *testi
 	}
 
 	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), keepHiddenAutoModesGroup(81, true), manifest, ""))
-	require.Equal(t, upstreamBody, manifest.Body)
-	require.Equal(t, `W/"upstream-catalog"`, manifest.ETag)
+	require.JSONEq(t, `{"models":[{"slug":"gpt-5.6","visibility":"list"},{"slug":"codex-auto-review","visibility":"list","model_messages":{"auto_review":{"enabled":true}}}]}`, string(manifest.Body))
+	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
+	require.NotEqual(t, `W/"upstream-catalog"`, manifest.ETag)
+	require.Equal(t, "hide", decodeCodexManifestModels(t, upstreamBody)[1]["visibility"])
+}
+
+func TestMergeGroupConfiguredCodexModelsListsAuthorizedEntriesWithFinalETag(t *testing.T) {
+	t.Parallel()
+
+	svc := &OpenAIGatewayService{accountRepo: codexModelsVisibilityAccountRepo{}}
+	group := keepHiddenAutoModesGroup(85, false)
+	group.ModelAllowlist = GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5.6-sol", "gpt-5.6-terra", "nullable", "missing", "listed"}}
+	const source = `{"vendor":null,"models":[{"slug":"gpt-5.6-sol","visibility":"hide","model_messages":{"instructions_template":"keep me"}},{"slug":"gpt-5.6-terra","visibility":"none"},{"slug":"nullable","visibility":null},{"slug":"missing"},{"slug":"listed","visibility":"list"},{"slug":"unauthorized","visibility":"hide"}]}`
+	manifest := &OpenAIModelsResponse{Body: []byte(source), ETag: `W/"upstream"`}
+	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), group, manifest, manifest.ETag))
+	require.False(t, manifest.NotModified, "the old upstream ETag cannot hide the visibility change")
+	require.JSONEq(t, `{"vendor":null,"models":[{"slug":"gpt-5.6-sol","visibility":"list","model_messages":{"instructions_template":"keep me"}},{"slug":"gpt-5.6-terra","visibility":"list"},{"slug":"nullable","visibility":"list"},{"slug":"missing","visibility":"list"},{"slug":"listed","visibility":"list"}]}`, string(manifest.Body))
+	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
+
+	next := &OpenAIModelsResponse{Body: []byte(source), ETag: `W/"upstream"`}
+	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), group, next, manifest.ETag))
+	require.True(t, next.NotModified)
+	require.Empty(t, next.Body)
+	require.Equal(t, manifest.ETag, next.ETag)
 }
 
 // Scenario: the switch is off by default and hidden automatic modes are still
@@ -48,8 +70,8 @@ func TestMergeGroupConfiguredCodexModelsDropsHiddenAutoModesByDefault(t *testing
 	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
 }
 
-// Scenario: the switch never exposes automatic modes in the picker; entries
-// that upstream marks as visible are still removed unless selected.
+// Scenario: automatic mode membership is still based on the source visibility;
+// modes visible upstream are removed unless selected, and retained modes list.
 func TestMergeGroupConfiguredCodexModelsKeepHiddenAutoModesStillDropsVisibleOnes(t *testing.T) {
 	t.Parallel()
 
@@ -60,6 +82,9 @@ func TestMergeGroupConfiguredCodexModelsKeepHiddenAutoModesStillDropsVisibleOnes
 
 	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), keepHiddenAutoModesGroup(83, true), manifest, ""))
 	require.Equal(t, []string{"codex-auto-hidden", "gpt-5.6"}, codexManifestModelSlugs(t, manifest.Body))
+	for _, model := range decodeCodexManifestModels(t, manifest.Body) {
+		require.Equal(t, "list", model["visibility"])
+	}
 }
 
 // Scenario: an explicit model-list selection still lists the automatic mode in

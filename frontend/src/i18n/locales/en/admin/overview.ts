@@ -1229,7 +1229,7 @@ export default {
         fallbackHint: 'Off: return 503 / the upstream error. On: select a backup source using the account scheduling policy. Known OpenAI models still prefer official descriptors.',
         selectAtLeastOne: 'Select at least one account after enabling pinned accounts',
         keepHiddenAutoModes: 'Keep upstream-hidden Codex automatic modes',
-        keepHiddenAutoModesHint: 'Keep automatic modes such as codex-auto-review that upstream already hides from the model picker instead of removing them. Codex then reviews approvals with its dedicated reviewer model, and an otherwise unchanged upstream manifest keeps its ETag. Off by default.'
+        keepHiddenAutoModesHint: 'Keep upstream-hidden automatic modes such as codex-auto-review for Codex automatic approvals. These modes are shown in the client model list. Off by default.'
       },
       compositeRoutes: {
         action: 'Routes',

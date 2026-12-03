@@ -35,7 +35,7 @@ func (s *adminServiceImpl) deepSeekCyberCatalogEligible(ctx context.Context, gro
 }
 
 func deepSeekCyberCatalogAccountEligible(account *Account, group *Group) bool {
-	if account.Platform != PlatformOpenAI && account.Platform != PlatformDeepseek {
+	if account.Platform != PlatformOpenAI && account.Platform != PlatformAnthropic && account.Platform != PlatformDeepseek {
 		return false
 	}
 	if group.Platform != PlatformComposite && account.Platform != group.Platform {

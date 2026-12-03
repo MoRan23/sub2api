@@ -25,7 +25,7 @@ func deepSeekCyberCatalogModels(t *testing.T, body []byte) []json.RawMessage {
 }
 
 func TestDeepSeekCyberCatalogPreservesCompleteAttachment(t *testing.T) {
-	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformComposite} {
+	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformAnthropic, PlatformComposite} {
 		t.Run(platform, func(t *testing.T) {
 			accountPlatform := platform
 			if platform == PlatformComposite {
@@ -64,14 +64,19 @@ func TestDeepSeekCyberOpenAIGroupCatalogAuthorizationAndETag(t *testing.T) {
 }
 
 func TestDeepSeekCyberMappedAliasPreservesIdentityAndConflicts(t *testing.T) {
-	account := deepSeekCyberCatalogAccount(t, PlatformDeepseek, `{"private-model":"deepseek-flash-cyber"}`)
 	expected, err := projectDeepSeekFlashCyberDescriptor("private-model")
 	require.NoError(t, err)
-	for _, platform := range []string{PlatformDeepseek, PlatformComposite} {
+	for _, platform := range []string{PlatformDeepseek, PlatformAnthropic, PlatformComposite} {
+		accountPlatform := platform
+		if platform == PlatformComposite {
+			accountPlatform = PlatformDeepseek
+		}
+		account := deepSeekCyberCatalogAccount(t, accountPlatform, `{"private-model":"deepseek-flash-cyber"}`)
 		body, err := buildCodexModelsManifestForAccounts(platform, []string{"private-model"}, []Account{account}, &Group{DeepSeekCyberCatalogOverride: true}, nil, true)
 		require.NoError(t, err)
 		require.JSONEq(t, string(expected), string(deepSeekCyberCatalogModels(t, body)[0]))
 	}
+	account := deepSeekCyberCatalogAccount(t, PlatformDeepseek, `{"private-model":"deepseek-flash-cyber"}`)
 	peer := deepSeekCyberCatalogAccount(t, PlatformDeepseek, `{"private-model":"deepseek-v4-pro"}`)
 	body, err := buildCodexModelsManifestForAccounts(PlatformDeepseek, []string{"private-model"}, []Account{account, peer}, &Group{DeepSeekCyberCatalogOverride: true}, nil, true)
 	require.NoError(t, err)
@@ -140,7 +145,7 @@ func TestDeepSeekCyberCatalogDoesNotOverrideOtherModels(t *testing.T) {
 }
 
 func TestDeepSeekCyberCatalogOverrideOptIn(t *testing.T) {
-	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformComposite} {
+	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformAnthropic, PlatformComposite} {
 		t.Run(platform, func(t *testing.T) {
 			accountPlatform := platform
 			if platform == PlatformComposite {

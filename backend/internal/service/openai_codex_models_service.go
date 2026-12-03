@@ -1511,11 +1511,10 @@ func BuildDeepSeekCodexModelsManifest(modelIDs []string) ([]byte, error) {
 	return BuildCodexModelsManifest(modelIDs)
 }
 
-// mergeConfiguredCodexModelsManifest applies the group's picker policy to a
-// Codex manifest. keepHiddenAutoModes keeps automatic modes (codex-auto-*) that
-// the group did not explicitly select, provided the source already hides them
-// from the picker, byte-for-byte as they appear in body. Visible automatic
-// modes are still removed unless selected.
+// mergeConfiguredCodexModelsManifest applies the group's membership policy and
+// lists every retained model in the picker. keepHiddenAutoModes also retains
+// automatic modes (codex-auto-*) hidden by the source; other automatic modes
+// still require explicit selection.
 func mergeConfiguredCodexModelsManifest(
 	body []byte,
 	configuredModels []string,
@@ -1568,27 +1567,18 @@ func mergeConfiguredCodexModelsManifest(
 		if strings.HasPrefix(descriptor.Slug, codexAutoModelPrefix) {
 			_, explicitlyEnabled := selected[descriptor.Slug]
 			explicitlyEnabled = filterBySelection && explicitlyEnabled
-			if !explicitlyEnabled {
-				if !keepHiddenAutoModes || !codexModelHidden(rawModel) {
-					changed = true
-					continue
-				}
-				// Codex resolves its approval reviewer from this catalog, and
-				// upstream already hides the entry from the picker; forward it
-				// untouched so the manifest can keep the upstream ETag.
-				seen[descriptor.Slug] = struct{}{}
-				merged = append(merged, rawModel)
+			if !explicitlyEnabled && (!keepHiddenAutoModes || !codexModelHidden(rawModel)) {
+				changed = true
 				continue
 			}
-			visibleModel, visibilityChanged, err := codexModelWithVisibility(rawModel, "list")
-			if err != nil {
-				return nil, false, err
-			}
-			rawModel = visibleModel
-			changed = changed || visibilityChanged
 		}
+		visibleModel, visibilityChanged, err := codexModelWithVisibility(rawModel, "list")
+		if err != nil {
+			return nil, false, err
+		}
+		changed = changed || visibilityChanged
 		seen[descriptor.Slug] = struct{}{}
-		merged = append(merged, rawModel)
+		merged = append(merged, visibleModel)
 	}
 
 	for _, modelID := range configuredModels {

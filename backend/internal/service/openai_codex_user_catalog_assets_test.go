@@ -45,7 +45,7 @@ func TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *test
 			raw, sourceID := selectOpenAIGroupCodexDescriptor(model, model, nil, nil, nil)
 			require.Equal(t, model, sourceID)
 			require.NotEmpty(t, raw)
-			projected, err := projectOfficialCodexDescriptor(raw, model, sourceID, nil, true, false)
+			projected, err := projectOfficialCodexDescriptor(raw, model, sourceID, nil, true)
 			require.NoError(t, err)
 			var got map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(projected, &got))
@@ -53,6 +53,7 @@ func TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *test
 			require.NoError(t, json.Unmarshal(raw, &before))
 			require.NoError(t, json.Unmarshal(projected, &after))
 			before["shell_type"] = "unified_exec"
+			before["visibility"] = "list"
 			require.Equal(t, before, after, "preserve complete official JSON values")
 			require.Equal(t, model, string(bytes.Trim(got["slug"], `"`)))
 			require.Equal(t, `"unified_exec"`, string(got["shell_type"]))
@@ -85,6 +86,48 @@ func TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *test
 			require.Equal(t, model, aliasSource)
 			require.Equal(t, raw, alias)
 		})
+	}
+}
+
+func TestUserCatalogOfficialDescriptorsAreListed(t *testing.T) {
+	for _, slug := range []string{"gpt-5.6-sol", "gpt-5.6-terra"} {
+		for _, tc := range []struct {
+			name       string
+			visibility json.RawMessage
+		}{
+			{name: "hide", visibility: json.RawMessage(`"hide"`)},
+			{name: "none", visibility: json.RawMessage(`"none"`)},
+			{name: "null", visibility: json.RawMessage(`null`)},
+			{name: "missing"},
+			{name: "list", visibility: json.RawMessage(`"list"`)},
+		} {
+			for _, publicID := range []string{slug, "private-model"} {
+				t.Run(slug+"/"+tc.name+"/"+publicID, func(t *testing.T) {
+					var expected map[string]json.RawMessage
+					require.NoError(t, json.Unmarshal(bundledOfficialCodexDescriptors[slug], &expected))
+					delete(expected, "visibility")
+					if tc.visibility != nil {
+						expected["visibility"] = tc.visibility
+					}
+					raw, err := json.Marshal(expected)
+					require.NoError(t, err)
+					original := string(raw)
+					projected, err := projectOfficialCodexDescriptor(raw, publicID, slug, nil, true)
+					require.NoError(t, err)
+					expected["slug"], err = json.Marshal(publicID)
+					require.NoError(t, err)
+					if publicID != slug {
+						expected["display_name"] = expected["slug"]
+					}
+					expected["shell_type"] = json.RawMessage(`"unified_exec"`)
+					expected["visibility"] = json.RawMessage(`"list"`)
+					expectedJSON, err := json.Marshal(expected)
+					require.NoError(t, err)
+					require.JSONEq(t, string(expectedJSON), string(projected))
+					require.Equal(t, original, string(raw), "source descriptor stays immutable")
+				})
+			}
+		}
 	}
 }
 

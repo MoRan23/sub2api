@@ -21,7 +21,7 @@ func (r *deepSeekCyberAccounts) ListByGroup(context.Context, int64) ([]Account, 
 
 func TestAdminDeepSeekCyberCatalogEligibilityAndUpdate(t *testing.T) {
 	ctx := context.Background()
-	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformComposite} {
+	for _, platform := range []string{PlatformDeepseek, PlatformOpenAI, PlatformAnthropic, PlatformComposite} {
 		t.Run(platform, func(t *testing.T) {
 			group := &Group{ID: 1, Name: "cyber", Platform: platform}
 			repo := &groupRepoStubForAdmin{getByID: group}
@@ -66,6 +66,13 @@ func TestAdminDeepSeekCyberCatalogCreateAndPlatformLimits(t *testing.T) {
 	group, err := svc.CreateGroup(context.Background(), &CreateGroupInput{Name: "new", Platform: PlatformOpenAI, RateMultiplier: 1})
 	require.NoError(t, err)
 	require.False(t, group.DeepSeekCyberCatalogOverride)
-	require.False(t, deepSeekCyberCatalogAccountEligible(&Account{Platform: PlatformAnthropic, Type: AccountTypeAPIKey}, &Group{Platform: PlatformComposite}))
+	anthropicAccount := deepSeekCyberCatalogAccount(t, PlatformAnthropic, `{"deepseek-flash-cyber":"deepseek-flash-cyber"}`)
+	require.True(t, deepSeekCyberCatalogAccountEligible(&anthropicAccount, &Group{Platform: PlatformComposite}))
+	require.False(t, deepSeekCyberCatalogAccountEligible(&anthropicAccount, &Group{Platform: PlatformOpenAI}))
+	require.False(t, deepSeekCyberCatalogAccountEligible(&anthropicAccount, &Group{Platform: PlatformAnthropic, RequireOAuthOnly: true}))
+	unsupportedAccount := deepSeekCyberCatalogAccount(t, PlatformGemini, `{"deepseek-flash-cyber":"deepseek-flash-cyber"}`)
+	require.False(t, deepSeekCyberCatalogAccountEligible(&unsupportedAccount, &Group{Platform: PlatformComposite}))
+	ordinaryAccount := deepSeekCyberCatalogAccount(t, PlatformAnthropic, `{"claude-sonnet-4-5":"claude-sonnet-4-5"}`)
+	require.False(t, deepSeekCyberCatalogAccountEligible(&ordinaryAccount, &Group{Platform: PlatformAnthropic}))
 	require.False(t, deepSeekCyberCatalogAccountEligible(&Account{Platform: PlatformOpenAI, Type: AccountTypeOAuth}, &Group{Platform: PlatformOpenAI}))
 }
