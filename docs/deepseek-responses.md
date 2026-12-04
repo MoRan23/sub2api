@@ -11,7 +11,7 @@ OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时�
 - 保留完整 reasoning 对象，包括 `signature`、`encrypted_content` 和其他扩展字段；保留 DeepSeek 原始 item ID。
 - 将 reasoning 内容中的 `text` 类型规范为 `reasoning_text`，将缺失或无效的 `summary` 规范为 `[]`。
 - 匹配到工具调用后，将工具结果移到期间插入的 user/developer 消息前。对于已确认属于同一上游响应、连续且完整配对的并行工具批次，将调用放在结果之前，分别保持调用和结果原有顺序。不同响应、消息和 reasoning 边界不合并；重复或缺失配对不重排批次。
-- 流式响应收集 reasoning 原文，在 item 或响应完成时补回缺失的原文。上游已有非空原文优先；普通文本和工具参数增量照常转发。
+- 流式响应收集 reasoning 原文，在 item 或响应完成时补回缺失的原文。若上游已发送唯一 reasoning 项的 added 事件和原文分片，但省略该项的 done 事件及终态副本，按其原始输出位置补回终态并建立历史快照。上游已有非空原文优先；普通文本和工具参数增量照常转发。
 - 支持 JSON、SSE，以及上游 SSE 转非流式返回。保留现有 usage、错误、终态和客户端断开处理。
 
 只有已观察到的真实 reasoning 原文可以用于恢复后续历史。摘要不会替代原文，缺失时不会生成占位内容。`reasoning.effort: "none"` 不插入缺失的 reasoning。
@@ -25,3 +25,5 @@ OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时�
 本次响应的 reasoning 累积上限为 2 MiB。单个 JSON 响应或 SSE 帧超过 2 MiB 时也直接透传，交由既有响应大小限制处理。超限时跳过相应恢复数据，不截断原文。缓存缺失、过期或不可用时继续正常转发；缓存失败不会把成功的上游响应改为错误。
 
 缓存只为兼容后续历史，不改变鉴权、计费、账号选择或重试。无需新增数据库迁移或启动独立 adapter 服务。
+
+上游返回缺少 `reasoning_text` 的 HTTP 400 时，日志记录会话作用域是否存在、缓存查询状态及命中数量，以及最终发送历史中的推理项和工具项数量，用于区分身份缺失、缓存未命中与历史内容缺失。诊断不记录正文、会话标识或工具调用 ID。

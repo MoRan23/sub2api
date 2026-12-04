@@ -11,7 +11,7 @@ No additional switch is required, and client names or User-Agent values do not c
 - Preserve complete reasoning objects, including `signature`, `encrypted_content`, extension fields and original DeepSeek item IDs.
 - Normalize reasoning content of type `text` to `reasoning_text`, and missing or invalid `summary` to `[]`.
 - Move matching tool results before intervening user/developer messages. Reorder contiguous, completely matched parallel tool batches only when their calls are known to belong to the same upstream response. Calls precede results, preserving the relative order within each set. Messages, reasoning and different response batches remain boundaries; duplicate or incomplete pairs are not regrouped.
-- Accumulate streaming reasoning text and fill missing raw content when an item or response completes. Existing nonempty upstream content takes precedence. Ordinary text and tool argument deltas continue to stream immediately.
+- Accumulate streaming reasoning text and fill missing raw content when an item or response completes. If the upstream sends an added event and raw text fragments for a single reasoning item but omits its done event and terminal copy, restore the terminal item at its original output position and retain its history snapshot. Existing nonempty upstream content takes precedence. Ordinary text and tool argument deltas continue to stream immediately.
 - Support JSON, SSE and upstream SSE aggregated into a nonstreaming response. Existing usage, errors, terminal events and disconnect handling are retained.
 
 Only previously observed raw reasoning can restore missing history. Summaries do not substitute for raw reasoning, and no placeholder content is generated. `reasoning.effort: "none"` disables insertion of missing reasoning.
@@ -25,3 +25,5 @@ Each tool reference expires after seven days, with a maximum of 256 references p
 Response-local reasoning accumulation is limited to 2 MiB. A single JSON response or SSE frame exceeding 2 MiB also passes through for the existing response-size limits to handle. Exceeding a limit skips the affected recovery data without truncation. Missing, expired or unavailable cache data does not prevent forwarding; cache failure does not turn a successful upstream response into an error.
 
 The cache supports history compatibility without changing authentication, billing, account selection or retries. No database migration or standalone adapter server is required.
+
+An upstream HTTP 400 reporting missing `reasoning_text` logs whether an execution scope exists, cache lookup status and hit counts, and reasoning/tool item counts in the final outgoing history. This distinguishes missing identity, cache misses and missing history content without logging text, session identifiers or tool call IDs.

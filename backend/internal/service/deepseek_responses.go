@@ -11,6 +11,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
 
@@ -21,6 +22,10 @@ type deepSeekResponsesReplayState struct {
 	scope                   string
 	accountID               int64
 	suppressReasoningReplay bool
+	lookupStatus            string
+	requestedRefs           int
+	matchedRefs             int
+	cachedReasoningRefs     int
 }
 
 func deepSeekResponsesHTTPEnabled(c *gin.Context, account *Account, model, upstreamProtocol string, compact bool) bool {
@@ -57,17 +62,35 @@ func (s *OpenAIGatewayService) newDeepSeekResponsesReplayState(c *gin.Context, a
 
 func (state *deepSeekResponsesReplayState) prepare(ctx context.Context, body []byte) ([]byte, error) {
 	var replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay
+	state.lookupStatus = "no_identity"
+	state.requestedRefs, state.matchedRefs, state.cachedReasoningRefs = 0, 0, 0
+	if state.scope != "" {
+		state.lookupStatus = "cache_unavailable"
+	}
 	if state.cache != nil {
+		state.lookupStatus = "no_calls"
 		calls := deepSeekResponsesHistoryCalls(body)
+		state.requestedRefs = len(calls)
 		if len(calls) > 0 {
 			cacheCtx, cancel := context.WithTimeout(ctx, deepSeekResponsesCacheTimeout)
 			loaded, err := state.cache.LoadDeepSeekResponsesReplay(cacheCtx, state.scope, calls)
 			cancel()
 			if err != nil {
+				state.lookupStatus = "error"
 				state.logCacheFailure("load", err)
 			}
 			if err == nil {
 				replay = loaded
+				state.lookupStatus = "miss"
+				state.matchedRefs = len(loaded)
+				if len(loaded) > 0 {
+					state.lookupStatus = "hit"
+				}
+				for _, cached := range loaded {
+					if len(cached.Reasoning) > 0 {
+						state.cachedReasoningRefs++
+					}
+				}
 			}
 			if err == nil && state.suppressReasoningReplay {
 				// The shared ingress filter removes the compatible-provider "none"
@@ -80,6 +103,46 @@ func (state *deepSeekResponsesReplayState) prepare(ctx context.Context, body []b
 		}
 	}
 	return prepareDeepSeekResponsesHistory(body, replay)
+}
+
+func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Context, status int, upstreamMessage string, request *http.Request, fallbackBody []byte) {
+	if state == nil || status != http.StatusBadRequest || !strings.Contains(upstreamMessage, "reasoning_text") {
+		return
+	}
+	if !strings.Contains(upstreamMessage, "must be passed back") && !strings.Contains(upstreamMessage, "required") && !strings.Contains(upstreamMessage, "missing") {
+		return
+	}
+	wireBody := openAIUpstreamRequestBodySnapshot(request, fallbackBody)
+	reasoningItems, rawReasoningItems, toolCalls, toolOutputs := 0, 0, 0, 0
+	gjson.GetBytes(wireBody, "input").ForEach(func(_, item gjson.Result) bool {
+		switch item.Get("type").String() {
+		case "reasoning":
+			reasoningItems++
+			if deepSeekResponsesHasText([]byte(item.Raw)) {
+				rawReasoningItems++
+			}
+		case "function_call", "local_shell_call", "custom_tool_call", "tool_search_call":
+			toolCalls++
+		case "function_call_output", "custom_tool_call_output", "tool_search_output":
+			toolOutputs++
+		}
+		return true
+	})
+	logger.FromContext(ctx).Warn("deepseek.responses.missing_reasoning",
+		zap.Int64("account_id", state.accountID),
+		zap.Bool("scope_present", state.scope != ""),
+		zap.Bool("cache_enabled", state.cache != nil),
+		zap.String("lookup_status", state.lookupStatus),
+		zap.Int("cache_requested_refs", state.requestedRefs),
+		zap.Int("cache_matched_refs", state.matchedRefs),
+		zap.Int("cached_reasoning_refs", state.cachedReasoningRefs),
+		zap.Bool("reasoning_replay_suppressed", state.suppressReasoningReplay),
+		zap.Int("wire_reasoning_items", reasoningItems),
+		zap.Int("wire_raw_reasoning_items", rawReasoningItems),
+		zap.Int("wire_empty_reasoning_items", reasoningItems-rawReasoningItems),
+		zap.Int("wire_tool_calls", toolCalls),
+		zap.Int("wire_tool_outputs", toolOutputs),
+	)
 }
 
 func (state *deepSeekResponsesReplayState) wrap(resp *http.Response) {

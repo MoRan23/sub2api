@@ -462,15 +462,16 @@ type deepSeekResponsesText struct {
 type deepSeekResponsesObserver struct {
 	onComplete func(string, []DeepSeekResponsesCall, json.RawMessage)
 
-	calls      []DeepSeekResponsesCall
-	seenCalls  map[DeepSeekResponsesCall]bool
-	parts      map[string]map[int]*deepSeekResponsesText
-	identities map[string]string
-	itemIDs    map[string]string
-	reasoning  map[string]json.RawMessage
-	retained   int
-	disabled   bool
-	finished   bool
+	calls          []DeepSeekResponsesCall
+	seenCalls      map[DeepSeekResponsesCall]bool
+	parts          map[string]map[int]*deepSeekResponsesText
+	identities     map[string]string
+	itemIDs        map[string]string
+	reasoning      map[string]json.RawMessage
+	reasoningIndex int
+	retained       int
+	disabled       bool
+	finished       bool
 }
 
 func (o *deepSeekResponsesObserver) retain(size int) bool {
@@ -636,6 +637,7 @@ func (o *deepSeekResponsesObserver) item(raw []byte, index int) []byte {
 		o.reasoning = make(map[string]json.RawMessage)
 	}
 	o.reasoning[key] = normalized
+	o.reasoningIndex = index
 	return normalized
 }
 
@@ -675,13 +677,29 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 
 	var items []json.RawMessage
 	changed := false
+	hasReasoning := false
 	output.ForEach(func(index, item gjson.Result) bool {
+		hasReasoning = hasReasoning || item.Get("type").String() == "reasoning"
 		before := []byte(item.Raw)
 		after := o.item(before, int(index.Int()))
 		changed = changed || !bytes.Equal(before, after)
 		items = append(items, after)
 		return true
 	})
+	if !hasReasoning && !o.disabled && len(o.reasoning) == 1 && (status == "completed" || status == "incomplete" || status == "") {
+		for _, item := range o.reasoning {
+			index := o.reasoningIndex
+			normalized := o.item(item, index)
+			if o.disabled || !deepSeekResponsesHasText(normalized) {
+				continue
+			}
+			index = max(0, min(index, len(items)))
+			items = append(items, nil)
+			copy(items[index+1:], items[index:])
+			items[index] = normalized
+			changed = true
+		}
+	}
 	if changed {
 		raw, _ = sjson.SetRawBytes(raw, "output", joinDeepSeekResponsesRaw(items))
 	}
@@ -733,7 +751,7 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 	case "response.output_item.added":
 		item := event.Get("item")
 		if !o.disabled && item.Get("type").String() == "reasoning" {
-			o.itemKey(item.Get("id").String(), int(event.Get("output_index").Int()))
+			o.item([]byte(item.Raw), int(event.Get("output_index").Int()))
 		}
 	case "response.output_item.done":
 		item := event.Get("item")

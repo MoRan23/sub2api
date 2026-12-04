@@ -1,14 +1,128 @@
 package service
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+const deepSeekResponsesDeltaOnlyAdded = `{"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"r_delta","content":[],"summary":[],"signature":"upstream-signature","provider":{"n":9007199254740993}}}`
+const deepSeekResponsesDeltaOnlyText = `{"type":"response.reasoning_text.delta","output_index":0,"item_id":"r_delta","content_index":0,"delta":"raw reasoning"}`
+
+func deepSeekResponsesDeltaOnlyStream() string {
+	return deepSeekTestFrame(deepSeekResponsesDeltaOnlyAdded) +
+		deepSeekTestFrame(deepSeekResponsesDeltaOnlyText) +
+		deepSeekTestFrame(`{"type":"response.content_part.done","output_index":0,"item_id":"r_delta","content_index":0,"part":{"type":"reasoning_text","text":"raw reasoning","signature":"part-signature"}}`) +
+		deepSeekTestFrame(`{"type":"response.output_item.done","output_index":1,"item":`+deepSeekForwardCallOne+`}`)
+}
+
+func TestDeepSeekResponsesDeltaOnlyForwardRestoresTerminalAndReplay(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, platform := range []string{PlatformOpenAI, PlatformDeepseek} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", platform, stream), func(t *testing.T) {
+				upstream := &httpUpstreamRecorder{responses: []*http.Response{
+					deepSeekForwardHTTPResponse(deepSeekResponsesDeltaOnlyStream()+deepSeekTestFrame(`{"type":"response.completed","response":{"id":"batch","status":"completed","output":[`+deepSeekForwardCallOne+`],"usage":{}}}`), "text/event-stream"),
+					deepSeekForwardHTTPResponse(`{"id":"next","status":"completed","output":[],"usage":{}}`, "application/json"),
+				}}
+				cache := &deepSeekForwardReplayCache{}
+				svc := openAIClientToolsTestService(upstream)
+				svc.cache = cache
+				disableOpenAIForwardFixtureNormalization(svc)
+				account := deepSeekForwardAccount(platform, APIProtocolResponses, false, nil)
+				body := []byte(fmt.Sprintf(`{"model":"deepseek-flash-cyber","stream":%t,"input":[{"role":"user","content":"run tool"}]}`, stream))
+				c, recorder := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				_, err := svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+				response := deepSeekForwardClientResponse(t, recorder.Body.String(), stream)
+				reasoning := response.Get("output.0")
+				require.Equal(t, "raw reasoning", reasoning.Get("content.0.text").String())
+				require.Equal(t, "part-signature", reasoning.Get("content.0.signature").String())
+				require.Equal(t, "upstream-signature", reasoning.Get("signature").String())
+				require.Equal(t, "9007199254740993", reasoning.Get("provider.n").Raw)
+				require.Equal(t, "call_native_one", response.Get("output.1.call_id").String())
+				if stream {
+					require.Contains(t, recorder.Body.String(), deepSeekTestFrame(deepSeekResponsesDeltaOnlyAdded))
+					require.Contains(t, recorder.Body.String(), deepSeekTestFrame(deepSeekResponsesDeltaOnlyText))
+				}
+				body = []byte(`{"model":"deepseek-flash-cyber","stream":false,"input":[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"done"}]}`)
+				c, _ = deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				_, err = svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+				require.JSONEq(t, reasoning.Raw, gjson.GetBytes(upstream.lastBody, "input.0").Raw)
+				loads, stores := cache.counts()
+				require.Positive(t, loads)
+				require.Positive(t, stores)
+			})
+		}
+	}
+}
+
+func TestDeepSeekResponsesDeltaOnlyCaptureBoundaries(t *testing.T) {
+	complete := deepSeekTestFrame(`{"type":"response.completed","response":{"id":"batch","status":"completed","output":[` + deepSeekForwardCallOne + `]}}`)
+	for _, tc := range []struct {
+		name, stream string
+		completed    bool
+	}{
+		{"interrupted", deepSeekResponsesDeltaOnlyStream(), false},
+		{"failed", deepSeekResponsesDeltaOnlyStream() + deepSeekTestFrame(`{"type":"response.failed","response":{"status":"failed","output":[]}}`), false},
+		{"cancelled", deepSeekResponsesDeltaOnlyStream() + deepSeekTestFrame(`{"type":"response.cancelled","response":{"status":"cancelled","output":[]}}`), false},
+		{"summary alone", deepSeekTestFrame(`{"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"r_delta","summary":[{"type":"summary_text","text":"not raw reasoning"}]}}`) + complete, true},
+		{"ambiguous reasoning", deepSeekResponsesDeltaOnlyStream() + deepSeekTestFrame(`{"type":"response.output_item.added","output_index":2,"item":{"type":"reasoning","id":"r_other"}}`) + complete, true},
+		{"large snapshot", strings.ReplaceAll(deepSeekResponsesDeltaOnlyStream(), "raw reasoning", strings.Repeat("x", deepSeekResponsesSnapshotLimit)) + complete, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			completed := false
+			wrapped := wrapDeepSeekResponsesBody(io.NopCloser(strings.NewReader(tc.stream)), "text/event-stream", func(_ string, _ []DeepSeekResponsesCall, snapshot json.RawMessage) {
+				completed = true
+				require.Empty(t, snapshot)
+			})
+			_, err := io.ReadAll(wrapped)
+			require.NoError(t, err)
+			require.Equal(t, tc.completed, completed)
+		})
+	}
+}
+
+func TestDeepSeekResponsesDeltaOnlyTerminalOrderingAndAuthority(t *testing.T) {
+	const message = `{"type":"message","role":"assistant","content":[{"type":"output_text","text":"before tools"}]}`
+	const authoritative = `{"type":"reasoning","id":"r_delta","content":[{"type":"reasoning_text","text":"authoritative text"}],"summary":[],"signature":"terminal-signature"}`
+	for _, finalReasoning := range []string{"", authoritative} {
+		t.Run("terminal="+finalReasoning, func(t *testing.T) {
+			stream := strings.ReplaceAll(deepSeekResponsesDeltaOnlyStream(), `"output_index":1`, `"output_index":2`)
+			stream = strings.ReplaceAll(stream, `"output_index":0`, `"output_index":1`)
+			output := message + "," + deepSeekForwardCallOne
+			if finalReasoning != "" {
+				output = message + "," + finalReasoning + "," + deepSeekForwardCallOne
+			}
+			stream += deepSeekTestFrame(`{"type":"response.completed","response":{"status":"completed","output":[` + output + `]}}`)
+			var snapshot json.RawMessage
+			wrapped := wrapDeepSeekResponsesBody(io.NopCloser(strings.NewReader(stream)), "text/event-stream", func(_ string, _ []DeepSeekResponsesCall, reasoning json.RawMessage) {
+				snapshot = bytes.Clone(reasoning)
+			})
+			out, err := io.ReadAll(wrapped)
+			require.NoError(t, err)
+			response := deepSeekForwardClientResponse(t, string(out), true)
+			require.Equal(t, "message", response.Get("output.0.type").String())
+			require.Equal(t, "reasoning", response.Get("output.1.type").String())
+			require.Equal(t, "function_call", response.Get("output.2.type").String())
+			require.JSONEq(t, response.Get("output.1").Raw, string(snapshot))
+			if finalReasoning != "" {
+				require.Equal(t, "authoritative text", gjson.GetBytes(snapshot, "content.0.text").String())
+				require.Equal(t, "terminal-signature", gjson.GetBytes(snapshot, "signature").String())
+			}
+		})
+	}
+}
 
 func TestDeepSeekResponsesHistoryRestoreFullPlaceholder(t *testing.T) {
 	cached := json.RawMessage(`{"type":"reasoning","id":"r1","content":[{"type":"reasoning_text","text":"raw","part_signature":"part","unknown_part":{"n":1e+09}}],"summary":[],"signature":"cached","encrypted_content":"cipher","unknown":{"a":null}}`)

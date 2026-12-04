@@ -1,0 +1,151 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
+)
+
+const deepSeekMissingReasoningMessage = "The `reasoning_text` in the thinking mode must be passed back to the API. private-upstream-message"
+
+func TestDeepSeekResponsesMissingReasoningDiagnostics(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, name := range []string{"no_identity", "cache_unavailable", "no_calls", "miss", "batch_only", "hit", "error"} {
+		t.Run(name, func(t *testing.T) {
+			core, logs := observer.New(zap.WarnLevel)
+			ctx := logger.IntoContext(context.Background(), zap.New(core).With(zap.String("request_id", "request-test"), zap.String("client_request_id", "client-request-test")))
+			body := []byte(`{"model":"deepseek-flash","input":[{"type":"reasoning","id":"private-empty-id","summary":[]},` + deepSeekForwardReasoning + `,` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"private-tool-output"}]}`)
+			if name == "no_calls" {
+				body = []byte(`{"model":"deepseek-flash","input":[{"role":"user","content":"private-prompt"}]}`)
+			}
+			c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+			account := deepSeekForwardAccount(PlatformDeepseek, APIProtocolResponses, false, nil)
+			cache := &deepSeekForwardReplayCache{}
+			svc := &OpenAIGatewayService{cache: cache}
+			if name == "cache_unavailable" {
+				svc.cache = nil
+			}
+			if name == "error" {
+				svc.cache = &deepSeekFailingReplayCache{loadErr: errors.New("private-cache-error")}
+			}
+			executionScope := "private-execution-scope"
+			if name == "no_identity" {
+				executionScope = ""
+			}
+			state := svc.newDeepSeekResponsesReplayState(c, account, "deepseek-flash", executionScope, false)
+			if name == "hit" || name == "batch_only" {
+				var reasoning json.RawMessage
+				if name == "hit" {
+					reasoning = json.RawMessage(deepSeekForwardReasoning)
+				}
+				require.NoError(t, cache.StoreDeepSeekResponsesReplay(ctx, state.scope, "private-batch", []DeepSeekResponsesCall{{OutputType: "function_call_output", CallID: "call_native_one"}}, reasoning))
+			}
+			prepared, err := state.prepare(ctx, body)
+			require.NoError(t, err)
+			state.logMissingReasoning(ctx, http.StatusBadRequest, deepSeekMissingReasoningMessage, nil, prepared)
+			entries := logs.FilterMessage("deepseek.responses.missing_reasoning").All()
+			require.Len(t, entries, 1)
+			fields := entries[0].ContextMap()
+			expectedStatus := name
+			if name == "batch_only" {
+				expectedStatus = "hit"
+			}
+			require.Equal(t, expectedStatus, fields["lookup_status"])
+			require.Equal(t, "request-test", fields["request_id"])
+			require.Equal(t, "client-request-test", fields["client_request_id"])
+			require.Equal(t, account.ID, fields["account_id"])
+			require.Equal(t, name != "no_identity", fields["scope_present"])
+			require.Equal(t, name != "no_identity" && name != "cache_unavailable", fields["cache_enabled"])
+			require.Equal(t, int64(state.requestedRefs), fields["cache_requested_refs"])
+			require.Equal(t, int64(state.matchedRefs), fields["cache_matched_refs"])
+			require.Equal(t, int64(state.cachedReasoningRefs), fields["cached_reasoning_refs"])
+			if name == "hit" || name == "batch_only" {
+				require.Equal(t, int64(1), fields["cache_requested_refs"])
+				require.Equal(t, int64(1), fields["cache_matched_refs"])
+				require.Equal(t, name == "hit", state.cachedReasoningRefs == 1)
+			}
+			if name != "no_calls" {
+				require.Equal(t, int64(2), fields["wire_reasoning_items"])
+				require.Equal(t, int64(1), fields["wire_raw_reasoning_items"])
+				require.Equal(t, int64(1), fields["wire_empty_reasoning_items"])
+				require.Equal(t, int64(1), fields["wire_tool_calls"])
+				require.Equal(t, int64(1), fields["wire_tool_outputs"])
+			}
+			encoded, err := json.Marshal(fields)
+			require.NoError(t, err)
+			for _, secret := range []string{"private-", "call_native", "native reasoning", "signature", "encrypted", "rs_native_ds"} {
+				require.NotContains(t, string(encoded), secret)
+			}
+			state.logMissingReasoning(ctx, http.StatusOK, deepSeekMissingReasoningMessage, nil, prepared)
+			state.logMissingReasoning(ctx, http.StatusBadRequest, "reasoning_text has an invalid type", nil, prepared)
+			state.logMissingReasoning(ctx, http.StatusBadRequest, "model is missing", nil, prepared)
+			(*deepSeekResponsesReplayState)(nil).logMissingReasoning(ctx, http.StatusBadRequest, deepSeekMissingReasoningMessage, nil, prepared)
+			require.Equal(t, 1, logs.Len())
+		})
+	}
+}
+
+func TestDeepSeekResponsesMissingReasoningDiagnosticsReadsWireOnlyOnMatchingError(t *testing.T) {
+	core, logs := observer.New(zap.WarnLevel)
+	ctx := logger.IntoContext(context.Background(), zap.New(core))
+	reads := 0
+	request := &http.Request{GetBody: func() (io.ReadCloser, error) {
+		reads++
+		return io.NopCloser(strings.NewReader(`{"input":[{"type":"reasoning","content":[{"type":"reasoning_text","text":"private-wire-text"}]}]}`)), nil
+	}}
+	state := &deepSeekResponsesReplayState{}
+	state.logMissingReasoning(ctx, http.StatusOK, deepSeekMissingReasoningMessage, request, nil)
+	state.logMissingReasoning(ctx, http.StatusBadRequest, "model missing", request, nil)
+	(*deepSeekResponsesReplayState)(nil).logMissingReasoning(ctx, http.StatusBadRequest, deepSeekMissingReasoningMessage, request, nil)
+	require.Zero(t, reads)
+	require.Zero(t, logs.Len())
+	state.logMissingReasoning(ctx, http.StatusBadRequest, deepSeekMissingReasoningMessage, request, []byte(`{"input":[]}`))
+	require.Equal(t, 1, reads)
+	require.Equal(t, int64(1), logs.All()[0].ContextMap()["wire_raw_reasoning_items"])
+}
+
+func TestDeepSeekResponsesMissingReasoningDiagnosticsForwardingPaths(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, platform := range []string{PlatformOpenAI, PlatformDeepseek} {
+		for _, passthrough := range []bool{false, true} {
+			name := platform + "/ordinary"
+			if passthrough {
+				name = platform + "/passthrough"
+			}
+			t.Run(name, func(t *testing.T) {
+				core, logs := observer.New(zap.WarnLevel)
+				ctx := logger.IntoContext(context.Background(), zap.New(core).With(zap.String("request_id", "forward-request")))
+				response := deepSeekForwardHTTPResponse(`{"error":{"type":"invalid_request_error","message":"The reasoning_text must be passed back to the API."}}`, "application/json")
+				response.StatusCode = http.StatusBadRequest
+				upstream := &httpUpstreamRecorder{resp: response}
+				svc := openAIClientToolsTestService(upstream)
+				svc.cache = &deepSeekForwardReplayCache{}
+				disableOpenAIForwardFixtureNormalization(svc)
+				body := []byte(`{"model":"deepseek-flash","input":[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"private-tool-output"}]}`)
+				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				c.Request = c.Request.WithContext(ctx)
+				_, err := svc.Forward(ctx, c, deepSeekForwardAccount(platform, APIProtocolResponses, passthrough, nil), body)
+				require.Error(t, err)
+				entries := logs.FilterMessage("deepseek.responses.missing_reasoning").All()
+				require.Len(t, entries, 1)
+				fields := entries[0].ContextMap()
+				require.Equal(t, "forward-request", fields["request_id"])
+				require.Equal(t, "miss", fields["lookup_status"])
+				require.Equal(t, int64(0), fields["wire_reasoning_items"])
+				require.Equal(t, int64(1), fields["wire_tool_calls"])
+				require.Equal(t, int64(1), fields["wire_tool_outputs"])
+				require.Len(t, upstream.requests, 1)
+			})
+		}
+	}
+}
