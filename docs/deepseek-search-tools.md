@@ -14,6 +14,8 @@
 
 ## 模型内置搜索
 
+原生 Responses 的推理历史修补、工具顺序恢复和 Redis 隔离规则见 [DeepSeek 原生 Responses 兼容](deepseek-responses.md)。
+
 客户端可以继续使用标准搜索声明，无需统一改名为 DeepSeek 工具。
 
 | 客户端路径 | Sub2API 处理 |

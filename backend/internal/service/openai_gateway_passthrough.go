@@ -149,6 +149,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	reasoningEffort *string,
 	reqStream bool,
 	startTime time.Time,
+	deepSeekReplay *deepSeekResponsesReplayState,
 ) (*OpenAIForwardResult, error) {
 	requestedModel := reqModel
 	setOpenAIRequestIntegrityExpectedModel(c, reqModel)
@@ -200,10 +201,11 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		// request will never send.
 		wireModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
 		normalizedBody, normalized, normalizeErr := normalizeOpenAIResponsesCompatibilityBodyWithOptions(body, account, openAIResponsesCompatibilityOptions{
-			Config:        s.cfg,
-			ResponsesLite: responsesLite,
-			Compact:       isOpenAIResponsesCompactPath(c),
-			FinalModel:    &wireModel,
+			Config:                      s.cfg,
+			ResponsesLite:               responsesLite,
+			Compact:                     isOpenAIResponsesCompactPath(c),
+			FinalModel:                  &wireModel,
+			PreserveDeepSeekHTTPHistory: deepSeekReplay != nil,
 		})
 		if normalizeErr != nil {
 			return nil, fmt.Errorf("normalize passthrough Responses compatibility: %w", normalizeErr)
@@ -221,6 +223,13 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 		body = adaptedBody
 		setOpenAIResponsesClientToolMapping(c, mapping)
+	}
+	if deepSeekReplay != nil {
+		preparedBody, prepareErr := deepSeekReplay.prepare(ctx, body)
+		if prepareErr != nil {
+			return nil, fmt.Errorf("prepare DeepSeek Responses history: %w", prepareErr)
+		}
+		body = preparedBody
 	}
 
 	sanitizedBody, sanitized, err := sanitizeEmptyBase64InputImagesInOpenAIBody(body)
@@ -437,6 +446,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			return nil, s.handleErrorResponsePassthrough(ctx, resp, c, account, body, probeBody, upstreamReq)
 		}
 
+		deepSeekReplay.wrap(resp)
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
 			maxLineSize := defaultMaxLineSize
 			if s.cfg != nil && s.cfg.Gateway.MaxLineSize > 0 {

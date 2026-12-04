@@ -1,0 +1,799 @@
+package service
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+
+	"io"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
+)
+
+const (
+	deepSeekResponsesSnapshotLimit    = 64 << 10
+	deepSeekResponsesObservationLimit = 2 << 20
+)
+
+func deepSeekResponsesCall(item gjson.Result) DeepSeekResponsesCall {
+	kind := item.Get("type").String()
+	switch kind {
+	case "function_call", "local_shell_call":
+		kind = "function_call_output"
+	case "custom_tool_call":
+		kind = "custom_tool_call_output"
+	case "tool_search_call":
+		kind = "tool_search_output"
+	case "function_call_output", "custom_tool_call_output", "tool_search_output":
+	default:
+		return DeepSeekResponsesCall{}
+	}
+	return DeepSeekResponsesCall{OutputType: kind, CallID: strings.Clone(item.Get("call_id").String())}
+}
+
+func deepSeekResponsesHistoryCalls(body []byte) []DeepSeekResponsesCall {
+	var calls []DeepSeekResponsesCall
+	seen := make(map[DeepSeekResponsesCall]struct{})
+	gjson.GetBytes(body, "input").ForEach(func(_, item gjson.Result) bool {
+		call := deepSeekResponsesCall(item)
+		if call.CallID == "" {
+			return true
+		}
+		if _, exists := seen[call]; !exists {
+			seen[call] = struct{}{}
+			calls = append(calls, call)
+		}
+		return true
+	})
+	return calls
+}
+
+type deepSeekResponsesHistoryItem struct {
+	raw  json.RawMessage
+	kind string
+	role string
+	call DeepSeekResponsesCall
+}
+
+func prepareDeepSeekResponsesHistory(body []byte, replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay) ([]byte, error) {
+
+	hasHistory := false
+	gjson.GetBytes(body, "input.#.type").ForEach(func(_, kind gjson.Result) bool {
+		switch kind.String() {
+		case "reasoning", "function_call", "local_shell_call", "custom_tool_call", "tool_search_call":
+			hasHistory = true
+		}
+		return !hasHistory
+	})
+	if !hasHistory {
+		return body, nil
+	}
+	input := gjson.GetBytes(body, "input")
+	if !input.IsArray() {
+		return body, nil
+	}
+	var items []deepSeekResponsesHistoryItem
+	changed := false
+	input.ForEach(func(_, item gjson.Result) bool {
+		raw := json.RawMessage(item.Raw)
+		kind := item.Get("type").String()
+		if kind == "reasoning" {
+			normalized := normalizeDeepSeekResponsesReasoning(raw, nil)
+			changed = changed || !bytes.Equal(raw, normalized)
+			raw = normalized
+		}
+		items = append(items, deepSeekResponsesHistoryItem{raw: raw, kind: kind, role: item.Get("role").String(), call: deepSeekResponsesCall(item)})
+		return true
+	})
+	items, moved := orderDeepSeekResponsesOutputs(items)
+	changed = changed || moved
+	changed = groupDeepSeekResponsesBatch(items, replay) || changed
+	if gjson.GetBytes(body, "reasoning.effort").String() != "none" && len(replay) != 0 {
+		items, moved = restoreDeepSeekResponsesReasoning(items, replay)
+		changed = changed || moved
+	}
+	if !changed {
+		return body, nil
+	}
+	raw := make([]json.RawMessage, len(items))
+	for i := range items {
+		raw[i] = items[i].raw
+	}
+	return sjson.SetRawBytes(body, "input", joinDeepSeekResponsesRaw(raw))
+}
+
+func orderDeepSeekResponsesOutputs(items []deepSeekResponsesHistoryItem) ([]deepSeekResponsesHistoryItem, bool) {
+	calls := make(map[DeepSeekResponsesCall]int)
+	outputs := make(map[DeepSeekResponsesCall]int)
+	nextMessage := make([]int, len(items))
+	next := len(items)
+	for i := len(items) - 1; i >= 0; i-- {
+		nextMessage[i] = next
+		if (items[i].kind == "message" || items[i].kind == "") && (items[i].role == "user" || items[i].role == "developer") {
+			next = i
+		}
+		if items[i].call.CallID == "" {
+			continue
+		}
+		target := calls
+		if items[i].kind == items[i].call.OutputType {
+			target = outputs
+		}
+		if _, exists := target[items[i].call]; exists {
+			target[items[i].call] = -1
+			continue
+		}
+		target[items[i].call] = i
+	}
+	before := make(map[int][]int)
+	moved := make(map[int]bool)
+	for i := range items {
+		item := items[i]
+		if item.call.CallID == "" || item.kind != item.call.OutputType || outputs[item.call] < 0 {
+			continue
+		}
+		call, exists := calls[item.call]
+		if !exists || call < 0 || call >= i || nextMessage[call] >= i {
+			continue
+		}
+		before[nextMessage[call]] = append(before[nextMessage[call]], i)
+		moved[i] = true
+	}
+	if len(moved) == 0 {
+		return items, false
+	}
+	ordered := make([]deepSeekResponsesHistoryItem, 0, len(items))
+	for i := range items {
+		for _, index := range before[i] {
+			ordered = append(ordered, items[index])
+		}
+		if !moved[i] {
+			ordered = append(ordered, items[i])
+		}
+	}
+	return ordered, true
+}
+
+func groupDeepSeekResponsesBatch(items []deepSeekResponsesHistoryItem, replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay) bool {
+	changed := false
+	for start := 0; start < len(items); {
+		batch := replay[items[start].call].BatchID
+		if items[start].call.CallID == "" || batch == "" {
+			start++
+			continue
+		}
+		end := start + 1
+		for end < len(items) && items[end].call.CallID != "" && replay[items[end].call].BatchID == batch {
+			end++
+		}
+		block := items[start:end]
+		if len(block) < 4 || len(block)%2 != 0 {
+			start = end
+			continue
+		}
+		counts := make(map[DeepSeekResponsesCall]int)
+		valid := true
+		outSeen := false
+		needsOrder := false
+		for _, item := range block {
+			if item.kind == item.call.OutputType {
+				counts[item.call] += 2
+				outSeen = true
+				continue
+			}
+			counts[item.call]++
+			needsOrder = needsOrder || outSeen
+		}
+		for _, count := range counts {
+			valid = valid && count == 3
+		}
+		valid = valid && len(counts)*2 == len(block)
+		if valid && needsOrder {
+			ordered := make([]deepSeekResponsesHistoryItem, 0, len(block))
+			for _, item := range block {
+				if item.kind != item.call.OutputType {
+					ordered = append(ordered, item)
+				}
+			}
+			for _, item := range block {
+				if item.kind == item.call.OutputType {
+					ordered = append(ordered, item)
+				}
+			}
+			copy(block, ordered)
+			changed = true
+		}
+		start = end
+	}
+	return changed
+}
+
+func restoreDeepSeekResponsesReasoning(items []deepSeekResponsesHistoryItem, replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay) ([]deepSeekResponsesHistoryItem, bool) {
+	out := make([]deepSeekResponsesHistoryItem, 0, len(items))
+	seen := make(map[string]bool)
+	last := -1
+	changed := false
+	for _, item := range items {
+		if item.kind == "reasoning" {
+			last = len(out)
+		}
+		if item.kind == item.call.OutputType && item.call.CallID != "" || (item.kind == "message" || item.kind == "") && item.role != "assistant" {
+			last = -1
+		}
+		cached := replay[item.call]
+		if item.call.CallID != "" && item.kind != item.call.OutputType && deepSeekResponsesHasText(cached.Reasoning) {
+			id := gjson.GetBytes(cached.Reasoning, "id").String()
+			key := cached.BatchID
+			if id != "" {
+				key = id
+			}
+			if last >= 0 {
+				current := out[last].raw
+				currentID := gjson.GetBytes(current, "id").String()
+				if currentID == id || currentID == "" && !deepSeekResponsesHasText(current) {
+					filled := normalizeDeepSeekResponsesReasoning(mergeDeepSeekResponsesMissing(current, cached.Reasoning), deepSeekResponsesParts(cached.Reasoning))
+					changed = changed || !bytes.Equal(current, filled)
+					out[last].raw = filled
+					seen[key] = true
+				}
+			}
+			if last < 0 && !seen[key] {
+				out = append(out, deepSeekResponsesHistoryItem{raw: cached.Reasoning, kind: "reasoning"})
+				last = len(out) - 1
+				seen[key] = true
+				changed = true
+			}
+		}
+		out = append(out, item)
+	}
+	return out, changed
+}
+
+func joinDeepSeekResponsesRaw(items []json.RawMessage) []byte {
+	length := 2
+	for _, item := range items {
+		length += len(item) + 1
+	}
+	out := make([]byte, 0, length)
+	out = append(out, '[')
+	for i, item := range items {
+		if i != 0 {
+			out = append(out, ',')
+		}
+		out = append(out, item...)
+	}
+	return append(out, ']')
+}
+
+func deepSeekResponsesHasText(raw []byte) bool {
+	found := false
+	gjson.GetBytes(raw, "content").ForEach(func(_, part gjson.Result) bool {
+		kind := part.Get("type").String()
+		found = (kind == "reasoning_text" || kind == "text") && part.Get("text").String() != ""
+		return !found
+	})
+	return found
+}
+
+func deepSeekResponsesParts(raw []byte) map[int]json.RawMessage {
+	parts := make(map[int]json.RawMessage)
+	gjson.GetBytes(raw, "content").ForEach(func(index, part gjson.Result) bool {
+		if part.Get("type").String() == "reasoning_text" && part.Get("text").String() != "" {
+			parts[int(index.Int())] = json.RawMessage(part.Raw)
+		}
+		return true
+	})
+	return parts
+}
+
+func mergeDeepSeekResponsesMissing(current, cached []byte) []byte {
+	present := make(map[string]bool)
+	gjson.ParseBytes(current).ForEach(func(key, _ gjson.Result) bool {
+		present[key.String()] = true
+		return true
+	})
+	var additions []byte
+	gjson.ParseBytes(cached).ForEach(func(key, value gjson.Result) bool {
+		if present[key.String()] {
+			return true
+		}
+		if len(present) != 0 || len(additions) != 0 {
+			additions = append(additions, ',')
+		}
+		additions = append(additions, key.Raw...)
+		additions = append(additions, ':')
+		additions = append(additions, value.Raw...)
+		return true
+	})
+	if len(additions) == 0 {
+		return current
+	}
+	end := bytes.LastIndexByte(current, '}')
+	if end < 0 {
+		return current
+	}
+	out := make([]byte, 0, len(current)+len(additions))
+	out = append(out, current[:end]...)
+	out = append(out, additions...)
+	return append(out, current[end:]...)
+}
+
+func normalizeDeepSeekResponsesReasoning(raw []byte, observed map[int]json.RawMessage) []byte {
+	var parts []json.RawMessage
+	changed := false
+	gjson.GetBytes(raw, "content").ForEach(func(index, part gjson.Result) bool {
+		value := []byte(part.Raw)
+		kind := part.Get("type").String()
+		if kind == "text" {
+			value, _ = sjson.SetBytes(value, "type", "reasoning_text")
+			changed = true
+		}
+		if (kind == "text" || kind == "reasoning_text" || kind == "") && len(observed[int(index.Int())]) != 0 {
+			value = mergeDeepSeekResponsesMissing(value, observed[int(index.Int())])
+			if part.Get("text").String() == "" {
+				value, _ = sjson.SetRawBytes(value, "text", []byte(gjson.GetBytes(observed[int(index.Int())], "text").Raw))
+				value, _ = sjson.SetBytes(value, "type", "reasoning_text")
+			}
+			changed = changed || !bytes.Equal(value, []byte(part.Raw))
+		}
+		parts = append(parts, value)
+		return true
+	})
+	indices := make([]int, 0, len(observed))
+	for index := range observed {
+		if index >= len(parts) {
+			indices = append(indices, index)
+		}
+	}
+	sort.Ints(indices)
+	for _, index := range indices {
+		parts = append(parts, observed[index])
+		changed = true
+	}
+	if changed {
+		raw, _ = sjson.SetRawBytes(raw, "content", joinDeepSeekResponsesRaw(parts))
+	}
+	if !gjson.GetBytes(raw, "summary").IsArray() {
+		raw, _ = sjson.SetRawBytes(raw, "summary", []byte("[]"))
+	}
+	return raw
+}
+
+// A response wrapper observes only the reasoning and call identities needed by a later request.
+// It never waits for tool completion before forwarding a tool event.
+func wrapDeepSeekResponsesBody(body io.ReadCloser, contentType string, onComplete func(string, []DeepSeekResponsesCall, json.RawMessage)) io.ReadCloser {
+	contentType = strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
+	if contentType != "text/event-stream" && contentType != "application/json" {
+		return body
+	}
+	wrapped := &deepSeekResponsesBody{body: body, stream: contentType == "text/event-stream", observer: deepSeekResponsesObserver{onComplete: onComplete}}
+	if wrapped.stream {
+		wrapped.reader = bufio.NewReaderSize(body, 32<<10)
+	}
+	return wrapped
+}
+
+type deepSeekResponsesBody struct {
+	body        io.ReadCloser
+	reader      *bufio.Reader
+	stream      bool
+	pending     []byte
+	passthrough io.Reader
+	err         error
+	observer    deepSeekResponsesObserver
+}
+
+func (r *deepSeekResponsesBody) Close() error { return r.body.Close() }
+
+func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	for len(r.pending) == 0 && r.err == nil {
+		if r.passthrough != nil {
+			return r.passthrough.Read(p)
+		}
+		if !r.stream {
+			r.pending, r.err = io.ReadAll(io.LimitReader(r.body, deepSeekResponsesObservationLimit+1))
+			if len(r.pending) > deepSeekResponsesObservationLimit {
+				r.passthrough = r.body
+				r.observer = deepSeekResponsesObserver{}
+				break
+			}
+			if r.err == nil {
+				r.pending = r.observer.response(r.pending, true)
+				r.err = io.EOF
+			}
+			break
+		}
+		var frame []byte
+		lineContinued := false
+		for {
+			line, err := r.reader.ReadSlice('\n')
+			if len(frame)+len(line) > deepSeekResponsesObservationLimit {
+				r.observer = deepSeekResponsesObserver{}
+				if err != nil && err != bufio.ErrBufferFull {
+					frame = append(frame, line...)
+					r.err = err
+					break
+				}
+				r.passthrough = io.MultiReader(bytes.NewReader(bytes.Clone(line)), r.reader)
+				break
+			}
+			standaloneComment := len(frame) == 0 && bytes.HasPrefix(line, []byte(":")) && err == nil
+			frame = append(frame, line...)
+			if standaloneComment {
+				break
+			}
+			if err == bufio.ErrBufferFull {
+				lineContinued = true
+				continue
+			}
+			if err != nil {
+				r.err = err
+				break
+			}
+			if !lineContinued && (bytes.Equal(line, []byte("\n")) || bytes.Equal(line, []byte("\r\n"))) {
+				frame = r.observer.frame(frame)
+				break
+			}
+			lineContinued = false
+		}
+		r.pending = frame
+	}
+	if len(r.pending) != 0 {
+		n := copy(p, r.pending)
+		r.pending = r.pending[n:]
+		return n, nil
+	}
+	return 0, r.err
+}
+
+type deepSeekResponsesText struct {
+	text  strings.Builder
+	final json.RawMessage
+}
+
+type deepSeekResponsesObserver struct {
+	onComplete func(string, []DeepSeekResponsesCall, json.RawMessage)
+
+	calls      []DeepSeekResponsesCall
+	seenCalls  map[DeepSeekResponsesCall]bool
+	parts      map[string]map[int]*deepSeekResponsesText
+	identities map[string]string
+	itemIDs    map[string]string
+	reasoning  map[string]json.RawMessage
+	retained   int
+	disabled   bool
+	finished   bool
+}
+
+func (o *deepSeekResponsesObserver) retain(size int) bool {
+	if o.disabled {
+		return false
+	}
+	o.retained += size
+	if o.retained > deepSeekResponsesObservationLimit {
+		o.disabled = true
+		o.parts = nil
+		o.reasoning = nil
+		return false
+	}
+	return true
+}
+
+func (o *deepSeekResponsesObserver) itemKey(id string, index int) string {
+	indexKey := "index:" + strconv.Itoa(index)
+	idKey := "id:" + id
+	if o.identities == nil {
+		o.identities = make(map[string]string)
+	}
+	key := o.identities[indexKey]
+	if index < 0 {
+		key = ""
+	}
+	if id != "" && o.identities[idKey] != "" {
+		known := o.identities[idKey]
+		if key != "" && key != known {
+			// Disjoint observations cannot be safely ordered after their identities merge.
+			o.disabled = true
+			o.parts = nil
+			o.reasoning = nil
+		}
+		key = known
+	}
+	if key == "" {
+		key = indexKey
+		if id != "" {
+			key = idKey
+		}
+	}
+	if index >= 0 {
+		o.identities[indexKey] = key
+	}
+	if id != "" {
+		if o.itemIDs == nil {
+			o.itemIDs = make(map[string]string)
+		}
+		if oldID := o.itemIDs[key]; oldID != "" && oldID != id {
+			o.disabled = true
+			o.parts = nil
+			o.reasoning = nil
+		}
+		o.itemIDs[key] = strings.Clone(id)
+		o.identities[idKey] = key
+	}
+	return key
+}
+
+func (o *deepSeekResponsesObserver) observeText(event gjson.Result, kind string) {
+	if o.disabled {
+		return
+	}
+	text := event.Get("delta").String()
+	var final json.RawMessage
+	if kind == "response.reasoning_text.done" {
+		text = event.Get("text").String()
+		final, _ = json.Marshal(struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}{"reasoning_text", text})
+	}
+	if kind == "response.content_part.done" {
+		part := event.Get("part")
+		if part.Get("type").String() != "reasoning_text" {
+			return
+		}
+		text = part.Get("text").String()
+		final = json.RawMessage(part.Raw)
+	}
+	if text == "" || !o.retain(len(text)+len(final)) {
+		return
+	}
+	indexValue := event.Get("output_index")
+	outputIndex := -1
+	if indexValue.Exists() {
+		outputIndex = int(indexValue.Int())
+	}
+	key := o.itemKey(event.Get("item_id").String(), outputIndex)
+	if o.disabled {
+		return
+	}
+	if o.parts == nil {
+		o.parts = make(map[string]map[int]*deepSeekResponsesText)
+	}
+	if o.parts[key] == nil {
+		o.parts[key] = make(map[int]*deepSeekResponsesText)
+	}
+	index := int(event.Get("content_index").Int())
+	part := o.parts[key][index]
+	if part == nil {
+		part = &deepSeekResponsesText{}
+		o.parts[key][index] = part
+	}
+	if len(final) != 0 {
+		part.final = final
+		part.text.Reset()
+		return
+	}
+	if len(part.final) == 0 {
+		part.text.WriteString(text)
+	}
+}
+
+func (o *deepSeekResponsesObserver) item(raw []byte, index int) []byte {
+	item := gjson.ParseBytes(raw)
+	kind := item.Get("type").String()
+	call := deepSeekResponsesCall(item)
+	if call.CallID != "" && kind != call.OutputType {
+		if o.seenCalls == nil {
+			o.seenCalls = make(map[DeepSeekResponsesCall]bool)
+		}
+		if !o.seenCalls[call] {
+			o.seenCalls[call] = true
+			o.calls = append(o.calls, call)
+		}
+	}
+	if kind != "reasoning" || o.disabled {
+		return raw
+	}
+	key := o.itemKey(item.Get("id").String(), index)
+	if o.disabled {
+		return raw
+	}
+	observed := make(map[int]json.RawMessage)
+	parts := o.parts[key]
+	for contentIndex, part := range parts {
+		if len(part.final) != 0 {
+			observed[contentIndex] = part.final
+			continue
+		}
+		if part.text.Len() != 0 {
+			observed[contentIndex], _ = json.Marshal(struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			}{"reasoning_text", part.text.String()})
+		}
+	}
+	if previous := o.reasoning[key]; previous != nil {
+		raw = mergeDeepSeekResponsesMissing(raw, previous)
+		for contentIndex, part := range deepSeekResponsesParts(previous) {
+			if observed[contentIndex] == nil {
+				observed[contentIndex] = part
+			}
+		}
+	}
+	normalized := normalizeDeepSeekResponsesReasoning(raw, observed)
+	if !o.retain(len(normalized)) {
+		return raw
+	}
+	if o.reasoning == nil {
+		o.reasoning = make(map[string]json.RawMessage)
+	}
+	o.reasoning[key] = normalized
+	return normalized
+}
+
+func (o *deepSeekResponsesObserver) complete() {
+	if o.finished {
+		return
+	}
+	o.finished = true
+	if o.onComplete == nil {
+		return
+	}
+
+	var snapshot json.RawMessage
+	if !o.disabled && len(o.reasoning) == 1 {
+		for _, item := range o.reasoning {
+			if len(item) <= deepSeekResponsesSnapshotLimit && deepSeekResponsesHasText(item) {
+				snapshot = item
+			}
+		}
+	}
+	o.onComplete(uuid.NewString(), o.calls, snapshot)
+}
+
+func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
+	if !gjson.ValidBytes(raw) {
+		return raw
+	}
+	response := gjson.ParseBytes(raw)
+	status := response.Get("status").String()
+	if !response.IsObject() || response.Get("error").IsObject() || status == "failed" || status == "cancelled" {
+		return raw
+	}
+	output := response.Get("output")
+	if !output.IsArray() {
+		return raw
+	}
+
+	var items []json.RawMessage
+	changed := false
+	output.ForEach(func(index, item gjson.Result) bool {
+		before := []byte(item.Raw)
+		after := o.item(before, int(index.Int()))
+		changed = changed || !bytes.Equal(before, after)
+		items = append(items, after)
+		return true
+	})
+	if changed {
+		raw, _ = sjson.SetRawBytes(raw, "output", joinDeepSeekResponsesRaw(items))
+	}
+	if terminal && (status == "completed" || status == "incomplete" || status == "") {
+		o.complete()
+	}
+	return raw
+}
+
+func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
+	if o.finished {
+		return frame
+	}
+	var payload []byte
+	var eventType string
+	for line := range bytes.SplitSeq(frame, []byte("\n")) {
+		line = bytes.TrimSuffix(line, []byte("\r"))
+		if bytes.HasPrefix(line, []byte("event:")) {
+			eventType = string(bytes.TrimSpace(line[6:]))
+		}
+		if !bytes.HasPrefix(line, []byte("data:")) {
+			continue
+		}
+		value := bytes.TrimPrefix(line[5:], []byte(" "))
+		if payload == nil {
+			payload = value[:len(value):len(value)]
+			continue
+		}
+		payload = append(payload, '\n')
+		payload = append(payload, value...)
+	}
+	kind := gjson.GetBytes(payload, "type").String()
+	if kind == "" {
+		kind = eventType
+	}
+	switch kind {
+	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done", "response.output_item.added", "response.output_item.done", "response.completed", "response.incomplete", "response.failed", "response.cancelled", "response.created", "response.in_progress":
+	default:
+		return frame
+	}
+	if !gjson.ValidBytes(payload) {
+		return frame
+	}
+	event := gjson.ParseBytes(payload)
+	original := payload
+	switch kind {
+	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done":
+		o.observeText(event, kind)
+	case "response.output_item.added":
+		item := event.Get("item")
+		if !o.disabled && item.Get("type").String() == "reasoning" {
+			o.itemKey(item.Get("id").String(), int(event.Get("output_index").Int()))
+		}
+	case "response.output_item.done":
+		item := event.Get("item")
+		if item.IsObject() {
+			normalized := o.item([]byte(item.Raw), int(event.Get("output_index").Int()))
+			if !bytes.Equal(normalized, []byte(item.Raw)) {
+				payload, _ = sjson.SetRawBytes(payload, "item", normalized)
+			}
+		}
+	case "response.completed", "response.incomplete":
+		response := event.Get("response")
+		normalized := o.response([]byte(response.Raw), false)
+		if response.IsObject() {
+			if !bytes.Equal(normalized, []byte(response.Raw)) {
+				payload, _ = sjson.SetRawBytes(payload, "response", normalized)
+			}
+			status := response.Get("status").String()
+			if response.Get("output").IsArray() && !response.Get("error").IsObject() && (status == "" || status == "completed" || status == "incomplete") {
+				o.complete()
+			}
+		}
+	case "response.failed", "response.cancelled":
+		o.finished = true
+		o.parts = nil
+		o.reasoning = nil
+
+	}
+	if bytes.Equal(original, payload) {
+		return frame
+	}
+	if bytes.ContainsAny(payload, "\r\n") {
+		var compact bytes.Buffer
+		if json.Compact(&compact, payload) != nil {
+			return frame
+		}
+		payload = compact.Bytes()
+	}
+	var out []byte
+	written := false
+	for len(frame) != 0 {
+		end := bytes.IndexByte(frame, '\n') + 1
+		if end == 0 {
+			end = len(frame)
+		}
+		line := frame[:end]
+		frame = frame[end:]
+		if !bytes.HasPrefix(line, []byte("data:")) {
+			out = append(out, line...)
+			continue
+		}
+		if written {
+			continue
+		}
+		written = true
+		out = append(out, "data: "...)
+		out = append(out, payload...)
+		if bytes.HasSuffix(line, []byte("\r\n")) {
+			out = append(out, '\r')
+		}
+		out = append(out, '\n')
+	}
+	return out
+}

@@ -14,6 +14,8 @@ A public model’s own catalog entry takes precedence. An explicit mapping targe
 
 ## Built-in model search
 
+For raw reasoning history repair, tool ordering and Redis isolation, see [Native DeepSeek Responses compatibility](deepseek-responses.en.md).
+
 Clients can keep their standard search declarations.
 
 | Client path | Sub2API behavior |

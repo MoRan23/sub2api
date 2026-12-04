@@ -81,6 +81,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
 		SetActualOpenAIUpstreamEndpoint(c, "/v1/chat/completions")
 	}
+	originalReasoningBody := body
 	filteredBody, filterErr := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
 	if filterErr != nil {
 		return nil, filterErr
@@ -164,6 +165,23 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	wsDecision = resolveOpenAIWSDecisionByClientTransport(wsDecision, GetOpenAIClientTransport(c))
 	passthroughEnabled := account.IsOpenAIPassthroughEnabled()
 	compactPath := isOpenAIResponsesCompactPath(c)
+	var routingModel, upstreamProtocol, webToolModel string
+	var deepSeekReplay *deepSeekResponsesReplayState
+	if account.Type == AccountTypeAPIKey && (account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek) &&
+		GetOpenAIClientTransport(c) == OpenAIClientTransportHTTP && !compactPath {
+		routingModel = upstreamRoutingModel(account, body, "")
+		upstreamProtocol = s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel)
+		webToolModel = resolveMappedUpstreamModel(account, body, "")
+		deepSeekModel := webToolModel
+		if passthroughEnabled {
+			deepSeekModel = strings.TrimSpace(gjson.GetBytes(body, "model").String())
+		}
+		if deepSeekResponsesHTTPEnabled(c, account, deepSeekModel, upstreamProtocol, compactPath) {
+			suppressReasoningReplay := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning.effort").String()), "none") ||
+				strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning_effort").String()), "none")
+			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, wsExecutionScope, suppressReasoningReplay)
+		}
+	}
 	if shouldFlattenOpenAIResponsesNamespaces(account, wsDecision.Transport, passthroughEnabled, compactPath) {
 		body, err = flattenOpenAIResponsesNamespaces(c, body)
 		if err != nil {
@@ -206,11 +224,13 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			body = normalized
 			originalBody = normalized
 		}
-		if normalized, changed, normalizeErr := normalizeOpenAIAPIKeyStoreFalseReasoningReplay(body, isOpenAIResponsesCompactPath(c)); normalizeErr != nil {
-			return nil, normalizeErr
-		} else if changed {
-			body = normalized
-			originalBody = normalized
+		if deepSeekReplay == nil {
+			if normalized, changed, normalizeErr := normalizeOpenAIAPIKeyStoreFalseReasoningReplay(body, isOpenAIResponsesCompactPath(c)); normalizeErr != nil {
+				return nil, normalizeErr
+			} else if changed {
+				body = normalized
+				originalBody = normalized
+			}
 		}
 		requestView = newOpenAIRequestView(body)
 		reqModel, reqStream, promptCacheKey = requestView.Model, requestView.Stream, requestView.PromptCacheKey
@@ -219,12 +239,14 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 
 	// 上游协议统一由 resolveUpstreamProtocol 判定（按模型分流时带上游模型目录）。OpenAI API Key 账号只会落到
 	// Responses / Chat Completions，上面的归一化对两条路径都生效。
-	routingModel := upstreamRoutingModel(account, body, "")
+	if upstreamProtocol == "" {
+		routingModel = upstreamRoutingModel(account, body, "")
+		webToolModel = resolveMappedUpstreamModel(account, body, "")
+		upstreamProtocol = s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel)
+	}
 	if account.IsOpenCodeGo() && IsOpenCodeUnsupportedModel(routingModel) {
 		return nil, writeOpenCodeUnsupportedModelError(c, false, routingModel)
 	}
-	webToolModel := resolveMappedUpstreamModel(account, body, "")
-	upstreamProtocol := s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel)
 	if err := validateDeepSeekWebToolProtocol(account, body, webToolModel, APIProtocolResponses, upstreamProtocol); err != nil {
 		return nil, writeDeepSeekWebToolError(c, APIProtocolResponses, err)
 	}
@@ -251,8 +273,17 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		requestView = newOpenAIRequestView(body)
 		setOpenAIResponsesClientToolMapping(c, mapping)
 	}
+	if deepSeekReplay != nil && !passthroughEnabled {
+		preparedBody, prepareErr := deepSeekReplay.prepare(ctx, body)
+		if prepareErr != nil {
+			return nil, fmt.Errorf("prepare DeepSeek Responses history: %w", prepareErr)
+		}
+		body = preparedBody
+		originalBody = preparedBody
+		requestView = newOpenAIRequestView(body)
+	}
 	SetActualOpenAIUpstreamEndpoint(c, openAIResponsesUpstreamEndpoint)
-	if account.IsOpenAI() && (account.IsOpenAIApiKey() || account.IsOpenAIOAuthLike()) {
+	if deepSeekReplay == nil && account.IsOpenAI() && (account.IsOpenAIApiKey() || account.IsOpenAIOAuthLike()) {
 		normalizedReasoningBody, reasoningChanged, reasoningErr := normalizeOpenAIResponsesReasoningContentReplay(body)
 		if reasoningErr != nil {
 			return nil, fmt.Errorf("normalize OpenAI Responses reasoning content replay: %w", reasoningErr)
@@ -343,6 +374,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			reasoningEffort,
 			reqStream,
 			startTime,
+			deepSeekReplay,
 		)
 	}
 
@@ -1303,6 +1335,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		defer func() { _ = resp.Body.Close() }()
 
+		deepSeekReplay.wrap(resp)
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
 			maxLineSize := defaultMaxLineSize
 			if s.cfg != nil && s.cfg.Gateway.MaxLineSize > 0 {

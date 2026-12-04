@@ -520,7 +520,7 @@ func TestOpenAIPassthroughCompactFallbackSecondStreamFailureUsesStandardErrorPat
 	svc.accountRepo = newAuthorizedOpenAIOAuthTestRepo(account)
 
 	result, err := svc.forwardOpenAIPassthrough(
-		context.Background(), c, account, body, body, "gpt-5.5", false, nil, true, time.Now(),
+		context.Background(), c, account, body, body, "gpt-5.5", false, nil, true, time.Now(), nil,
 	)
 
 	require.Error(t, err)

@@ -1652,6 +1652,8 @@ func normalizeOpenAIResponsesWebSocketCompatibilityBodyWithConfig(cfg *config.Co
 type openAIResponsesCompatibilityOptions struct {
 	Config        *config.Config
 	ResponsesLite bool
+	// Only the native HTTP DeepSeek path opts in; WebSocket callers retain OpenAI normalization.
+	PreserveDeepSeekHTTPHistory bool
 	// Compact marks the /responses/compact wire shape, which is left as-is
 	// by request-shape compatibility rewrites such as web_search history.
 	Compact bool
@@ -1680,11 +1682,13 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 			changed = true
 		}
 	}
-	if next, normalizedReasoningContent, err := normalizeOpenAIResponsesReasoningContentReplay(normalized); err != nil {
-		return body, false, err
-	} else if normalizedReasoningContent {
-		normalized = next
-		changed = true
+	if !opts.PreserveDeepSeekHTTPHistory {
+		if next, normalizedReasoningContent, err := normalizeOpenAIResponsesReasoningContentReplay(normalized); err != nil {
+			return body, false, err
+		} else if normalizedReasoningContent {
+			normalized = next
+			changed = true
+		}
 	}
 	if account.IsOpenAIApiKey() {
 		if next, normalizedParallel, err := normalizeOpenAIParallelToolCallsWithoutTools(normalized, responsesLite); err != nil {
@@ -1693,18 +1697,22 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 			normalized = next
 			changed = true
 		}
-		if next, normalizedReasoning, err := normalizeOpenAIAPIKeyStoreFalseReasoningReplay(normalized, false); err != nil {
-			return body, false, err
-		} else if normalizedReasoning {
-			normalized = next
-			changed = true
+		if !opts.PreserveDeepSeekHTTPHistory {
+			if next, normalizedReasoning, err := normalizeOpenAIAPIKeyStoreFalseReasoningReplay(normalized, false); err != nil {
+				return body, false, err
+			} else if normalizedReasoning {
+				normalized = next
+				changed = true
+			}
 		}
 	}
-	if sanitized, idsChanged, err := sanitizeOpenAIResponsesInputItemIDs(normalized); err != nil {
-		return body, false, fmt.Errorf("sanitize websocket Responses input item IDs: %w", err)
-	} else if idsChanged {
-		normalized = sanitized
-		changed = true
+	if !opts.PreserveDeepSeekHTTPHistory {
+		if sanitized, idsChanged, err := sanitizeOpenAIResponsesInputItemIDs(normalized); err != nil {
+			return body, false, fmt.Errorf("sanitize websocket Responses input item IDs: %w", err)
+		} else if idsChanged {
+			normalized = sanitized
+			changed = true
+		}
 	}
 	if account != nil && account.IsOpenAI() && account.IsOAuth() {
 		// Passthrough already knows its actual wire model and may deliberately
