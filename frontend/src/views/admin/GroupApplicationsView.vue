@@ -980,7 +980,12 @@ async function loadPolicies() {
       groupApplicationsAdminAPI.listPolicies(),
       adminAPI.groups.getAll(),
     ]);
-    const selectedID = selectedGroupID.value || policies.value[0]?.group_id || eligibleGroups.value[0]?.id || 0;
+    const selectionExists =
+      policies.value.some((policy) => policy.group_id === selectedGroupID.value) ||
+      eligibleGroups.value.some((group) => group.id === selectedGroupID.value);
+    const selectedID = selectionExists
+      ? selectedGroupID.value
+      : policies.value[0]?.group_id || eligibleGroups.value[0]?.id || 0;
     selectPolicy(Number(selectedID), true);
   } catch (error) {
     appStore.showError(errorMessage(error));

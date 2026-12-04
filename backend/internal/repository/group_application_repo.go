@@ -54,7 +54,7 @@ func (r *groupApplicationRepository) GetPolicy(ctx context.Context, groupID int6
 }
 
 func (r *groupApplicationRepository) ListPolicies(ctx context.Context) ([]*service.GroupApplicationPolicy, error) {
-	rows, err := r.db.QueryContext(ctx, policySelect+` ORDER BY g.sort_order, g.id`)
+	rows, err := r.db.QueryContext(ctx, policySelect+` WHERE g.deleted_at IS NULL ORDER BY g.sort_order, g.id`)
 	if err != nil {
 		return nil, err
 	}

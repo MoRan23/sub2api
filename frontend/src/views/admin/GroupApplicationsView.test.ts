@@ -879,6 +879,92 @@ describe("GroupApplicationsView communication refresh", () => {
 });
 
 describe("GroupApplicationsView policies", () => {
+  it.each([
+    { name: "preserves an existing selection", keepSelected: true, hasPolicy: true, hasGroup: true },
+    { name: "selects another saved policy after deletion", keepSelected: false, hasPolicy: true, hasGroup: true },
+    { name: "selects an eligible group without a policy after deletion", keepSelected: false, hasPolicy: false, hasGroup: true },
+    { name: "clears the form after the last group is deleted", keepSelected: false, hasPolicy: false, hasGroup: false },
+  ])("$name when policies refresh", async ({ keepSelected, hasPolicy, hasGroup }) => {
+    const selectedPolicy: GroupApplicationPolicy = {
+      group_id: 4,
+      group_name: "Private Pro",
+      enabled: true,
+      reply_phrase: "CONFIRM-PRO",
+      templates: defaultGroupApplicationTemplates(),
+      attachment_id: 11,
+      attachment_name: "agreement-pro.pdf",
+      attachment_size: 2048,
+    };
+    const otherPolicy: GroupApplicationPolicy = {
+      ...selectedPolicy,
+      group_id: 5,
+      group_name: "Private Plus",
+      reply_phrase: "CONFIRM-PLUS",
+      attachment_id: 12,
+      attachment_name: "agreement-plus.pdf",
+    };
+    let refreshed = false;
+    server.use(
+      http.get("*/api/v1/admin/group-application-policies", () =>
+        HttpResponse.json({
+          code: 0,
+          data: refreshed
+            ? [...(hasPolicy ? [otherPolicy] : []), ...(keepSelected ? [selectedPolicy] : [])]
+            : [selectedPolicy, otherPolicy],
+        }),
+      ),
+      http.get("*/api/v1/admin/groups/all", () =>
+        HttpResponse.json({
+          code: 0,
+          data: (refreshed
+            ? [...(hasGroup ? [otherPolicy] : []), ...(keepSelected ? [selectedPolicy] : [])]
+            : [selectedPolicy, otherPolicy]
+          ).map((policy) => ({
+            id: policy.group_id,
+            name: policy.group_name,
+            is_exclusive: true,
+            subscription_type: "standard",
+            status: "active",
+          })),
+        }),
+      ),
+    );
+    const { container } = render(GroupApplicationsView, {
+      global: {
+        plugins: [createPinia()],
+        stubs: { AppLayout: { template: "<main><slot /></main>" } },
+      },
+    });
+    await fireEvent.click(await screen.findByRole("tab", { name: "Policies" }));
+    expect((await screen.findByLabelText("Strict reply phrase") as HTMLInputElement).value).toBe("CONFIRM-PRO");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" }).hasAttribute("disabled")).toBe(false));
+
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(fileInput, "files", {
+      configurable: true,
+      value: [new window.File(["%PDF-1.7\nfixture"], "unsaved-agreement.pdf", { type: "application/pdf" })],
+    });
+    await fireEvent.change(fileInput);
+    expect(await screen.findByText("unsaved-agreement.pdf")).toBeTruthy();
+
+    refreshed = true;
+    await fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.queryByText("unsaved-agreement.pdf")).toBeNull());
+    if (!keepSelected) {
+      expect(screen.queryByRole("button", { name: "Private Pro" })).toBeNull();
+      expect(screen.queryByText("agreement-pro.pdf")).toBeNull();
+    }
+    if (!hasGroup) {
+      expect(screen.queryByLabelText("Strict reply phrase")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+      return;
+    }
+    expect((screen.getByLabelText("Strict reply phrase") as HTMLInputElement).value).toBe(
+      keepSelected ? "CONFIRM-PRO" : hasPolicy ? "CONFIRM-PLUS" : "",
+    );
+    expect(container.querySelector<HTMLInputElement>('input[type="file"]')?.value).toBe("");
+  });
+
   it("uploads the agreement as multipart and preserves saved policy fields when reselected", async () => {
     const policy: GroupApplicationPolicy = {
       group_id: 4,
