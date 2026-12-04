@@ -4,7 +4,7 @@
 
 Sub2API automatically repairs DeepSeek reasoning history when OpenAI API Key or DeepSeek API Key accounts forward native HTTP Responses requests. The actual upstream model must start with `deepseek-`, including `deepseek-flash-cyber`. Normal forwarding uses the mapped model; passthrough uses the wire model without mapping it again.
 
-No additional switch is required. The account must still use a native Responses endpoint and protocol. Chat Completions and Anthropic bridges, WebSocket, OAuth and `/responses/compact` retain their existing behavior. The model catalog override is independent of this compatibility layer.
+No additional switch is required, and client names or User-Agent values do not control eligibility. Codex, Claude Code and other Responses clients are supported. The account must still use a native Responses endpoint and protocol. Chat Completions and Anthropic bridges, WebSocket, OAuth and `/responses/compact` retain their existing behavior. The model catalog override is independent of this compatibility layer.
 
 ## Requests and responses
 
@@ -18,7 +18,7 @@ Only previously observed raw reasoning can restore missing history. Summaries do
 
 ## Redis history cache
 
-The cache uses the existing gateway Redis connection with a separate namespace. Its scope includes the user, API Key, original group, original thread/session execution identity, actual upstream model and upstream account. History is not reused across accounts or permission scopes. Requests without a reliable session identity receive only current-request and current-response repair.
+The cache uses the existing gateway Redis connection with a separate namespace. Its scope includes the user, API Key, original group, original thread/session execution identity, actual upstream model and upstream account. Existing Codex thread or generic session identifiers take precedence. When absent, the original request's `X-Claude-Code-Session-Id` or Claude session identifier in `metadata.user_id` is used. History is not reused across accounts or permission scopes. Requests without a reliable session identity receive only current-request and current-response repair.
 
 Each tool reference expires after seven days, with a maximum of 256 references per scope. A response stores one complete reasoning snapshot of at most 64 KiB. Recovery snapshots are saved only when a single reasoning item unambiguously corresponds to the tool batch. Tool arguments, complete requests and credentials are not cached.
 

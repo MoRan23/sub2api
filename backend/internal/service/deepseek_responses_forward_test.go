@@ -227,6 +227,139 @@ func TestDeepSeekNativeResponsesForwardPreservesAndRecoversReasoning(t *testing.
 	}
 }
 
+func TestDeepSeekNativeResponsesForwardClaudeSessionReplay(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	identities := []struct {
+		name, userIDFormat string
+		header             bool
+	}{
+		{"header", "", true},
+		{"legacy metadata", "user_device_account__session_%s", false},
+		{"json metadata", `{"device_id":"device","session_id":"%s"}`, false},
+	}
+	for _, platform := range []string{PlatformOpenAI, PlatformDeepseek} {
+		for _, identity := range identities {
+			for _, stream := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/stream=%t", platform, identity.name, stream), func(t *testing.T) {
+					cache := &deepSeekForwardReplayCache{}
+					upstream := &httpUpstreamRecorder{responses: []*http.Response{
+						deepSeekForwardResponse(stream),
+						deepSeekForwardHTTPResponse(`{"id":"next","status":"completed","output":[],"usage":{}}`, "application/json"),
+						deepSeekForwardHTTPResponse(`{"id":"other","status":"completed","output":[],"usage":{}}`, "application/json"),
+					}}
+					svc := openAIClientToolsTestService(upstream)
+					svc.cache = cache
+					disableOpenAIForwardFixtureNormalization(svc)
+					account := deepSeekForwardAccount(platform, APIProtocolResponses, false, nil)
+					request := func(session, input string, streaming bool) (*gin.Context, []byte) {
+						userID := ""
+						if identity.userIDFormat != "" {
+							userID = fmt.Sprintf(identity.userIDFormat, session)
+						}
+						encodedUserID, err := json.Marshal(userID)
+						require.NoError(t, err)
+						body := []byte(fmt.Sprintf(`{"model":"deepseek-flash-cyber","stream":%t,"metadata":{"user_id":%s},"input":%s}`, streaming, encodedUserID, input))
+						c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+						c.Request.Header.Del("thread-id")
+						c.Request.Header.Set("User-Agent", "claude-cli/2.1.330 (external, cli)")
+						if identity.header {
+							c.Request.Header.Set(claudeCodeSessionHeader, session)
+						}
+						return c, body
+					}
+					const session = "e2371ab9-9a9b-4e38-8888-111111111111"
+					c, body := request(session, `[{"role":"user","content":"run both tools"}]`, stream)
+					_, err := svc.Forward(context.Background(), c, account, body)
+					require.NoError(t, err)
+					_, stores := cache.counts()
+					require.Positive(t, stores)
+					const history = `[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"first result"}]`
+					c, body = request(session, history, false)
+					_, err = svc.Forward(context.Background(), c, account, body)
+					require.NoError(t, err)
+					require.JSONEq(t, deepSeekForwardReasoning, gjson.GetBytes(upstream.lastBody, "input.0").Raw)
+					c, body = request("e2371ab9-9a9b-4e38-8888-222222222222", history, false)
+					_, err = svc.Forward(context.Background(), c, account, body)
+					require.NoError(t, err)
+					require.Equal(t, "function_call", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
+					require.Len(t, upstream.requests, 3)
+				})
+			}
+		}
+	}
+}
+
+func TestDeepSeekNativeResponsesForwardClaudeSessionScopePrecedence(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, existing := range []struct {
+		name, header, bodyField string
+	}{
+		{"codex thread", "thread-id", ""},
+		{"generic session", "session-id", ""},
+		{"prompt cache key", "", `,"prompt_cache_key":"existing-session"`},
+	} {
+		t.Run(existing.name, func(t *testing.T) {
+			cache := &deepSeekForwardReplayCache{}
+			upstream := &httpUpstreamRecorder{responses: []*http.Response{
+				deepSeekForwardResponse(false),
+				deepSeekForwardHTTPResponse(`{"id":"next","status":"completed","output":[],"usage":{}}`, "application/json"),
+			}}
+			svc := openAIClientToolsTestService(upstream)
+			svc.cache = cache
+			disableOpenAIForwardFixtureNormalization(svc)
+			account := deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, false, nil)
+			for turn, input := range []string{
+				`[{"role":"user","content":"run both tools"}]`,
+				`[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"first result"}]`,
+			} {
+				body := []byte(fmt.Sprintf(`{"model":"deepseek-flash","stream":false,"input":%s%s}`, input, existing.bodyField))
+				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				c.Request.Header.Del("thread-id")
+				if existing.header != "" {
+					c.Request.Header.Set(existing.header, "existing-session")
+				}
+				c.Request.Header.Set(claudeCodeSessionHeader, fmt.Sprintf("claude-session-%d", turn))
+				_, err := svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+			}
+			require.JSONEq(t, deepSeekForwardReasoning, gjson.GetBytes(upstream.lastBody, "input.0").Raw)
+		})
+	}
+}
+
+func TestDeepSeekNativeResponsesForwardClaudeSessionScopeBoundaries(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, session := range []string{"", "claude-session"} {
+		t.Run("session="+session, func(t *testing.T) {
+			cache := &deepSeekForwardReplayCache{}
+			upstream := &httpUpstreamRecorder{responses: []*http.Response{
+				deepSeekForwardResponse(false),
+				deepSeekForwardHTTPResponse(`{"id":"next","status":"completed","output":[],"usage":{}}`, "application/json"),
+			}}
+			svc := openAIClientToolsTestService(upstream)
+			svc.cache = cache
+			disableOpenAIForwardFixtureNormalization(svc)
+			account := deepSeekForwardAccount(PlatformDeepseek, APIProtocolResponses, false, nil)
+			for turn, input := range []string{
+				`[{"role":"user","content":"run both tools"}]`,
+				`[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"first result"}]`,
+			} {
+				body := []byte(fmt.Sprintf(`{"model":"deepseek-flash","stream":false,"input":%s}`, input))
+				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				c.Request.Header.Del("thread-id")
+				c.Request.Header.Set("User-Agent", "claude-cli/2.1.330 (external, cli)")
+				c.Request.Header.Set(claudeCodeSessionHeader, session)
+				c.Request.Header.Set("x-openai-subagent", fmt.Sprintf("lane-%d", turn))
+				_, err := svc.Forward(context.Background(), c, account, body)
+				require.NoError(t, err)
+			}
+			require.Equal(t, "function_call", gjson.GetBytes(upstream.lastBody, "input.0.type").String())
+			_, stores := cache.counts()
+			require.Equal(t, session != "", stores > 0, "a user agent alone must not enable replay caching")
+		})
+	}
+}
+
 func TestDeepSeekNativeResponsesForwardKeepsExplicitRawReasoning(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const nativeReasoning = `{"type":"reasoning","id":"ds_native_reasoning","call_id":"call_native_one","content":[{"type":"reasoning_text","text":"native reasoning","signature":"nested-native-signature"}],"summary":[],"signature":"native-signature"}`

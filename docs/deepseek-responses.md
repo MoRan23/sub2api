@@ -4,7 +4,7 @@
 
 OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时，Sub2API 会自动修补 DeepSeek 的推理历史。启用条件是实际发送给上游的模型名称以 `deepseek-` 开头，包括 `deepseek-flash-cyber`。普通转发按模型映射后的名称判断；透传按实际发送的名称判断，不再次映射。
 
-这项兼容不需要新开关。账号仍需配置原生 Responses 端点及相应协议；Chat Completions、Anthropic 转换、WebSocket、OAuth 和 `/responses/compact` 保持已有行为。模型目录覆盖开关与这项兼容独立。
+这项兼容不需要新开关，也不按客户端名称或 User-Agent 筛选；Codex、Claude Code 和其他 Responses 客户端均适用。账号仍需配置原生 Responses 端点及相应协议；Chat Completions、Anthropic 转换、WebSocket、OAuth 和 `/responses/compact` 保持已有行为。模型目录覆盖开关与这项兼容独立。
 
 ## 请求与响应
 
@@ -18,7 +18,7 @@ OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时�
 
 ## Redis 历史缓存
 
-缓存复用网关 Redis，使用独立命名空间。作用域包含用户、API Key、原分组、原始线程或会话执行身份、实际模型和上游账号。跨账号或跨权限范围不会复用历史；没有可靠会话身份时只进行本次请求和响应修补。
+缓存复用网关 Redis，使用独立命名空间。作用域包含用户、API Key、原分组、原始线程或会话执行身份、实际模型和上游账号。优先使用已有 Codex 线程或通用会话标识；缺失时读取原始请求中的 `X-Claude-Code-Session-Id`，或 `metadata.user_id` 中的 Claude 会话标识。跨账号或跨权限范围不会复用历史；没有可靠会话身份时只进行本次请求和响应修补。
 
 每个工具引用保留 7 天，每个作用域最多 256 个引用。同一响应只保存一份完整 reasoning 快照，单份最多 64 KiB；只有单一 reasoning 项可明确对应工具批次时才保存恢复快照。缓存不保存工具参数、完整请求或凭据。
 

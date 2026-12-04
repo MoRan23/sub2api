@@ -177,9 +177,17 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			deepSeekModel = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 		}
 		if deepSeekResponsesHTTPEnabled(c, account, deepSeekModel, upstreamProtocol, compactPath) {
+			replayExecutionScope := wsExecutionScope
+			if replayExecutionScope == "" {
+				if sessionID := extractClaudeCodeSessionID(c, originalReasoningBody); sessionID != "" {
+					replayExecutionScope, _ = deriveOpenAISessionHashes(openAIWSExecutionScopeSeed(
+						apiKeyID, "claude-session", sessionID, resolveOpenAIWSExecutionLane(c, originalReasoningBody),
+					))
+				}
+			}
 			suppressReasoningReplay := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning.effort").String()), "none") ||
 				strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning_effort").String()), "none")
-			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, wsExecutionScope, suppressReasoningReplay)
+			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, replayExecutionScope, suppressReasoningReplay)
 		}
 	}
 	if shouldFlattenOpenAIResponsesNamespaces(account, wsDecision.Transport, passthroughEnabled, compactPath) {
