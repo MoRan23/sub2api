@@ -28,6 +28,10 @@ go test -tags integration ./internal/repository -run '^(TestSameAttributionGroup
 CGO_ENABLED=0 go build -trimpath -o /path/to/scratch/sub2api ./cmd/server
 ```
 
+## Performance follow-up
+
+Measured the original implementation, fixed redundant work, and ran ten alternating before/after samples. Alpha single-query time fell from 45.720 µs in the first implementation to 3.716 µs; four-query time fell from 99.54 µs to 32.38 µs. Small group comparisons allocate no memory. [Full results, remaining differences against the older baseline, regression checks and reproduction sources](2026-12-04-search-identity-attribution-bench/README.md).
+
 ## Scope
 
 No frontend files changed; frontend checks were not run. Remote CI is disabled by the owner and was not queried. No deployment, production setting change, live model/search call or external notification was performed. Existing untracked investigation files were preserved.

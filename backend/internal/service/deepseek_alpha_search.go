@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/tidwall/gjson"
 )
 
 const (
@@ -74,6 +75,7 @@ type deepSeekAlphaRequest struct {
 	Commands        map[string]json.RawMessage `json:"commands"`
 	Settings        map[string]json.RawMessage `json:"settings"`
 	MaxOutputTokens *uint64                    `json:"max_output_tokens"`
+	Fields          map[string]json.RawMessage `json:"-"`
 }
 
 type deepSeekAlphaQuery struct {
@@ -89,13 +91,98 @@ type deepSeekAlphaOperation struct {
 	line    uint64
 	pattern string
 	fields  map[string]json.RawMessage
+	payload []byte
+}
+
+// decodeDeepSeekAlphaRequest borrows raw extensions from the request instead of
+// decoding and copying the entire envelope twice. The view stays request-local.
+func decodeDeepSeekAlphaRequest(body []byte) (deepSeekAlphaRequest, error) {
+	var request deepSeekAlphaRequest
+	if !json.Valid(body) {
+		err := json.Unmarshal(body, &request)
+		return request, err
+	}
+	fields, typedDecode, err := decodeDeepSeekAlphaFields(body, "id", "model", "commands", "settings", "max_output_tokens")
+	request.Fields = fields
+	if err != nil {
+		return request, err
+	}
+	if typedDecode {
+		err = json.Unmarshal(body, &request)
+	}
+	if !typedDecode {
+		for key, raw := range fields {
+			switch key {
+			case "id":
+				err = json.Unmarshal(raw, &request.ID)
+			case "model":
+				err = json.Unmarshal(raw, &request.Model)
+			case "commands":
+				request.Commands, _, err = decodeDeepSeekAlphaFields(raw)
+			case "settings":
+				request.Settings, _, err = decodeDeepSeekAlphaFields(raw)
+			case "max_output_tokens":
+				err = json.Unmarshal(raw, &request.MaxOutputTokens)
+			}
+			if err != nil {
+				return request, err
+			}
+		}
+	}
+	if err != nil {
+		return request, err
+	}
+	for _, key := range []string{"commands", "id", "model", "max_output_tokens"} {
+		delete(fields, key)
+	}
+	return request, nil
+}
+
+// decodeDeepSeekAlphaFields accepts already validated JSON and borrows immutable,
+// request-local values. Duplicate consumed fields and case-insensitive aliases
+// need the typed decoder's ordered merging and null handling.
+func decodeDeepSeekAlphaFields(body []byte, consumed ...string) (map[string]json.RawMessage, bool, error) {
+	view := parseRawJSONView(body)
+	if !view.IsObject() {
+		var fields map[string]json.RawMessage
+		err := json.Unmarshal(body, &fields)
+		return fields, false, err
+	}
+	fields := make(map[string]json.RawMessage)
+	var seen uint64
+	var typedDecode bool
+	view.ForEach(func(key, value gjson.Result) bool {
+		fieldName := key.Str
+		if strings.ContainsRune(key.Raw, '\\') {
+			_ = json.Unmarshal([]byte(key.Raw), &fieldName)
+		}
+		start, end := value.Index, value.Index+len(value.Raw)
+		fields[fieldName] = body[start:end:end]
+		if typedDecode {
+			return true
+		}
+		for index, name := range consumed {
+			if !strings.EqualFold(fieldName, name) {
+				continue
+			}
+			bit := uint64(1) << index
+			if fieldName != name || seen&bit != 0 {
+				typedDecode = true
+				break
+			}
+			seen |= bit
+			break
+		}
+		return true
+	})
+	return fields, typedDecode, nil
 }
 
 // Execute prepares the entire batch, including references, before making any
 // billable calls. The callback owns scheduling and settlement of each operation.
 func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaScope, body []byte, call DeepSeekAlphaCall) (*DeepSeekAlphaResponse, error) {
-	var request deepSeekAlphaRequest
-	if err := json.Unmarshal(body, &request); err != nil {
+	request, err := decodeDeepSeekAlphaRequest(body)
+	if err != nil {
 		return nil, fmt.Errorf("invalid Alpha Search JSON: %w", err)
 	}
 	if scope.UserID <= 0 || scope.APIKeyID <= 0 || scope.GroupID <= 0 {
@@ -112,42 +199,77 @@ func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaS
 	if err != nil {
 		return nil, err
 	}
-	var commonFields map[string]json.RawMessage
-	if err := json.Unmarshal(body, &commonFields); err != nil {
-		return nil, err
-	}
-	for _, key := range []string{"commands", "id", "model", "max_output_tokens"} {
-		delete(commonFields, key)
+	// Finish JSON encoding on the caller's stack before starting network workers.
+	// Encoding nested raw extensions in each fresh goroutine repeatedly grows
+	// their stacks and adds scheduler overhead to small batches.
+	for index := range operations {
+		fields := operations[index].fields
+		for key, value := range request.Fields {
+			if _, exists := fields[key]; !exists || key == "settings" {
+				fields[key] = value
+			}
+		}
+		if operations[index].kind == "search" {
+			if _, exists := fields["count"]; !exists {
+				fields["count"] = json.RawMessage("10")
+			}
+		}
+		operations[index].payload, err = json.Marshal(fields)
+		if err != nil {
+			return nil, err
+		}
+		operations[index].fields = nil
 	}
 	output := make([]DeepSeekAlphaResponse, len(operations))
-	semaphore := make(chan struct{}, 4)
-	var workers sync.WaitGroup
-	for index, operation := range operations {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			select {
-			case semaphore <- struct{}{}:
-				defer func() { <-semaphore }()
-			case <-ctx.Done():
-				output[index].Output = "Search operation cancelled."
-				return
+	if len(operations) == 1 {
+		output[0].Output = "Search operation cancelled."
+		if ctx.Err() == nil {
+			output[0].Output = "Search operation failed. Retry this operation separately."
+			result, err := a.executeOperation(ctx, scope, operations[0], budget, call)
+			if err == nil {
+				output[0] = result
 			}
-			if ctx.Err() != nil {
-				output[index].Output = "Search operation cancelled."
-				return
-			}
-			result, err := a.executeOperation(ctx, scope, operation, commonFields, budget/len(operations), call)
-			if err != nil {
-				output[index].Output = "Search operation failed. Retry this operation separately."
-				return
-			}
-			output[index] = result
-		}()
+		}
 	}
-	workers.Wait()
+	if len(operations) > 1 {
+		semaphore := make(chan struct{}, 4)
+		var workers sync.WaitGroup
+		for index := range operations {
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				select {
+				case semaphore <- struct{}{}:
+					defer func() { <-semaphore }()
+				case <-ctx.Done():
+					output[index].Output = "Search operation cancelled."
+					return
+				}
+				if ctx.Err() != nil {
+					output[index].Output = "Search operation cancelled."
+					return
+				}
+				result, err := a.executeOperation(ctx, scope, operations[index], budget/len(operations), call)
+				if err != nil {
+					output[index].Output = "Search operation failed. Retry this operation separately."
+					return
+				}
+				output[index] = result
+			}()
+		}
+		workers.Wait()
+	}
 	response := &DeepSeekAlphaResponse{Results: make([]DeepSeekAlphaTextResult, 0)}
 	var text strings.Builder
+	textSize := 0
+	for index, result := range output {
+		label := operations[index].url
+		if operations[index].kind == "search" {
+			label = operations[index].query
+		}
+		textSize += len(operations[index].kind) + len(label) + len(result.Output) + 5
+	}
+	text.Grow(textSize)
 	for index, result := range output {
 		if index > 0 {
 			text.WriteString("\n\n")
@@ -156,7 +278,10 @@ func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaS
 		if operations[index].kind == "search" {
 			label = operations[index].query
 		}
-		fmt.Fprintf(&text, "%s: %s\n", operations[index].kind, label)
+		text.WriteString(operations[index].kind)
+		text.WriteString(": ")
+		text.WriteString(label)
+		text.WriteByte('\n')
 		text.WriteString(result.Output)
 		response.Results = append(response.Results, result.Results...)
 	}
@@ -190,21 +315,12 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 		}
 	}
 	operationCount := 0
+	var commandEntries [4][]json.RawMessage
 	for key, value := range request.Commands {
 		if string(value) == "null" {
 			continue
 		}
-		switch key {
-		case "search_query", "open", "find", "click":
-			var entries []json.RawMessage
-			if json.Unmarshal(value, &entries) != nil {
-				return nil, 0, fmt.Errorf("invalid %s command", key)
-			}
-			operationCount += len(entries)
-			if operationCount > deepSeekAlphaMaxOperations {
-				return nil, 0, errors.New("Alpha Search supports at most 16 operations")
-			}
-		case "response_length":
+		if key == "response_length" {
 			var length string
 			if json.Unmarshal(value, &length) != nil {
 				continue
@@ -217,8 +333,27 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 			case "long":
 				budget = 48000
 			}
+			continue
+		}
+		var index int
+		switch key {
+		case "search_query":
+			index = 0
+		case "open":
+			index = 1
+		case "find":
+			index = 2
+		case "click":
+			index = 3
 		default:
 			return nil, 0, fmt.Errorf("DeepSeek Alpha Search does not support command %s", key)
+		}
+		if json.Unmarshal(value, &commandEntries[index]) != nil {
+			return nil, 0, fmt.Errorf("invalid %s command", key)
+		}
+		operationCount += len(commandEntries[index])
+		if operationCount > deepSeekAlphaMaxOperations {
+			return nil, 0, errors.New("Alpha Search supports at most 16 operations")
 		}
 	}
 	if request.MaxOutputTokens != nil {
@@ -229,42 +364,49 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 			budget = int(*request.MaxOutputTokens) * 4
 		}
 	}
-	operations := make([]deepSeekAlphaOperation, 0)
-	var queries []json.RawMessage
-	if raw := request.Commands["search_query"]; len(raw) > 0 {
-		if err := json.Unmarshal(raw, &queries); err != nil {
-			return nil, 0, errors.New("invalid search_query")
-		}
-	}
-	for _, raw := range queries {
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil || fields == nil {
+	operations := make([]deepSeekAlphaOperation, 0, operationCount)
+	for _, raw := range commandEntries[0] {
+		fields, typedDecode, err := decodeDeepSeekAlphaFields(raw, "q", "domains", "recency")
+		if err != nil || fields == nil {
 			return nil, 0, errors.New("invalid search_query")
 		}
 		var query deepSeekAlphaQuery
-		if json.Unmarshal(raw, &query) != nil {
+		if typedDecode {
+			err = json.Unmarshal(raw, &query)
+		}
+		if !typedDecode {
+			for key, value := range fields {
+				switch key {
+				case "q":
+					err = json.Unmarshal(value, &query.Query)
+				case "domains":
+					err = json.Unmarshal(value, &query.Domains)
+				case "recency":
+					err = json.Unmarshal(value, &query.Recency)
+				}
+				if err != nil {
+					return nil, 0, errors.New("invalid search_query")
+				}
+			}
+		}
+		if err != nil {
 			return nil, 0, errors.New("invalid search_query")
 		}
 		text, err := deepSeekAlphaQueryText(query, time.Now().UTC())
 		if err != nil {
 			return nil, 0, err
 		}
+		fields["query"] = fields["q"]
+		if typedDecode || text != query.Query || len(fields["query"]) == 0 || fields["query"][0] != '"' {
+			fields["query"], _ = json.Marshal(text)
+		}
 		delete(fields, "q")
-		fields["query"], _ = json.Marshal(text)
 		operations = append(operations, deepSeekAlphaOperation{kind: "search", query: text, fields: fields})
 	}
-	for _, kind := range []string{"open", "find", "click"} {
-		raw := request.Commands[kind]
-		if len(raw) == 0 {
-			continue
-		}
-		var entries []json.RawMessage
-		if json.Unmarshal(raw, &entries) != nil {
-			return nil, 0, fmt.Errorf("invalid %s command", kind)
-		}
-		for _, raw := range entries {
-			var fields map[string]json.RawMessage
-			if json.Unmarshal(raw, &fields) != nil || fields == nil {
+	for index, kind := range []string{"open", "find", "click"} {
+		for _, raw := range commandEntries[index+1] {
+			fields, typedDecode, err := decodeDeepSeekAlphaFields(raw, "ref_id", "lineno", "id", "pattern")
+			if err != nil || fields == nil {
 				return nil, 0, fmt.Errorf("invalid %s command", kind)
 			}
 			var entry struct {
@@ -273,7 +415,28 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 				ID      *uint64 `json:"id"`
 				Pattern string  `json:"pattern"`
 			}
-			if json.Unmarshal(raw, &entry) != nil {
+
+			if typedDecode {
+				err = json.Unmarshal(raw, &entry)
+			}
+			if !typedDecode {
+				for key, value := range fields {
+					switch key {
+					case "ref_id":
+						err = json.Unmarshal(value, &entry.RefID)
+					case "lineno":
+						err = json.Unmarshal(value, &entry.Line)
+					case "id":
+						err = json.Unmarshal(value, &entry.ID)
+					case "pattern":
+						err = json.Unmarshal(value, &entry.Pattern)
+					}
+					if err != nil {
+						return nil, 0, fmt.Errorf("invalid %s command", kind)
+					}
+				}
+			}
+			if err != nil {
 				return nil, 0, fmt.Errorf("invalid %s command", kind)
 			}
 			if kind == "find" && (entry.Pattern == "" || len(entry.Pattern) > 4096) {
@@ -302,6 +465,10 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 					target = ref.Links[*entry.ID]
 				}
 			}
+			fields["url"] = fields["ref_id"]
+			if typedDecode || target != entry.RefID || len(fields["url"]) == 0 || fields["url"][0] != '"' {
+				fields["url"], _ = json.Marshal(target)
+			}
 			delete(fields, "ref_id")
 			delete(fields, "lineno")
 			if kind == "find" {
@@ -310,7 +477,6 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 			if kind == "click" {
 				delete(fields, "id")
 			}
-			fields["url"], _ = json.Marshal(target)
 			operations = append(operations, deepSeekAlphaOperation{kind: kind, url: target, line: entry.Line, pattern: entry.Pattern, fields: fields})
 		}
 	}
@@ -363,35 +529,15 @@ func validateDeepSeekAlphaURL(value string) error {
 	return nil
 }
 
-func (a *DeepSeekAlphaAdapter) executeOperation(ctx context.Context, scope DeepSeekAlphaScope, operation deepSeekAlphaOperation, commonFields map[string]json.RawMessage, budget int, call DeepSeekAlphaCall) (DeepSeekAlphaResponse, error) {
-	fields := make(map[string]json.RawMessage, len(commonFields)+len(operation.fields)+1)
-	for key, value := range commonFields {
-		fields[key] = value
-	}
-	for key, value := range operation.fields {
-		fields[key] = value
-	}
-	// Each command overrides common options; the original Alpha settings remain intact.
-	if settings, exists := commonFields["settings"]; exists {
-		fields["settings"] = settings
-	}
+func (a *DeepSeekAlphaAdapter) executeOperation(ctx context.Context, scope DeepSeekAlphaScope, operation deepSeekAlphaOperation, budget int, call DeepSeekAlphaCall) (DeepSeekAlphaResponse, error) {
 	if operation.kind == "search" {
-		if _, exists := fields["count"]; !exists {
-			fields["count"] = json.RawMessage("10")
-		}
-	}
-	payload, err := json.Marshal(fields)
-	if err != nil {
-		return DeepSeekAlphaResponse{}, err
-	}
-	if operation.kind == "search" {
-		raw, err := call(ctx, "search", payload)
+		raw, err := call(ctx, "search", operation.payload)
 		if err != nil {
 			return DeepSeekAlphaResponse{}, err
 		}
 		return a.searchResult(ctx, scope, raw, budget)
 	}
-	raw, err := call(ctx, "fetch", payload)
+	raw, err := call(ctx, "fetch", operation.payload)
 	if err != nil {
 		return DeepSeekAlphaResponse{}, err
 	}

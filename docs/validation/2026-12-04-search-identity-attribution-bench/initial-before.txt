@@ -1,0 +1,170 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   26556	     21756 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   16189	     37298 ns/op	    4782 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1368051	       439.1 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  162189	      3704 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	16030347	        36.21 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	599706376	         0.9674 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	617884486	         0.8598 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   25664	     22284 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   16279	     35768 ns/op	    4780 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1271928	       477.2 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  152204	      3583 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15623946	        35.97 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	739831213	         0.8138 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	655752668	         0.9798 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   25370	     22119 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   15085	     39747 ns/op	    4779 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1112923	       522.0 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  109114	      4641 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15966144	        37.08 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	705340344	         0.8240 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	773792184	         0.8384 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   27850	     21285 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   15972	     36765 ns/op	    4781 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1223691	       495.7 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  148234	      3568 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15903417	        36.57 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	605879422	         0.8912 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	669207409	         0.8406 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   24332	     23053 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   16460	     35528 ns/op	    4780 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1471034	       401.3 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  152562	      3696 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15904981	        35.44 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	742062940	         0.8098 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	705525290	         0.8584 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   26600	     21899 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   15445	     37874 ns/op	    4780 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1478344	       402.7 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  145762	      3641 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15935504	        36.58 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	638433069	         0.9645 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	710888167	         0.9850 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   27297	     21357 ns/op	    2105 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   15186	     39066 ns/op	    4782 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1295630	       458.6 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  148042	      3424 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	17056554	        34.46 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	758474558	         0.7820 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	689595026	         0.7808 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   25352	     22735 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   19399	     30432 ns/op	    4779 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1602391	       364.4 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  168667	      3502 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	17188382	        34.92 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	759878707	         0.7773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	715720246	         0.7952 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   25296	     23116 ns/op	    2107 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   20882	     29296 ns/op	    4782 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1680925	       353.5 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  160062	      3394 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	16687680	        35.16 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	518045751	         0.9670 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	594327328	         0.8991 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkDeepSeekAlphaExecuteSingleQuery-4   	   23418	     25938 ns/op	    2106 B/op	      40 allocs/op
+BenchmarkDeepSeekAlphaExecuteFourQueries-4   	   13737	     42786 ns/op	    4778 B/op	      75 allocs/op
+BenchmarkOpenAIIdentityVersion/ThreeOSDisplay-4         	 1200436	       501.6 ns/op	    1232 B/op	       3 allocs/op
+BenchmarkOpenAIIdentityVersion/OAuthBindAndIdentity-4   	  135084	      4293 ns/op	    2272 B/op	      32 allocs/op
+BenchmarkOpenAIIdentityVersion/HotVersionCache-4        	15876802	        39.06 ns/op	       0 B/op	       0 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkAttributionGroupMembership/groups_2_reverse-4         	751267152	         0.7849 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAttributionGroupMembership/groups_16_reverse-4        	701776448	         0.7835 ns/op	       0 B/op	       0 allocs/op
+PASS

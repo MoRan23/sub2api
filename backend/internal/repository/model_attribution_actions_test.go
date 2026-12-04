@@ -27,6 +27,20 @@ func TestSameAttributionGroupIDs(t *testing.T) {
 	}
 }
 
+func TestSameAttributionGroupIDsSizeBoundaries(t *testing.T) {
+	for _, size := range []int{16, 17, 64} {
+		current := make([]int64, size)
+		reversed := make([]int64, size)
+		for i := range current {
+			current[i] = int64(i + 1)
+			reversed[i] = int64(size - i)
+		}
+		require.True(t, sameAttributionGroupIDs(current, reversed), "size=%d", size)
+		reversed[size-1] = int64(size + 1)
+		require.False(t, sameAttributionGroupIDs(current, reversed), "size=%d", size)
+	}
+}
+
 func TestQQAttributionChangesIgnoreGroupOrder(t *testing.T) {
 	before, reordered := []int64{3, 5}, []int64{5, 3}
 	job := &service.AttributionJob{Result: service.AttributionResult{GroupsBefore: &before, GroupsAfter: &reordered}}

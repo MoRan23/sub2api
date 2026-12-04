@@ -100,6 +100,51 @@ func TestOpenAIOAuthOSProfilesForDisplayUsesEffectiveVersionWithoutMutation(t *t
 	require.Nil(t, OpenAIOAuthOSProfilesForDisplay(nil))
 }
 
+func TestOpenAIOAuthOSProfilesForDisplayPreservesNormalizationFallbacks(t *testing.T) {
+	codexCanonicalUAMu.RLock()
+	previous := codexCanonicalUAResolver
+	codexCanonicalUAMu.RUnlock()
+	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(previous) })
+	canonicalUA := "codex-tui/0.174.0 " + defaultOpenAIOAuthEnvironment(OpenAIOSWindows)
+	macEnvironment := defaultOpenAIOAuthEnvironment(OpenAIOSMacOS)
+	macUA := "codex-tui/0.170.0 " + macEnvironment
+	for _, test := range []struct {
+		name, canonical, candidate, want string
+	}{
+		{"empty uses canonical environment", canonicalUA, "", canonicalUA + " (codex-tui; 0.174.0)"},
+		{"whitespace uses canonical environment", canonicalUA, " \t ", canonicalUA + " (codex-tui; 0.174.0)"},
+		{"duplicate trailers collapse", canonicalUA, macUA + " (codex_cli_rs; 0.169.0) (codex-tui; 0.170.0)", "codex-tui/0.174.0 " + macEnvironment + " (codex-tui; 0.174.0)"},
+		{"official client is normalized", canonicalUA, "codex_cli_rs/0.170.0 " + macEnvironment, "codex-tui/0.174.0 " + macEnvironment + " (codex-tui; 0.174.0)"},
+		{"invalid profile uses builtin environment", canonicalUA, "invalid UA", buildCodexCLIUserAgent("0.174.0")},
+		{"invalid canonical identity uses builtin version", "unknown/0.174.0 " + macEnvironment, macUA, "codex-tui/" + codexCLIVersion + " " + macEnvironment + " (codex-tui; " + codexCLIVersion + ")"},
+		{"invalid canonical version uses builtin version", "codex-tui/latest " + macEnvironment, macUA, "codex-tui/" + codexCLIVersion + " " + macEnvironment + " (codex-tui; " + codexCLIVersion + ")"},
+		{"invalid canonical environment uses builtin environment", "codex-tui/0.174.0 invalid", "", buildCodexCLIUserAgent("0.174.0")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			resolutions := 0
+			SetCodexCanonicalUserAgentResolver(func() string {
+				resolutions++
+				return test.canonical
+			})
+			profiles := &OpenAIOAuthOSProfiles{DefaultOS: OpenAIOSMacOS, Profiles: map[string]OpenAIOAuthOSProfile{
+				OpenAIOSMacOS: {
+					OSFamily: OpenAIOSMacOS, UserAgent: test.candidate,
+					InstallationID: "11111111-2222-4333-8444-555555555555",
+					SyncSessionID:  "019141aa-1111-7000-8000-000000000001",
+				},
+			}}
+			before := CloneOpenAIOAuthOSProfiles(profiles)
+			display := OpenAIOAuthOSProfilesForDisplay(profiles)
+			require.Equal(t, 1, resolutions)
+			require.Equal(t, before, profiles)
+			projected := display.Profiles[OpenAIOSMacOS]
+			require.Equal(t, test.want, projected.UserAgent)
+			projected.UserAgent = test.candidate
+			require.Equal(t, profiles.Profiles[OpenAIOSMacOS], projected)
+		})
+	}
+}
+
 func TestOpenAIOAuthOSProfilesOwnerBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		name    string

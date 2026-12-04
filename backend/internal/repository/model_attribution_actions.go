@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -130,6 +131,17 @@ func (r *attributionRepository) attributionGroupsIssue(ctx context.Context, tx *
 func sameAttributionGroupIDs(current, ids []int64) bool {
 	if len(current) != len(ids) {
 		return false
+	}
+	if slices.Equal(current, ids) {
+		return true
+	}
+	if len(current) <= 16 {
+		for _, id := range ids {
+			if !slices.Contains(current, id) {
+				return false
+			}
+		}
+		return true
 	}
 	groups := make(map[int64]struct{}, len(current))
 	for _, id := range current {

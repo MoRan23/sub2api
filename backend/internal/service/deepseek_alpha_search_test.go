@@ -147,8 +147,13 @@ func TestDeepSeekAlphaRejectsWholeBatchBeforeCalling(t *testing.T) {
 		`{"search_query":[{"q":"ok"}],"click":[{"ref_id":"unknown"}]}`,
 		`{"search_query":[{"q":"ok"}],"find":[{"ref_id":"https://example.com","pattern":""}]}`,
 		`{"search_query":[{"q":42}]}`,
+		`{"search_query":[{"q":42,"q":"valid later"}]}`,
+		`{"search_query":[{"domains":42,"domains":[]}]}`,
+		`{"click":[{"ref_id":"page","id":0,"id":null}]}`,
 		`{"search_query":[null]}`,
+		`{"search_query":["invalid entry"]}`,
 		`{"open":[null]}`,
+		`{"open":[42]}`,
 		`{"search_query":[` + strings.TrimSuffix(strings.Repeat(`{"q":"ok"},`, 17), ",") + `]}`,
 	}
 	for _, commands := range cases {
@@ -215,6 +220,149 @@ func TestDeepSeekAlphaPreservesForwardedFields(t *testing.T) {
 			require.JSONEq(t, strings.TrimSuffix(tc.expected, "}")+`,"future_root":{"enabled":true},"settings":`+settings+`}`, string(payload))
 		})
 	}
+}
+
+func TestDeepSeekAlphaBorrowedFieldsPreserveInput(t *testing.T) {
+	const request = `{"id":"s","model":"deepseek-flash-cyber","settings":{"user_location":{"country":"US"},"future":null},"future_root":{"previous":true},"future_root":{"value":9007199254740993},"commands":{"search_query":[{"q":"example","future\u005ffield":["<tag>",null,{"value":9007199254740993}]},{"q":"second","future_command":true}]}}`
+	body := []byte(request)
+	payloads := make(chan []byte, 2)
+	_, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).Execute(context.Background(), DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3}, body,
+		func(_ context.Context, _ string, payload []byte) ([]byte, error) {
+			payloads <- payload
+			return []byte(`{"results":[]}`), nil
+		})
+	require.NoError(t, err)
+	require.Len(t, payloads, 2)
+	close(payloads)
+	for payload := range payloads {
+		var fields map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(payload, &fields))
+		if string(fields["query"]) == `"example"` {
+			require.JSONEq(t, `["<tag>",null,{"value":9007199254740993}]`, string(fields["future_field"]))
+		}
+		require.JSONEq(t, `{"user_location":{"country":"US"},"future":null}`, string(fields["settings"]))
+		require.Equal(t, `{"value":9007199254740993}`, string(fields["future_root"]))
+	}
+	require.Equal(t, request, string(body))
+}
+
+func TestDeepSeekAlphaRootDecoderCompatibility(t *testing.T) {
+	for _, tc := range []struct{ name, body string }{
+		{"null root", `null`},
+		{"non-object root", `[1,2]`},
+		{"invalid nested JSON", `{"commands":{"search_query":[{"q":]}}}`},
+		{"invalid extension JSON", `{"id":"s","future":{"value":NaN}}`},
+		{"trailing JSON", `{"id":"s"} {}`},
+		{"non-object commands", `{"commands":[]}`},
+		{"non-object settings", `{"settings":42}`},
+		{"case-insensitive fields", `{"ID":"s","MODEL":"deepseek-flash","COMMANDS":{"search_query":[{"q":"example"}]},"SETTINGS":{"search_context_size":"low"},"MAX_OUTPUT_TOKENS":100}`},
+		{"duplicate scalar null", `{"id":"s","id":null,"model":"deepseek-flash","model":null}`},
+		{"mixed aliases", `{"id":"first","ID":"s","MODEL":"first","model":"deepseek-flash"}`},
+		{"escaped duplicate", `{"id":"s","\u0069d":null}`},
+		{"commands merge", `{"commands":{"search_query":[{"q":"example"}]},"commands":{"open":[{"ref_id":"https://example.com"}]}}`},
+		{"command arrays replace", `{"commands":{"search_query":[{"q":"first"},{"q":"second"}]},"commands":{"search_query":[{"q":"replacement"}]}}`},
+		{"commands null resets", `{"commands":{"search_query":[{"q":"first"}]} ,"commands":null,"commands":{"open":[{"ref_id":"https://example.com"}]}}`},
+		{"settings merge", `{"settings":{"external_web_access":false},"settings":{"user_location":{"country":"US"}}}`},
+		{"settings null resets", `{"settings":{"external_web_access":false},"settings":null,"settings":{"user_location":{"country":"US"}}}`},
+		{"pointer null resets", `{"max_output_tokens":100,"max_output_tokens":null}`},
+		{"earlier scalar error", `{"id":42,"id":"s"}`},
+		{"earlier object error", `{"commands":false,"commands":{"search_query":[{"q":"example"}]}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var expected deepSeekAlphaRequest
+			expectedErr := json.Unmarshal([]byte(tc.body), &expected)
+			actual, err := decodeDeepSeekAlphaRequest([]byte(tc.body))
+			if expectedErr != nil {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			actual.Fields = nil
+			require.Equal(t, expected, actual)
+		})
+	}
+}
+
+func TestDeepSeekAlphaOperationDecoderCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		name, commands, expected string
+	}{
+		{"uppercase query", `{"search_query":[{"Q":"example"}]}`, `{"Q":"example","query":"example","count":10}`},
+		{"last alias wins", `{"search_query":[{"q":"first","Q":"second"}]}`, `{"Q":"second","query":"second","count":10}`},
+		{"last canonical wins", `{"search_query":[{"Q":"first","q":"second"}]}`, `{"Q":"first","query":"second","count":10}`},
+		{"query null preserves scalar", `{"search_query":[{"q":"example","q":null}]}`, `{"query":"example","count":10}`},
+		{"escaped query duplicate", `{"search_query":[{"q":"example","\u0071":null}]}`, `{"query":"example","count":10}`},
+		{"domain arrays replace", `{"search_query":[{"q":"example","domains":["first.example"],"domains":["last.example"]}]}`, `{"query":"example site:last.example","domains":["last.example"],"count":10}`},
+		{"domain null resets slice", `{"search_query":[{"q":"example","domains":["first.example"],"domains":null}]}`, `{"query":"example","domains":null,"count":10}`},
+		{"uppercase domains", `{"search_query":[{"q":"example","DOMAINS":["last.example"],"recency":1,"RECENCY":null}]}`, `{"query":"example site:last.example","DOMAINS":["last.example"],"recency":1,"RECENCY":null,"count":10}`},
+		{"uppercase reference", `{"open":[{"REF_ID":"https://example.com","LINENO":1}]}`, `{"REF_ID":"https://example.com","LINENO":1,"url":"https://example.com"}`},
+		{"last reference alias wins", `{"open":[{"ref_id":"https://first.example","REF_ID":"https://last.example"}]}`, `{"REF_ID":"https://last.example","url":"https://last.example"}`},
+		{"reference null preserves scalar", `{"open":[{"ref_id":"https://example.com","ref_id":null,"lineno":1,"lineno":null}]}`, `{"url":"https://example.com"}`},
+		{"find null preserves pattern", `{"find":[{"ref_id":"https://example.com","pattern":"needle","pattern":null}]}`, `{"url":"https://example.com"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var payload []byte
+			response, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).Execute(context.Background(),
+				DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3},
+				[]byte(`{"id":"s","model":"deepseek-flash","commands":`+tc.commands+`}`),
+				func(_ context.Context, operation string, body []byte) ([]byte, error) {
+					payload = body
+					if operation == "search" {
+						return []byte(`{"results":[]}`), nil
+					}
+					return []byte(`{"content":"first line\nneedle"}`), nil
+				})
+			require.NoError(t, err)
+			require.JSONEq(t, tc.expected, string(payload))
+			require.NotContains(t, response.Output, "failed")
+			if strings.Contains(tc.commands, "LINENO") || strings.Contains(tc.commands, `"lineno":1`) {
+				require.Contains(t, response.Output, "L1: needle")
+				require.NotContains(t, response.Output, "L0:")
+			}
+			if strings.Contains(tc.commands, `"find"`) {
+				require.Contains(t, response.Output, "L1: needle")
+			}
+		})
+	}
+}
+
+func TestDeepSeekAlphaDuplicateCommandsExecuteMergedOperations(t *testing.T) {
+	payloads := make(chan []byte, 2)
+	response, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).Execute(context.Background(),
+		DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3},
+		[]byte(`{"id":"s","id":null,"model":"deepseek-flash","commands":{"search_query":[{"Q":"example"}]},"commands":{"open":[{"REF_ID":"https://example.com"}]}}`),
+		func(_ context.Context, operation string, body []byte) ([]byte, error) {
+			payloads <- body
+			if operation == "search" {
+				return []byte(`{"results":[]}`), nil
+			}
+			return []byte(`{"content":"page"}`), nil
+		})
+	require.NoError(t, err)
+	require.Len(t, payloads, 2)
+	require.Contains(t, response.Output, "search: example")
+	require.Contains(t, response.Output, "open: https://example.com")
+	close(payloads)
+	for payload := range payloads {
+		var fields map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(payload, &fields))
+		if _, search := fields["query"]; search {
+			require.JSONEq(t, `{"Q":"example","query":"example","count":10}`, string(payload))
+			continue
+		}
+		require.JSONEq(t, `{"REF_ID":"https://example.com","url":"https://example.com"}`, string(payload))
+	}
+}
+
+func TestDeepSeekAlphaMergedSettingsPreserveExplicitOfflineMode(t *testing.T) {
+	_, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).Execute(context.Background(),
+		DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3},
+		[]byte(`{"ID":"s","MODEL":"deepseek-flash","settings":{"external_web_access":false},"SETTINGS":{"user_location":{"country":"US"}},"COMMANDS":{"search_query":[{"q":"example"}]}}`),
+		func(context.Context, string, []byte) ([]byte, error) {
+			t.Error("explicit offline mode reached upstream")
+			return nil, nil
+		})
+	require.ErrorContains(t, err, "requires live web access")
 }
 
 func TestDeepSeekAlphaConcurrencyPartialSuccessAndUniqueReferences(t *testing.T) {

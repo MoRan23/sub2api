@@ -1,0 +1,59 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+                                               │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                               │                                      sec/op                                      │                      sec/op                       vs base                │
+AttributionGroupMembership/groups_2_reverse-4                                                                       22.405n ± 13%                                        2.436n ± 3%  -89.13% (p=0.000 n=10)
+AttributionGroupMembership/groups_16_reverse-4                                                                      328.95n ± 16%                                        33.94n ± 3%  -89.68% (p=0.000 n=10)
+geomean                                                                                                              85.85n                                              9.093n       -89.41%
+
+                                               │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                               │                                       B/op                                       │                    B/op                      vs base                     │
+AttributionGroupMembership/groups_2_reverse-4                                                                        0.000 ± 0%                                      0.000 ± 0%         ~ (p=1.000 n=10) ¹
+AttributionGroupMembership/groups_16_reverse-4                                                                       616.0 ± 0%                                        0.0 ± 0%  -100.00% (p=0.000 n=10)
+geomean                                                                                                                         ²                                                ?                       ² ³
+¹ all samples are equal
+² summaries must be >0 to compute geomean
+³ ratios must be >0 to compute geomean
+
+                                               │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                               │                                    allocs/op                                     │                  allocs/op                   vs base                     │
+AttributionGroupMembership/groups_2_reverse-4                                                                        0.000 ± 0%                                      0.000 ± 0%         ~ (p=1.000 n=10) ¹
+AttributionGroupMembership/groups_16_reverse-4                                                                       3.000 ± 0%                                      0.000 ± 0%  -100.00% (p=0.000 n=10)
+geomean                                                                                                                         ²                                                ?                       ² ³
+¹ all samples are equal
+² summaries must be >0 to compute geomean
+³ ratios must be >0 to compute geomean
+
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+                                             │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                             │                                      sec/op                                      │                      sec/op                       vs base                │
+DeepSeekAlphaExecuteSingleQuery-4                                                                                 45.720µ ±  4%                                        3.716µ ± 3%  -91.87% (p=0.000 n=10)
+DeepSeekAlphaExecuteFourQueries-4                                                                                  99.54µ ±  8%                                        32.38µ ± 3%  -67.47% (p=0.000 n=10)
+OpenAIIdentityVersion/ThreeOSDisplay-4                                                                             3.187µ ± 13%                                        1.820µ ± 8%  -42.88% (p=0.000 n=10)
+OpenAIIdentityVersion/OAuthBindAndIdentity-4                                                                       2.109µ ± 13%                                        1.803µ ± 3%  -14.51% (p=0.001 n=10)
+OpenAIIdentityVersion/HotVersionCache-4                                                                            35.92n ±  4%                                        34.90n ± 1%   -2.85% (p=0.001 n=10)
+geomean                                                                                                            4.057µ                                              1.690µ       -58.34%
+
+                                             │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                             │                                       B/op                                       │                      B/op                       vs base                  │
+DeepSeekAlphaExecuteSingleQuery-4                                                                                3.856Ki ± 0%                                       2.629Ki ± 0%  -31.83% (p=0.000 n=10)
+DeepSeekAlphaExecuteFourQueries-4                                                                                9.864Ki ± 0%                                       6.318Ki ± 0%  -35.95% (p=0.000 n=10)
+OpenAIIdentityVersion/ThreeOSDisplay-4                                                                           2.203Ki ± 0%                                       1.812Ki ± 0%  -17.73% (p=0.000 n=10)
+OpenAIIdentityVersion/OAuthBindAndIdentity-4                                                                     1.180Ki ± 0%                                       1.180Ki ± 0%        ~ (p=1.000 n=10) ¹
+OpenAIIdentityVersion/HotVersionCache-4                                                                            0.000 ± 0%                                         0.000 ± 0%        ~ (p=1.000 n=10) ¹
+geomean                                                                                                                       ²                                                   -18.52%                ²
+¹ all samples are equal
+² summaries must be >0 to compute geomean
+
+                                             │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/initial-after.txt │ /mnt/c/Users/Admin/.fastctx/world/conversations/codex-3d9e8a89/after.txt │
+                                             │                                    allocs/op                                     │                   allocs/op                     vs base                  │
+DeepSeekAlphaExecuteSingleQuery-4                                                                                  69.00 ± 0%                                         40.00 ± 0%  -42.03% (p=0.000 n=10)
+DeepSeekAlphaExecuteFourQueries-4                                                                                 158.00 ± 0%                                         93.00 ± 0%  -41.14% (p=0.000 n=10)
+OpenAIIdentityVersion/ThreeOSDisplay-4                                                                             17.00 ± 0%                                         12.00 ± 0%  -29.41% (p=0.000 n=10)
+OpenAIIdentityVersion/OAuthBindAndIdentity-4                                                                       19.00 ± 0%                                         19.00 ± 0%        ~ (p=1.000 n=10) ¹
+OpenAIIdentityVersion/HotVersionCache-4                                                                            0.000 ± 0%                                         0.000 ± 0%        ~ (p=1.000 n=10) ¹
+geomean                                                                                                                       ²                                                   -24.78%                ²
+¹ all samples are equal
+² summaries must be >0 to compute geomean

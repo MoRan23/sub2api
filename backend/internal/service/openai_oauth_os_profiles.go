@@ -110,9 +110,21 @@ func OpenAIOAuthOSProfilesForDisplay(value *OpenAIOAuthOSProfiles) *OpenAIOAuthO
 	if out == nil {
 		return nil
 	}
-	canonical := resolveCodexOutboundIdentity("")
+	canonicalUA := codexCanonicalUserAgent()
+	if _, _, ok := openai.PairCodexClientIdentity(canonicalUA); !ok {
+		canonicalUA = codexCLIUserAgent
+	}
+	version := codexClientVersionFromUA(canonicalUA)
 	for os, profile := range out.Profiles {
-		profile.UserAgent = resolveCodexTUIOutboundIdentityFromSnapshot(profile.UserAgent, canonical).userAgent
+		candidateUA := profile.UserAgent
+		if strings.TrimSpace(candidateUA) == "" {
+			candidateUA = canonicalUA
+		}
+		userAgent, ok := openai.EnsureCodexTUIUserAgent(candidateUA, version)
+		if !ok {
+			userAgent = buildCodexCLIUserAgent(version)
+		}
+		profile.UserAgent = userAgent
 		out.Profiles[os] = profile
 	}
 	return out
