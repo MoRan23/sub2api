@@ -322,9 +322,6 @@ func TestCodexModelsSupplementsConfiguredModelsWithUnmappedAccountDefaults(t *te
 			Schedulable: true,
 			Priority:    1,
 			Concurrency: 1,
-			Credentials: map[string]any{
-				"access_token": "oauth-test",
-			},
 		},
 	}}
 	upstream := &codexModelsFailoverHTTPUpstream{firstStatus: http.StatusNotFound}
@@ -341,9 +338,7 @@ func TestCodexModelsSupplementsConfiguredModelsWithUnmappedAccountDefaults(t *te
 		Platform: service.PlatformOpenAI,
 	}, "")
 
-	if got := upstream.calls(); len(got) != 0 {
-		t.Fatalf("upstream account calls: got %v, want none", got)
-	}
+	require.Equal(t, []int64{1}, upstream.calls())
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
 	}
@@ -1022,8 +1017,8 @@ func TestCodexModelsDiscoveryProjectsWildcardMappingWithoutAllowlist(t *testing.
 			first := performCodexModelsRequestForGroup(t, handler, group, "")
 			require.Equal(t, http.StatusOK, first.Code, first.Body.String())
 			if mode == "ordinary" {
-				// Unpinned API Key groups expand wildcard routes against the official
-				// catalog instead of probing a provider's potentially partial list.
+				// Automatic API Key discovery supplements authorized provider models
+				// with wildcard routes from the official catalog.
 				slugs := codexHandlerManifestSlugs(t, first)
 				require.Contains(t, slugs, "gpt-6-astra")
 				require.Contains(t, slugs, "gpt-6.1-sol")
@@ -1032,7 +1027,7 @@ func TestCodexModelsDiscoveryProjectsWildcardMappingWithoutAllowlist(t *testing.
 					require.NotContains(t, slug, "*")
 					require.NotContains(t, slug, "gpt-image-")
 				}
-				require.Empty(t, upstream.accountIDs())
+				require.Equal(t, []int64{1}, upstream.accountIDs())
 			} else {
 				require.Equal(t, []string{"gpt-5.4"}, codexHandlerManifestSlugs(t, first))
 			}

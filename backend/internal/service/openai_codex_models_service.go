@@ -1781,6 +1781,15 @@ type openAIModelsRequest struct {
 	serviceTierSnapshotKey *openAIServiceTierSnapshotKey
 	// Directory-wide source failover has one budget, including detached refreshes.
 	refreshDeadline time.Time
+	forceRefresh    bool
+}
+
+type openAIModelsCacheSource struct {
+	accountID           int64
+	credentialAccountID int64
+	useAPIKeyUpstream   bool
+	standardModelsList  bool
+	clientVersion       string
 }
 
 type openAIModelsCacheEntry struct {
@@ -1788,6 +1797,7 @@ type openAIModelsCacheEntry struct {
 	order      uint64
 	expiresAt  time.Time
 	staleUntil time.Time
+	source     openAIModelsCacheSource
 }
 
 type openAIModelsCacheState uint8
@@ -1799,10 +1809,11 @@ const (
 )
 
 type openAIModelsCache struct {
-	mu        sync.Mutex
-	entries   map[string]openAIModelsCacheEntry
-	nextOrder uint64
-	refresh   singleflight.Group
+	mu                sync.Mutex
+	entries           map[string]openAIModelsCacheEntry
+	nextOrder         uint64
+	refresh           singleflight.Group
+	apiKeyRefreshGate chan struct{}
 	// Real responses need distinct ordering even on clocks whose resolution is
 	// coarser than two back-to-back catalog fetches. Cache reads reuse their
 	// original observation and never advance this clock.
@@ -1838,7 +1849,7 @@ func (c *openAIModelsCache) get(key string, now time.Time) (*OpenAIModelsRespons
 	return entry.manifest, openAIModelsCacheStale
 }
 
-func (c *openAIModelsCache) set(key string, manifest *OpenAIModelsResponse, now time.Time) {
+func (c *openAIModelsCache) set(key string, manifest *OpenAIModelsResponse, now time.Time, requests ...openAIModelsRequest) {
 	if manifest == nil || len(manifest.Body) > openAIModelsCacheBodyLimit {
 		return
 	}
@@ -1869,12 +1880,68 @@ func (c *openAIModelsCache) set(key string, manifest *OpenAIModelsResponse, now 
 		}
 	}
 	c.nextOrder++
+	source := c.entries[key].source
+	if len(requests) > 0 {
+		request := requests[0]
+		source = openAIModelsCacheSource{
+			accountID:           request.accountID,
+			credentialAccountID: request.credentialAccountID,
+			useAPIKeyUpstream:   request.useAPIKeyUpstream,
+			standardModelsList:  request.standardModelsList,
+			clientVersion:       request.headers.Get("Version"),
+		}
+	}
 	c.entries[key] = openAIModelsCacheEntry{
 		manifest:   manifest,
 		order:      c.nextOrder,
 		expiresAt:  now.Add(openAIModelsCacheTTL),
 		staleUntil: now.Add(openAIModelsCacheStaleTTL),
+		source:     source,
 	}
+}
+
+func (c *openAIModelsCache) apiKeyRefreshSlots() chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.apiKeyRefreshGate == nil {
+		c.apiKeyRefreshGate = make(chan struct{}, 4)
+	}
+	return c.apiKeyRefreshGate
+}
+
+func (c *openAIModelsCache) expireAPIKeyCodexSources(accountID int64, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key, entry := range c.entries {
+		if !entry.source.useAPIKeyUpstream || entry.source.standardModelsList {
+			continue
+		}
+		if entry.source.accountID != accountID && entry.source.credentialAccountID != accountID {
+			continue
+		}
+		entry.expiresAt = now
+		c.entries[key] = entry
+	}
+}
+
+type forceOpenAIModelsRefreshContextKey struct{}
+
+// RefreshAPIKeyCodexModelsSource refreshes the actual Codex resource after an
+// administrator sync. Plain /models responses cannot seed its versioned cache.
+func (s *OpenAIGatewayService) RefreshAPIKeyCodexModelsSource(ctx context.Context, account *Account) error {
+	if account == nil || account.ID <= 0 || !account.IsOpenAIApiKey() {
+		return nil
+	}
+	s.openAIModelsCache.expireAPIKeyCodexSources(account.ID, time.Now())
+	s.catalogStore().Invalidate()
+	ctx = context.WithValue(ctx, forceOpenAIModelsRefreshContextKey{}, true)
+	ctx = context.WithValue(ctx, catalogSourceReadOnlyContextKey{}, true)
+	_, err := s.fetchCodexModelsManifest(ctx, account, openAICodexProbeVersion, "", true)
+	if err != nil {
+		return err
+	}
+	s.catalogStore().Invalidate()
+	return nil
 }
 
 // FetchCodexModelsManifest fetches the live Codex models manifest from either
@@ -2019,10 +2086,11 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 		capabilityOnly:      capabilityOnly,
 		refreshDeadline:     officialCatalogRefreshDeadline(ctx),
 	}
+	request.forceRefresh, _ = ctx.Value(forceOpenAIModelsRefreshContextKey{}).(bool)
 	if key, ok := openAIServiceTierSnapshotIdentity(account, credAccount.OpenAIOAuthCredentialOS); ok {
 		request.serviceTierSnapshotKey = &key
 	}
-	if capabilityOnly {
+	if capabilityOnly || request.forceRefresh {
 		if deadline, ok := ctx.Deadline(); ok && (request.refreshDeadline.IsZero() || deadline.Before(request.refreshDeadline)) {
 			request.refreshDeadline = deadline
 		}
@@ -2148,11 +2216,11 @@ func (s *OpenAIGatewayService) fetchCachedOpenAIModels(ctx context.Context, requ
 	if state != openAIModelsCacheMiss {
 		s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 	}
-	if state == openAIModelsCacheFresh {
+	if state == openAIModelsCacheFresh && !request.forceRefresh {
 		return respond(manifest), nil
 	}
 	resultCh := s.refreshCachedOpenAIModels(cacheKey, request, fetch)
-	if state == openAIModelsCacheStale {
+	if state == openAIModelsCacheStale && !request.forceRefresh {
 		return respond(manifest), nil
 	}
 	select {
@@ -2175,7 +2243,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 	return s.openAIModelsCache.refresh.DoChan(cacheKey, func() (any, error) {
 		cached, state := s.openAIModelsCache.get(cacheKey, time.Now())
 		// 调用方读缓存之后、进入 singleflight 之前，上一轮刷新可能已写入新鲜结果：直接复用，不重复请求上游。
-		if state == openAIModelsCacheFresh {
+		if state == openAIModelsCacheFresh && !request.forceRefresh {
 			return cached, nil
 		}
 		deadline := time.Now().Add(codexModelsManifestRequestTimeout)
@@ -2184,6 +2252,18 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 		}
 		ctx, cancel := context.WithDeadline(context.Background(), deadline)
 		defer cancel()
+		if request.useAPIKeyUpstream {
+			slots := s.openAIModelsCache.apiKeyRefreshSlots()
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		ifNoneMatch := ""
 		if cached != nil {
 			ifNoneMatch = cached.upstreamETag
@@ -2199,7 +2279,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 			if cached.observedAt.IsZero() {
 				cached.observedAt = s.openAIModelsCache.nextObservationTime(time.Now())
 			}
-			s.openAIModelsCache.set(cacheKey, cached, time.Now())
+				s.openAIModelsCache.set(cacheKey, cached, time.Now(), request)
 			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 			return cached, nil
 		}
@@ -2207,7 +2287,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 			manifest.sourceScopes = []codexModelsETagSource{{ETag: manifest.upstreamETag, Identity: codexModelsETagSourceIdentity(request.credentialAccount)}}
 			manifest.sourceIdentity = cacheKey
 			manifest.sourceContentVersion = codexModelsManifestBodyETag(manifest.upstreamSourceBody)
-			s.openAIModelsCache.set(cacheKey, manifest, time.Now())
+				s.openAIModelsCache.set(cacheKey, manifest, time.Now(), request)
 			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 		}
 		return manifest, nil

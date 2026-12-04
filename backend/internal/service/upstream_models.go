@@ -20,12 +20,13 @@ import (
 )
 
 const (
-	upstreamModelsBodyLimit             int64 = 8 << 20
-	modelsDevRegistryURL                      = "https://models.dev/api.json"
-	modelsDevRegistryTTL                      = 6 * time.Hour
-	UpstreamModelMetadataExtraKey             = "upstream_model_metadata"
-	UpstreamModelMetadataIncompleteCode       = "upstream_model_metadata_incomplete"
-	UpstreamModelMetadataPartialCode          = "upstream_model_metadata_partial"
+	upstreamModelsBodyLimit               int64 = 8 << 20
+	modelsDevRegistryURL                        = "https://models.dev/api.json"
+	modelsDevRegistryTTL                        = 6 * time.Hour
+	UpstreamModelMetadataExtraKey               = "upstream_model_metadata"
+	UpstreamModelMetadataIncompleteCode         = "upstream_model_metadata_incomplete"
+	UpstreamModelMetadataPartialCode            = "upstream_model_metadata_partial"
+	UpstreamCodexCatalogRefreshFailedCode       = "upstream_codex_catalog_refresh_failed"
 
 	vertexPublisherModelsPageSize    = 300
 	vertexPublisherModelsMaxPages    = 20
@@ -358,6 +359,14 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 			catalog.Warnings = append(catalog.Warnings, UpstreamModelSyncWarning{
 				Code:    UpstreamModelMetadataIncompleteCode,
 				Message: "Model IDs were synced, but capability metadata is incomplete.",
+			})
+		}
+	}
+	if account != nil && account.ID > 0 && account.IsOpenAIApiKey() && s.openAIGatewayService != nil {
+		if err := s.openAIGatewayService.RefreshAPIKeyCodexModelsSource(ctx, account); err != nil {
+			catalog.Warnings = append(catalog.Warnings, UpstreamModelSyncWarning{
+				Code:    UpstreamCodexCatalogRefreshFailedCode,
+				Message: "Model IDs were synced, but the full Codex catalog could not be refreshed. An available cached catalog is retained.",
 			})
 		}
 	}

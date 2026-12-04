@@ -59,12 +59,13 @@ func (s *OpenAIGatewayService) cachedPinnedOpenAIGroupSource(ctx context.Context
 		return nil, err
 	}
 	response := *value.(*OpenAIModelsResponse)
+	response.observedAt = source.observedAt
 	return &response, nil
 }
 
 // Sources have already passed the existing credential resolver and slot checks.
 // Only the expensive group projection/serialization is shared, never admission.
-func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Context, group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch, clientVersion, projectionVersion string, codex bool, selected *Account) (*OpenAIModelsResponse, *Account, error) {
+func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Context, group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch, clientVersion, projectionVersion string, codex bool, selected *Account, automatic ...pinnedOpenAIModelsResult) (*OpenAIModelsResponse, *Account, error) {
 	store := s.catalogStore()
 	if projectionVersion == "" {
 		raw, err := json.Marshal(accounts)
@@ -77,11 +78,14 @@ func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Contex
 	for i := range visible {
 		visibleIDs[i] = visible[i].ID
 	}
-	sources := make([]catalogSourceVersion, 0, len(fixed)+2)
+	sources := make([]catalogSourceVersion, 0, len(fixed)+len(automatic)+2)
 	sources = append(sources, catalogSourceVersionOf(official), catalogSourceVersionOf(public))
 	for _, result := range fixed {
 		source := catalogSourceVersionOf(result.response)
 		sources = append(sources, source)
+	}
+	for _, result := range automatic {
+		sources = append(sources, catalogSourceVersionOf(result.response))
 	}
 	var credentialIdentity any
 	if selected != nil {
@@ -93,7 +97,7 @@ func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Contex
 	}
 	key := fmt.Sprintf("representation:%s", codexModelsManifestBodyETag(keyBody))
 	value, err := store.Load(ctx, key, func(ctx context.Context) (any, int64, error) {
-		response, _, err := buildOpenAIGroupModelsCatalog(group, visible, accounts, fixed, official, public, "", codex, selected)
+		response, _, err := buildOpenAIGroupModelsCatalog(group, visible, accounts, fixed, official, public, "", codex, selected, automatic...)
 		if err != nil {
 			return nil, 0, err
 		}

@@ -77,10 +77,20 @@ func (s *OpenAIGatewayService) BuildOpenAIGroupModelsCatalog(ctx context.Context
 	if selected == nil {
 		selected = officialAccount
 	}
+	var automatic []pinnedOpenAIModelsResult
 	if official == nil {
+		if !group.CodexModelsManifestConfig.Enabled {
+			automatic, err = s.fetchGroupAPIKeyCodexModels(ctx, group, visible, clientVersion, projectionVersion)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(automatic) > 0 {
+				selected = automatic[0].account
+			}
+		}
 		official = public
 	}
-	return s.cachedOpenAIGroupModelsCatalog(ctx, group, visible, accounts, fixed, official, public, ifNoneMatch, clientVersion, projectionVersion, codex, selected)
+	return s.cachedOpenAIGroupModelsCatalog(ctx, group, visible, accounts, fixed, official, public, ifNoneMatch, clientVersion, projectionVersion, codex, selected, automatic...)
 }
 
 // fetchGroupOfficialCodexModels tries only distinct, currently authorized OAuth
@@ -167,7 +177,7 @@ func officialCatalogRefreshDeadline(ctx context.Context) time.Time {
 	return deadline
 }
 
-func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch string, codex bool, selected *Account) (*OpenAIModelsResponse, *Account, error) {
+func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch string, codex bool, selected *Account, automatic ...pinnedOpenAIModelsResult) (*OpenAIModelsResponse, *Account, error) {
 	envelope, officialEntries, err := modelCatalogEntries(official.Body, "models")
 	if err != nil {
 		return nil, nil, err
@@ -226,7 +236,11 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			}
 		}
 	}
-	ids := make([]string, 0, len(officialEntries))
+	automaticIDs, automaticDescriptors, automaticStandard, err := indexAutomaticOpenAIGroupSources(group, automatic, fixedAudio)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := make([]string, 0, len(officialEntries)+len(automaticIDs))
 	standardEntries := make(map[string]json.RawMessage)
 	if fixed != nil {
 		for _, result := range fixed {
@@ -248,6 +262,8 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			}
 		}
 	} else {
+		ids = append(ids, automaticIDs...)
+		maps.Copy(standardEntries, automaticStandard)
 		for _, raw := range officialEntries {
 			var entry struct {
 				Slug string `json:"slug"`
@@ -295,6 +311,11 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			maps.Copy(liveEntries, officialByID)
 		}
 		maps.Copy(liveEntries, fixedByID)
+		for id, descriptor := range automaticDescriptors {
+			if descriptor.raw != nil {
+				liveEntries[id] = descriptor.raw
+			}
+		}
 		hiddenIDs := make([]string, 0)
 		for id, raw := range liveEntries {
 			if strings.HasPrefix(id, codexAutoModelPrefix) && codexModelHidden(raw) && openAIGroupCatalogCanRoute(group, accounts, id) {
@@ -338,26 +359,38 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			continue
 		}
 		target := openAIGroupCatalogMetadataTarget(group, accounts, id)
-		if fixedMetadata[id] != nil {
-			// Fill a partial native entry from its own official model, not the
-			// request's routing target. Explicit upstream fields are applied below.
+		sourceIndex := fixedByID
+		upstreamFields := fixedMetadata[id]
+		if upstreamFields != nil {
 			target = id
 		}
-		raw, metadataID := selectOpenAIGroupCodexDescriptorWithDeepSeekOverride(id, target, fixedByID, officialByID, publicByID, group.DeepSeekCyberCatalogOverride)
-		if raw == nil && fixedMetadata[id] != nil {
+		if descriptor, exists := automaticDescriptors[id]; exists {
+			// Public descriptions take precedence over an alias's mapped target.
+			own, _ := selectOpenAIGroupCodexDescriptorWithDeepSeekOverride(id, id, fixedByID, officialByID, publicByID, group.DeepSeekCyberCatalogOverride)
+			if descriptor.modelID != id && own != nil {
+				target = id
+			}
+			if descriptor.modelID == id || own == nil {
+				target = descriptor.modelID
+				sourceIndex = map[string]json.RawMessage{target: descriptor.raw}
+				upstreamFields = descriptor.fields
+			}
+		}
+		raw, metadataID := selectOpenAIGroupCodexDescriptorWithDeepSeekOverride(id, target, sourceIndex, officialByID, publicByID, group.DeepSeekCyberCatalogOverride)
+		if raw == nil && upstreamFields != nil {
 			// A native partial descriptor must not inherit mapped-target defaults
 			// even when both official catalogs are missing its public model.
-			raw, err = json.Marshal(newConfiguredCodexModelDescriptor(id))
+			raw, err = json.Marshal(newConfiguredCodexModelDescriptor(target))
 			if err != nil {
 				return nil, nil, err
 			}
-			metadataID = id
+			metadataID = target
 		}
 		if raw == nil {
 			unknownIDs = append(unknownIDs, id)
 			continue
 		}
-		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
+		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, upstreamFields,
 			openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
 			group.DeepSeekCyberCatalogOverride)
 		if err != nil {
@@ -420,6 +453,10 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	response.sourceETags = append(response.sourceETags, official.upstreamCatalogETags()...)
 	response.sourceScopes = append(response.sourceScopes, official.sourceScopes...)
 	for _, result := range fixed {
+		response.sourceETags = append(response.sourceETags, result.response.upstreamCatalogETags()...)
+		response.sourceScopes = append(response.sourceScopes, result.response.sourceScopes...)
+	}
+	for _, result := range automatic {
 		response.sourceETags = append(response.sourceETags, result.response.upstreamCatalogETags()...)
 		response.sourceScopes = append(response.sourceScopes, result.response.sourceScopes...)
 	}
@@ -549,10 +586,17 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 	}
 	// Cyber attachments remain authoritative for their own public descriptors.
 	if _, overridden := codexUserModelDescriptorOverride(canonicalCyberDescriptorID(publicID)); !overridden && len(upstreamFields) > 0 {
+		if _, hasBase := upstreamFields["base_instructions"]; hasBase {
+			if _, hasMessages := upstreamFields["model_messages"]; !hasMessages {
+				delete(fields, "model_messages")
+			}
+		}
 		for key, value := range upstreamFields {
 			fields[key] = value
 		}
-		sourceID = publicID
+		if metadataID != publicID {
+			fields["display_name"], _ = json.Marshal(publicID)
+		}
 	}
 	fields["shell_type"] = json.RawMessage(`"unified_exec"`)
 	fields["visibility"] = json.RawMessage(`"list"`)

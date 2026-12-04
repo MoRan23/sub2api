@@ -3460,7 +3460,23 @@ func newCodexModels401TestService(repo AccountRepository) *OpenAIGatewayService 
 	return s
 }
 
-func TestFetchCodexModelsManifestOAuth401OnlyCoolsSelectedAuthorization(t *testing.T) {
+type codexModelsOAuthStateRepo struct {
+	*openAIProviderTestRepo
+	stateChanges []OpenAIOAuthAccountStateChange
+	lastSnapshot OpenAIOAuthAccountStateSnapshot
+}
+
+func (r *codexModelsOAuthStateRepo) MutateOpenAIOAuthAccountStateIfUnchanged(_ context.Context, id int64, snapshot OpenAIOAuthAccountStateSnapshot, change OpenAIOAuthAccountStateChange) (*OpenAIOAuthAccountStateResult, error) {
+	slot := r.slots[r.account.OpenAIOAuthCredentialOS]
+	if id != r.account.ID || slot.OwnerAccountID != snapshot.OwnerAccountID || slot.AuthorizationGeneration != snapshot.AuthorizationGeneration || slot.Revision != snapshot.CredentialRevision {
+		return &OpenAIOAuthAccountStateResult{}, nil
+	}
+	r.stateChanges = append(r.stateChanges, change)
+	r.lastSnapshot = snapshot
+	return &OpenAIOAuthAccountStateResult{Applied: true}, nil
+}
+
+func TestFetchCodexModelsManifestOAuth401CoolsAccountWithoutChangingAuthorization(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"detail":{"message":"invalid token"}}`))
@@ -3471,21 +3487,28 @@ func TestFetchCodexModelsManifestOAuth401OnlyCoolsSelectedAuthorization(t *testi
 	chatgptCodexModelsURL = server.URL
 	defer func() { chatgptCodexModelsURL = original }()
 
-	repo := &codexModelsAccountStateRepo{}
-	s := newCodexModels401TestService(repo)
 	account := newCodexModelsTestAccount()
 	account.Credentials["refresh_token"] = "test-refresh-token"
+	repo := &codexModelsOAuthStateRepo{openAIProviderTestRepo: newOpenAIProviderTestRepo(account)}
+	s := newCodexModels401TestService(repo)
 
-	_, err := fetchAuthorizedCodexModelsFixture(t, s, context.Background(), account, "0.137.0", "")
+	_, err := s.FetchCodexModelsManifest(context.Background(), account, "0.137.0", "")
 	require.Error(t, err)
 	require.True(t, IsRetryableCodexModelsManifestError(err), "manifest 401 should allow account failover")
-	require.Equal(t, 0, repo.setTempUnschedCalls, "OAuth 401 must not temp-unschedule every OS")
-	require.Equal(t, 0, repo.setErrorCalls)
-	slotRepo := s.accountRepo.(*auxiliaryOSLegacyTestRepository)
-	require.True(t, slotRepo.cooldowns[account.ID].After(time.Now()), "the failing slot should cool down")
+	require.Len(t, repo.stateChanges, 1)
+	require.Equal(t, OpenAIOAuthAccountStateCooldown, repo.stateChanges[0].Kind)
+	require.True(t, repo.stateChanges[0].Until.After(time.Now()))
+	require.Contains(t, repo.stateChanges[0].Reason, "invalid token")
+	require.Equal(t, account.ID, repo.lastSnapshot.OwnerAccountID)
+	slot := repo.slots[account.OpenAIOAuthCredentialOS]
+	require.Equal(t, slot.AuthorizationGeneration, repo.lastSnapshot.AuthorizationGeneration)
+	require.Equal(t, slot.Revision, repo.lastSnapshot.CredentialRevision)
+	require.Equal(t, OpenAIOAuthAuthorizationAuthorized, slot.Status)
+	require.Nil(t, slot.RefreshRetryAfter)
+	require.Equal(t, account.Credentials, slot.Credentials)
 }
 
-func TestFetchCodexModelsManifestOAuth401TokenRevokedOnlyDisablesSelectedAuthorization(t *testing.T) {
+func TestFetchCodexModelsManifestOAuth401TokenRevokedMarksAccountErrorWithoutChangingAuthorization(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":{"code":"token_revoked","message":"token has been revoked"}}`))
@@ -3496,18 +3519,24 @@ func TestFetchCodexModelsManifestOAuth401TokenRevokedOnlyDisablesSelectedAuthori
 	chatgptCodexModelsURL = server.URL
 	defer func() { chatgptCodexModelsURL = original }()
 
-	repo := &codexModelsAccountStateRepo{}
-	s := newCodexModels401TestService(repo)
 	account := newCodexModelsTestAccount()
 	account.Credentials["refresh_token"] = "test-refresh-token"
+	repo := &codexModelsOAuthStateRepo{openAIProviderTestRepo: newOpenAIProviderTestRepo(account)}
+	s := newCodexModels401TestService(repo)
 
-	_, err := fetchAuthorizedCodexModelsFixture(t, s, context.Background(), account, "0.137.0", "")
+	_, err := s.FetchCodexModelsManifest(context.Background(), account, "0.137.0", "")
 	require.Error(t, err)
 	require.True(t, IsRetryableCodexModelsManifestError(err))
-	require.Equal(t, 0, repo.setErrorCalls, "revoking one OS must not disable the whole account")
-	slotRepo := s.accountRepo.(*auxiliaryOSLegacyTestRepository)
-	require.NotEmpty(t, slotRepo.errors[account.ID], "the failing authorization requires reauthorization")
-	require.Equal(t, 0, repo.setTempUnschedCalls)
+	require.Len(t, repo.stateChanges, 1)
+	require.Equal(t, OpenAIOAuthAccountStateError, repo.stateChanges[0].Kind)
+	require.Contains(t, repo.stateChanges[0].ErrorMessage, "token has been revoked")
+	require.Equal(t, account.ID, repo.lastSnapshot.OwnerAccountID)
+	slot := repo.slots[account.OpenAIOAuthCredentialOS]
+	require.Equal(t, slot.AuthorizationGeneration, repo.lastSnapshot.AuthorizationGeneration)
+	require.Equal(t, slot.Revision, repo.lastSnapshot.CredentialRevision)
+	require.Equal(t, OpenAIOAuthAuthorizationAuthorized, slot.Status)
+	require.Empty(t, slot.LastError)
+	require.Equal(t, account.Credentials, slot.Credentials)
 }
 
 func TestFetchCodexModelsManifestAgentIdentity401DoesNotDisableAccount(t *testing.T) {

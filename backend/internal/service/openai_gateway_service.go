@@ -540,6 +540,7 @@ type OpenAIGatewayService struct {
 	responseHeaderFilter                *responseheaders.CompiledHeaderFilter
 	codexSnapshotThrottle               *accountWriteThrottle
 	openAIModelsCache                   openAIModelsCache
+	apiKeyCatalog                       openAIGroupAPIKeyCatalog
 	publicCodexCatalog                  *PublicCodexCatalogService
 	codexModelCapabilities              codexModelCapabilityCache
 	openaiCompatSessionResponses        sessionMemoryCache
