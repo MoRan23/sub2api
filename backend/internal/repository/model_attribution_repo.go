@@ -871,12 +871,14 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 					}
 				}
 				if groups != nil {
-					before, after := append([]int64{}, a.GroupIDs...), append([]int64{}, (*groups)...)
-					j.Result.GroupsBefore, j.Result.GroupsAfter = &before, &after
-					if !sameAttributionGroupBindings(a.AccountGroups, after) {
+					before := append([]int64{}, a.GroupIDs...)
+					j.Result.GroupsBefore, j.Result.GroupsAfter = &before, &before
+					if !sameAttributionGroupIDs(before, *groups) {
+						after := append([]int64{}, (*groups)...)
 						if e = replaceAttributionGroups(ctx, tx, a.ID, after); e != nil {
 							return e
 						}
+						j.Result.GroupsAfter = &after
 						accountChanged = true
 						j.Result.Action = action
 					}

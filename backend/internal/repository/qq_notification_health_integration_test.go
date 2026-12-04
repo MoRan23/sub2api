@@ -177,6 +177,73 @@ func TestQQHealthAttributionHookChangesOnceAndIgnoresStale(t *testing.T) {
 	require.Equal(t, 1, qqCountKind(t, "attribution_mismatch"))
 }
 
+func TestQQHealthAttributionPreservesUnchangedGroups(t *testing.T) {
+	for _, interruption := range []string{"abnormal", "skipped", "failed", "cancelled"} {
+		t.Run(interruption, func(t *testing.T) {
+			ctx := context.Background()
+			_, accounts, account, group := qqFixture(t)
+			second := attributionActionGroup(t, "qq-unchanged-membership")
+			require.NoError(t, accounts.BindGroups(ctx, account.ID, []int64{second, group}))
+			_, err := integrationDB.ExecContext(ctx, `UPDATE account_groups SET priority=priority*10 WHERE account_id=$1`, account.ID)
+			require.NoError(t, err)
+			_, err = integrationDB.ExecContext(ctx, `UPDATE accounts SET credentials=jsonb_set(credentials,'{model_mapping}','{"high":"high","high2":"high2"}'::jsonb) WHERE id=$1`, account.ID)
+			require.NoError(t, err)
+			_, err = integrationDB.ExecContext(ctx, `DELETE FROM scheduler_outbox WHERE account_id=$1`, account.ID)
+			require.NoError(t, err)
+			changes := 0
+			r := &attributionRepository{db: integrationDB, onAccountChanged: func(context.Context, int64) { changes++ }}
+			cfg, err := r.Config(ctx)
+			require.NoError(t, err)
+			high, low := []int64{group, second}, []int64{group}
+			cfg.Default.HighGroupIDs, cfg.Default.LowGroupIDs = &high, &low
+			cfg.Default.LowModels = cfg.Default.HighModels
+			_, err = r.SaveConfig(ctx, cfg)
+			require.NoError(t, err)
+			before, err := accounts.GetByID(ctx, account.ID)
+			require.NoError(t, err)
+
+			first := attributionRun(t, r, account.ID, "passed")
+			require.Equal(t, "unchanged", first.Result.Action)
+			require.Equal(t, before.GroupIDs, *first.Result.GroupsBefore)
+			require.Equal(t, before.GroupIDs, *first.Result.GroupsAfter)
+			attributionRun(t, r, account.ID, interruption)
+			require.Equal(t, "awaiting_confirmation", attributionRun(t, r, account.ID, "passed").Result.Action)
+			confirmed := attributionRun(t, r, account.ID, "passed")
+			require.Equal(t, "unchanged", confirmed.Result.Action)
+			require.Equal(t, 2, confirmed.Result.PassStreak)
+			require.Equal(t, before.GroupIDs, *confirmed.Result.GroupsBefore)
+			require.Equal(t, before.GroupIDs, *confirmed.Result.GroupsAfter)
+			after, err := accounts.GetByID(ctx, account.ID)
+			require.NoError(t, err)
+			require.Equal(t, before.GroupIDs, after.GroupIDs)
+			require.Equal(t, before.AccountGroups, after.AccountGroups, "keep binding creation time, priority and order")
+			require.Equal(t, before.UpdatedAt, after.UpdatedAt)
+			require.Zero(t, changes, "no account cache invalidation callback")
+			require.Zero(t, qqCountKind(t, "attribution_changed"))
+			var outbox int
+			require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT count(*) FROM scheduler_outbox WHERE account_id=$1`, account.ID).Scan(&outbox))
+			require.Zero(t, outbox)
+
+			removed := attributionRun(t, r, account.ID, "mismatch")
+			require.Equal(t, "low", removed.Result.Action)
+			require.Equal(t, removed.Result.Before, removed.Result.After, "only group membership changed")
+			require.Equal(t, low, *removed.Result.GroupsAfter)
+			attributionAssertGroups(t, accounts, account.ID, group)
+			require.Equal(t, 1, changes)
+			require.Equal(t, 1, qqCountKind(t, "attribution_changed"))
+			require.Equal(t, "awaiting_confirmation", attributionRun(t, r, account.ID, "passed").Result.Action)
+			added := attributionRun(t, r, account.ID, "passed")
+			require.Equal(t, "high", added.Result.Action)
+			require.Equal(t, added.Result.Before, added.Result.After)
+			attributionAssertGroups(t, accounts, account.ID, group, second)
+			require.Equal(t, 2, changes)
+			require.Equal(t, 2, qqCountKind(t, "attribution_changed"))
+			require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT count(*) FROM scheduler_outbox WHERE account_id=$1`, account.ID).Scan(&outbox))
+			require.Equal(t, 2, outbox)
+		})
+	}
+}
+
 func TestQQHealthShadowUsesOwnVerdictAndParentCredentialAvailability(t *testing.T) {
 	ctx := context.Background()
 	r, accounts, parent, group := qqFixture(t)

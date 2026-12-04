@@ -282,7 +282,7 @@ func qqAttributionChanges(j *service.AttributionJob) []string {
 	if !reflect.DeepEqual(j.Result.Before, j.Result.After) {
 		changes = append(changes, "已调整模型规则")
 	}
-	if j.Result.GroupsBefore != nil && j.Result.GroupsAfter != nil && !reflect.DeepEqual(*j.Result.GroupsBefore, *j.Result.GroupsAfter) {
+	if j.Result.GroupsBefore != nil && j.Result.GroupsAfter != nil && !sameAttributionGroupIDs(*j.Result.GroupsBefore, *j.Result.GroupsAfter) {
 		changes = append(changes, "已调整所属分组")
 	}
 	if j.Result.SchedulingBefore != nil && j.Result.SchedulingAfter != nil && *j.Result.SchedulingBefore != *j.Result.SchedulingAfter {

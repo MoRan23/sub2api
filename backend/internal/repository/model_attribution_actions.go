@@ -127,12 +127,16 @@ func (r *attributionRepository) attributionGroupsIssue(ctx context.Context, tx *
 	return reason, nil
 }
 
-func sameAttributionGroupBindings(current []service.AccountGroup, ids []int64) bool {
+func sameAttributionGroupIDs(current, ids []int64) bool {
 	if len(current) != len(ids) {
 		return false
 	}
-	for i, id := range ids {
-		if current[i].GroupID != id || current[i].Priority != i+1 {
+	groups := make(map[int64]struct{}, len(current))
+	for _, id := range current {
+		groups[id] = struct{}{}
+	}
+	for _, id := range ids {
+		if _, ok := groups[id]; !ok {
 			return false
 		}
 	}
