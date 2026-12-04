@@ -145,7 +145,7 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 	}
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
 
-	if (path == base+"/:id" || path == base+"/:id/models") && c.Request.Method == "GET" {
+	if (path == base+"/:id" || path == base+"/:id/models" || path == base+"/:id/model-service-tiers") && c.Request.Method == "GET" {
 		a, err := h.adminService.GetAccount(ctx, id)
 		if err != nil || a == nil || !principal.Policy.AllowsAccount("accounts.read", adminaccess.Account{ID: id, GroupIDs: accountGroupIDs(a), Type: accountType(a), Platform: accountPlatform(a)}) {
 			response.Error(c, 404, "账户不存在")
@@ -153,6 +153,10 @@ func (h *AccountHandler) ScopedAdminKeyAccounts(c *gin.Context) {
 		}
 		if path == base+"/:id/models" {
 			h.respondAvailableModels(c, a)
+			return
+		}
+		if path == base+"/:id/model-service-tiers" {
+			h.respondModelServiceTiers(c, a)
 			return
 		}
 		response.Success(c, scopedAdminAccountDTO(a, principal.Policy))

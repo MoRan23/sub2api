@@ -197,3 +197,29 @@ describe('AccountsView daily fixed root HTTP contract', () => {
     for (const account of accounts) expect(rootCell(account.name).textContent?.trim()).toBe('-')
   })
 })
+
+describe('AccountsView model service tiers', () => {
+  it('opens the read-only catalog on demand for OpenAI accounts only', async () => {
+    const tierRequests: string[] = []
+    const rows = [...accounts, { ...baseAccount, id: 45, platform: 'anthropic', name: 'Anthropic account' }]
+    server.use(
+      http.get('*/api/v1/admin/accounts', () => success({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })),
+      http.get('*/api/v1/admin/accounts/:id/model-service-tiers', ({ params }) => {
+        tierRequests.push(String(params.id))
+        return success({ models: [{ model: 'gpt-model', display_name: 'gpt-model', service_tiers: [{ id: 'ultrafast' }] }] })
+      })
+    )
+    const { renderErrors } = renderAccounts()
+    const name = 'admin.accounts.modelServiceTiers.title'
+    await screen.findByText(accounts[0]!.name)
+    expect(tierRequests).toEqual([])
+    expect(screen.queryByRole('dialog', { name })).toBeNull()
+    expect(screen.getAllByRole('button', { name })).toHaveLength(3)
+    expect(within(screen.getByText('Anthropic account').closest('tr')!).queryByRole('button', { name })).toBeNull()
+    await fireEvent.click(within(screen.getByText(accounts[0]!.name).closest('tr')!).getByRole('button', { name }))
+    const dialog = await screen.findByRole('dialog', { name })
+    await within(dialog).findByText('Ultrafast')
+    expect(tierRequests).toEqual(['42'])
+    expect(renderErrors).not.toHaveBeenCalled()
+  })
+})

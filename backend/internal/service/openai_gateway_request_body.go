@@ -2289,7 +2289,7 @@ func openAIFastPolicySettingsFromContext(ctx context.Context) *OpenAIFastPolicyS
 // action=force_priority rewrites any matched known tier to "priority". Before
 // the global policy is evaluated, account policy takes precedence over the
 // trusted request Group's policy. Fast forces priority; Ultrafast requires a
-// fresh explicit declaration from the selected account's actual model catalog.
+// cached explicit declaration from the selected account's actual model catalog.
 // The global policy remains authoritative and may still pass, filter, or block
 // that final value.
 //

@@ -129,6 +129,14 @@ export default {
         failed: 'Failed to update priority'
       },
       groupCountTotal: '{count} groups total',
+      modelServiceTiers: {
+        title: 'Model tiers',
+        model: 'Model',
+        tiers: 'Upstream tiers',
+        undeclared: 'Not declared by upstream',
+        empty: 'No models in the upstream catalog',
+        failed: 'Failed to load model tiers'
+      },
       dailyFixedRoots: {
         title: 'Daily fixed root details',
         summary: '{stream} streaming · {sync} synchronous',

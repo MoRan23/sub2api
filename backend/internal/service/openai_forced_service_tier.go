@@ -76,7 +76,7 @@ func (s *OpenAIGatewayService) openAIUltrafastCapability(ctx context.Context, ac
 	defer cancel()
 	manifest, err := s.fetchCodexModelsManifestForPurpose(ctx, account, "", "", true, true)
 	if err != nil || manifest == nil || manifest.serviceTierCatalog == nil || manifest.catalogDegraded ||
-		manifest.observedAt.IsZero() || !time.Now().Before(manifest.observedAt.Add(openAIModelsCacheTTL)) {
+		manifest.observedAt.IsZero() {
 		return "unavailable"
 	}
 	if manifest.serviceTierCatalog.ultrafast[strings.TrimSpace(model)] {

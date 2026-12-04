@@ -298,7 +298,7 @@ func TestForcedServiceTierHotCacheSharesIndexWithoutBody(t *testing.T) {
 	require.Empty(t, index.Body)
 	require.Empty(t, index.upstreamSourceBody)
 	require.EqualValues(t, 1, calls.Load())
-	// Expired capability evidence must not inherit the directory's longer stale window.
+	// Observation age alone does not invalidate capabilities retained in the shared cache.
 	svc.openAIModelsCache.mu.Lock()
 	for key, entry := range svc.openAIModelsCache.entries {
 		copy := *entry.manifest
@@ -307,8 +307,106 @@ func TestForcedServiceTierHotCacheSharesIndexWithoutBody(t *testing.T) {
 		svc.openAIModelsCache.entries[key] = entry
 	}
 	svc.openAIModelsCache.mu.Unlock()
-	require.Equal(t, "unavailable", svc.openAIUltrafastCapability(context.Background(), account, "gpt-6-astra"))
+	require.Equal(t, "supported", svc.openAIUltrafastCapability(context.Background(), account, "gpt-6-astra"))
 	require.EqualValues(t, 1, calls.Load())
+}
+
+func TestForcedServiceTierGroupRevalidatesStaleCatalog(t *testing.T) {
+	const supported = `{"models":[{"slug":"gpt-6-astra","service_tiers":[{"id":"ultrafast"}]}]}`
+	const unsupported = `{"models":[{"slug":"gpt-6-astra","service_tiers":[]}]}`
+	for _, tc := range []struct {
+		name, initial, refreshed, expected string
+		status                             int
+	}{
+		{"new support", unsupported, supported, "ultrafast", http.StatusOK},
+		{"removed support", supported, unsupported, "priority", http.StatusOK},
+		{"unchanged support", supported, "", "ultrafast", http.StatusNotModified},
+		{"unchanged fallback", unsupported, "", "priority", http.StatusNotModified},
+		{"refresh failure with support", supported, `{"error":{"message":"unavailable"}}`, "ultrafast", http.StatusBadGateway},
+		{"refresh failure without support", unsupported, `{"error":{"message":"unavailable"}}`, "priority", http.StatusBadGateway},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			revalidated := make(chan string, 1)
+			releaseRefresh := make(chan struct{})
+			t.Cleanup(func() {
+				select {
+				case <-releaseRefresh:
+				default:
+					close(releaseRefresh)
+				}
+			})
+			svc := newCodexModelsAPIKeyTestService(&codexModelsHTTPUpstreamStub{do: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+				headers := make(http.Header)
+				headers.Set("ETag", `"tier-catalog"`)
+				if calls.Add(1) == 1 {
+					return &http.Response{StatusCode: http.StatusOK, Header: headers, Body: io.NopCloser(strings.NewReader(tc.initial))}, nil
+				}
+				select {
+				case revalidated <- req.Header.Get("If-None-Match"):
+				default:
+				}
+				<-releaseRefresh
+				return &http.Response{StatusCode: tc.status, Header: headers, Body: io.NopCloser(strings.NewReader(tc.refreshed))}, nil
+			}})
+			account := newCodexModelsAPIKeyTestAccount("https://upstream.example/v1")
+			require.False(t, account.IsForceOpenAIFastEnabled())
+			require.False(t, account.IsForceOpenAIUltrafastEnabled())
+			ctx := forceTierGroupContext(false, true)
+			body := []byte(`{"model":"gpt-6-astra","service_tier":"default"}`)
+			first, err := svc.applyOpenAIFastPolicyToBody(ctx, account, "gpt-6-astra", body)
+			require.NoError(t, err)
+			initialTier := "priority"
+			if tc.initial == supported {
+				initialTier = "ultrafast"
+			}
+			require.Equal(t, initialTier, gjson.GetBytes(first, "service_tier").String())
+			require.EqualValues(t, 1, calls.Load())
+
+			var cacheKey string
+			svc.openAIModelsCache.mu.Lock()
+			for key, entry := range svc.openAIModelsCache.entries {
+				manifest := *entry.manifest
+				manifest.observedAt = time.Now().Add(-openAIModelsCacheTTL - time.Second)
+				entry.manifest = &manifest
+				entry.expiresAt = time.Now().Add(-time.Second)
+				svc.openAIModelsCache.entries[key] = entry
+				cacheKey = key
+			}
+			svc.openAIModelsCache.mu.Unlock()
+
+			out, err := svc.applyOpenAIFastPolicyToBody(ctx, account, "gpt-6-astra", body)
+			require.NoError(t, err)
+			require.Equal(t, initialTier, gjson.GetBytes(out, "service_tier").String(), "stale capabilities apply before the refresh completes")
+			select {
+			case etag := <-revalidated:
+				require.Equal(t, `"tier-catalog"`, etag)
+			case <-time.After(3 * time.Second):
+				t.Fatal("stale capability did not start a catalog revalidation")
+			}
+			refreshed := svc.refreshCachedOpenAIModels(cacheKey, openAIModelsRequest{}, func(context.Context, string) (*OpenAIModelsResponse, error) {
+				return nil, fmt.Errorf("expected to join the in-flight catalog refresh")
+			})
+			close(releaseRefresh)
+			select {
+			case result := <-refreshed:
+				if tc.status == http.StatusBadGateway {
+					require.Error(t, result.Err)
+				}
+				if tc.status != http.StatusBadGateway {
+					require.NoError(t, result.Err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("catalog refresh did not complete")
+			}
+			require.EqualValues(t, 2, calls.Load())
+
+			next, err := svc.applyOpenAIFastPolicyToBody(ctx, account, "gpt-6-astra", body)
+			require.NoError(t, err)
+			require.Equal(t, tc.expected, gjson.GetBytes(next, "service_tier").String())
+			require.Equal(t, "default", gjson.GetBytes(body, "service_tier").String(), "forcing must not modify the retry input")
+		})
+	}
 }
 
 func TestForcedServiceTierCatalogCredentialChangeInvalidates(t *testing.T) {

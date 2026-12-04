@@ -127,6 +127,14 @@ export default {
         failed: '更新优先级失败'
       },
       groupCountTotal: '共 {count} 个分组',
+      modelServiceTiers: {
+        title: '模型档位',
+        model: '模型',
+        tiers: '上游声明档位',
+        undeclared: '上游未声明',
+        empty: '上游目录中没有模型',
+        failed: '获取模型档位失败'
+      },
       dailyFixedRoots: {
         title: '每日固定根详情',
         summary: '{stream} 条流式 · {sync} 条同步',

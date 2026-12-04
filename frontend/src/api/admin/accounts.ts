@@ -696,6 +696,21 @@ export async function getAvailableModels(id: number, os?: OpenAIOAuthOS, options
   return data
 }
 
+export interface AccountModelServiceTiers {
+  model: string
+  display_name: string
+  service_tiers: Array<{ id: string }>
+}
+
+export interface AccountModelServiceTiersResponse {
+  models: AccountModelServiceTiers[]
+}
+
+export async function getModelServiceTiers(id: number, options?: { signal?: AbortSignal }): Promise<AccountModelServiceTiersResponse> {
+  const { data } = await apiClient.get<AccountModelServiceTiersResponse>(`/admin/accounts/${id}/model-service-tiers`, options)
+  return data
+}
+
 export interface SyncUpstreamModelsResult {
   models: string[]
   metadata?: Record<string, UpstreamModelMetadata>
@@ -1274,6 +1289,7 @@ export const accountsAPI = {
   resetTempUnschedulable,
   setSchedulable,
   getAvailableModels,
+  getModelServiceTiers,
   syncUpstreamModels,
   syncUpstreamModelsPreview,
   generateAuthUrl,

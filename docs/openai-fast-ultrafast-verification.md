@@ -113,3 +113,27 @@ go build ./...
 pnpm exec vitest run src/components/account/__tests__/openaiServiceTierSettings.spec.ts src/i18n/__tests__/openaiFastPolicyLocales.spec.ts src/i18n/__tests__/localeKeyCompleteness.spec.ts
 pnpm exec eslint src/i18n/locales/zh/admin/overview.ts src/i18n/locales/en/admin/overview.ts
 ```
+
+## 缓存能力与账号档位查看 / Cached capabilities and account tier viewer (2026-12-04)
+
+基线 / Baseline: `ea62301eb`. Go 1.27.4，`GOEXPERIMENT=greenteagc,jsonv2`，WSL。
+
+- 取消强制档位额外的 60 秒观察时间限制。stale 缓存立即提供原有能力，后台刷新成功后采用新能力；304 保留能力，502 失败继续使用仍在缓存中的能力。共享目录原有 5 分钟淘汰期限不变。
+- 账号页新增只读模型档位弹窗及 `/api/v1/admin/accounts/:id/model-service-tiers`。验证真实原始目录与本地补齐正文分离、空声明、重复模型交集、无效与降级目录拒绝、错误脱敏及受限管理 Key 的权限和账号范围。
+- 后端三个包的定向单测通过：service 2.219s、admin handler 0.050s、adminaccess 0.008s。缓存定向 race 通过（3.173s），`go build ./...` 通过。
+- 前端 13 项相关测试、翻译键完整性、`vue-tsc -b`、生产构建和变更文件定向 ESLint 通过。构建仍有已有 Browserslist 数据及 chunk 大小提示。
+- 未改数据库结构；仅使用模拟上游，未部署、未调用真实模型、未运行远端 CI。
+
+Forced tiers now reuse stale cached declarations while refreshing in the background. Account tiers are read from the raw upstream catalog through a scoped, read-only endpoint. Targeted backend tests and race checks, backend compilation, 13 frontend tests, locale checks, type checking, production build and targeted lint passed. The existing five-minute shared-cache eviction policy is unchanged. No production calls or deployment were performed.
+
+```sh
+# backend
+export GOEXPERIMENT=greenteagc,jsonv2
+go test -tags unit ./internal/service ./internal/handler/admin ./internal/pkg/adminaccess -run '^(TestForcedServiceTier.*|TestFetchCodexModelsManifestAPIKey(SharedRefreshSurvivesCallerCancellation|ConcurrentRequestsShareRefresh|ServesStaleWhileRefreshing|RevalidatesStaleETag)|TestFetchCodexModelsManifestOAuth(StaleServesOldValueAndRefreshesInBackground|OverdueSynchronousRefreshAndFailure)|TestOpenAIFreeServiceTierPolicyIndependentFlags|TestOpenAIRecordUsageFreeAccelerationUsesBusinessAccount|TestParseAccountModelServiceTiers|TestAccountModelServiceTiersUsesRawCachedCatalog|TestAccountHandlerModelServiceTiers|TestScopedAdminModelServiceTiersChecksAccountScope|TestModelServiceTiersRequiresAccountReadGrant)$' -count=1
+go test -race -tags unit ./internal/service -run '^(TestForcedServiceTierGroupRevalidatesStaleCatalog|TestForcedServiceTierHotCacheSharesIndexWithoutBody|TestForcedServiceTierColdQueriesShareRefreshAndBoundWait|TestAccountModelServiceTiersUsesRawCachedCatalog)$' -count=1
+go build ./...
+
+# frontend
+pnpm exec vitest run src/components/admin/account/__tests__/AccountModelServiceTiersModal.spec.ts src/views/admin/__tests__/AccountsView.dailyFixedRoots.spec.ts
+pnpm run build
+```
