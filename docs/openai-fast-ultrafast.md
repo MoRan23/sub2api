@@ -10,6 +10,12 @@ OpenAI 和 Composite 分组支持强制 Fast、强制 Ultrafast、免费 Fast、
 - 影子账号使用自己的业务设置；凭据来源只提供认证与能力。非 OpenAI 路由不受影响。
 - 设置保存后影响新请求；既有 WebSocket 会话沿用设置快照，重连后更新。每一轮仍读取当前缓存中的能力声明。
 
+## 分组选号
+
+强制 Ultrafast 分组优先在真实缓存目录声明支持最终映射模型 UF 的账号中，沿用账号优先级、负载、健康及并发规则选号。普通会话绑定到非 UF 账号时也会重新择优；UF 账号满载或不可用时回退普通池，双方都满载时优先在 UF 池排队。临时容量回退保留原 UF 会话绑定。
+
+不可迁移的 `previous_response_id` 续链及 Guardian 亲和保持原规则。账号显式强制 Fast 仍优先于分组设置。能力未知的账号不排在已确认支持的账号前；调度只读取缓存，缺失目录在后台补齐，每个网关最多同时 4 个查询、每次最多 2 秒、同一来源失败后至少间隔 30 秒。影子账号尚不参与 UF 优先排序，选中后的能力及档位处理保持原规则。
+
 ## 出站策略与真实能力
 
 Fast 写入 `service_tier="priority"`，Ultrafast 写入 `service_tier="ultrafast"`。强制 Ultrafast 需要所选账号的原始上游目录对最终映射模型明确声明 `service_tiers[].id == "ultrafast"`。OAuth 按真实授权槽位查询；API Key 和 Engine 使用各自上游。

@@ -1331,7 +1331,7 @@ export default {
         forceUltrafast: 'Force Ultrafast',
         hint: 'Force options are mutually exclusive. Account overrides take precedence over the group. Global Fast/Flex and OAuth Guardian rules still apply last. Saving affects new requests; existing WebSocket sessions must reconnect.',
         accountHint: 'Applies to the selected OpenAI business account, including API Key, Codex-Engine and shadow accounts. Account overrides take precedence over the group; disabling both follows the group or client. Global policy and OAuth Guardian rules still apply. Existing WebSocket sessions must reconnect.',
-        ultrafastHint: 'Uses Ultrafast when the account’s real upstream catalog declares support for the final model; otherwise selects Fast (priority). No separate Force Fast setting is needed. Cached capabilities remain in use during refresh; without a usable catalog, the client tier is retained.',
+        ultrafastHint: 'When enabled for a group, prefers available accounts supporting Ultrafast for the final model, with fallback when they are busy or unavailable. A selected account without declared support uses Fast (priority); no separate Force Fast setting is needed. Cached capabilities remain in use during refresh; without a usable catalog, the client tier is retained.',
         free: 'Free Fast',
         freeHint: 'Enabled by either the account or group: Fast still uses priority, while customers pay the equivalent Standard price. Upstream and account costs remain unchanged.',
         freeUltrafast: 'Free Ultrafast',

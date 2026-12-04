@@ -1777,7 +1777,8 @@ type openAIModelsRequest struct {
 	auxiliary          bool
 	// Capability consumers share the same source cache, returning its immutable
 	// index instead of cloning the potentially large manifest body.
-	capabilityOnly bool
+	capabilityOnly         bool
+	serviceTierSnapshotKey *openAIServiceTierSnapshotKey
 	// Directory-wide source failover has one budget, including detached refreshes.
 	refreshDeadline time.Time
 }
@@ -1805,7 +1806,9 @@ type openAIModelsCache struct {
 	// Real responses need distinct ordering even on clocks whose resolution is
 	// coarser than two back-to-back catalog fetches. Cache reads reuse their
 	// original observation and never advance this clock.
-	lastObservedAt time.Time
+	lastObservedAt        time.Time
+	serviceTierSnapshots  map[openAIServiceTierSnapshotKey]openAIServiceTierSnapshot
+	serviceTierWarmActive int
 }
 
 func (c *openAIModelsCache) nextObservationTime(now time.Time) time.Time {
@@ -2016,6 +2019,9 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 		capabilityOnly:      capabilityOnly,
 		refreshDeadline:     officialCatalogRefreshDeadline(ctx),
 	}
+	if key, ok := openAIServiceTierSnapshotIdentity(account, credAccount.OpenAIOAuthCredentialOS); ok {
+		request.serviceTierSnapshotKey = &key
+	}
 	if capabilityOnly {
 		if deadline, ok := ctx.Deadline(); ok && (request.refreshDeadline.IsZero() || deadline.Before(request.refreshDeadline)) {
 			request.refreshDeadline = deadline
@@ -2139,6 +2145,9 @@ func (s *OpenAIGatewayService) fetchCachedOpenAIModels(ctx context.Context, requ
 	}
 	cacheKey := buildOpenAIModelsCacheKey(request)
 	manifest, state := s.openAIModelsCache.get(cacheKey, time.Now())
+	if state != openAIModelsCacheMiss {
+		s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
+	}
 	if state == openAIModelsCacheFresh {
 		return respond(manifest), nil
 	}
@@ -2157,6 +2166,7 @@ func (s *OpenAIGatewayService) fetchCachedOpenAIModels(ctx context.Context, requ
 		if !ok || manifest == nil {
 			return nil, infraerrors.New(http.StatusInternalServerError, "OPENAI_CODEX_MODELS_REQUEST_FAILED", "invalid shared Codex models manifest result")
 		}
+		s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 		return respond(manifest), nil
 	}
 }
@@ -2190,6 +2200,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 				cached.observedAt = s.openAIModelsCache.nextObservationTime(time.Now())
 			}
 			s.openAIModelsCache.set(cacheKey, cached, time.Now())
+			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 			return cached, nil
 		}
 		if !manifest.NotModified {
@@ -2197,6 +2208,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 			manifest.sourceIdentity = cacheKey
 			manifest.sourceContentVersion = codexModelsManifestBodyETag(manifest.upstreamSourceBody)
 			s.openAIModelsCache.set(cacheKey, manifest, time.Now())
+			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 		}
 		return manifest, nil
 	})

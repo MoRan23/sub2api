@@ -983,7 +983,8 @@ func (s *OpenAIGatewayService) selectAccountForModelWithExclusionsStickyHit(ctx 
 	// 4. 设置粘性会话绑定（利润门下推迟到 handler 终检通过后再绑定，
 	// 终检否决的账号不得成为新的粘性目标；无门保持既有 eager 绑定与 TTL）
 	// Set sticky session binding (deferred until terminal admission under a profit gate)
-	if sessionHash != "" && !gatewayProfitControlGateActive(ctx) {
+	ultrafastProbe, _ := ctx.Value(openAIUltrafastPreferredPassContextKey{}).(bool)
+	if sessionHash != "" && !gatewayProfitControlGateActive(ctx) && !ultrafastProbe {
 		_ = s.setStickySessionAccountID(ctx, groupID, sessionHash, selected.ID, openaiStickySessionTTL)
 	}
 
@@ -1217,6 +1218,10 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		result, err := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency)
 		if err == nil && result != nil && result.Acquired {
 			selection, selectErr := s.newAcquiredSelectionResult(ctx, account, result.ReleaseFunc)
+			ultrafastProbe, _ := ctx.Value(openAIUltrafastPreferredPassContextKey{}).(bool)
+			if selectErr == nil && ultrafastProbe && !stickyHit && sessionHash != "" {
+				_ = s.bindOpenAIStickySessionDuringSelection(ctx, groupID, sessionHash, account.ID)
+			}
 			return markStickySessionHit(selection, stickyHit), selectErr
 		}
 		if stickyAccountID > 0 && stickyAccountID == account.ID && s.concurrencyService != nil {
@@ -1549,6 +1554,10 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 
 func (s *OpenAIGatewayService) listSchedulableAccounts(ctx context.Context, groupID *int64, platform string) (CandidateSet, error) {
 	platform = NormalizeOpenAICompatiblePlatform(platform)
+	if cached, ok := ctx.Value(openAIUltrafastCandidatesContextKey{}).(openAIUltrafastCandidates); ok &&
+		platform == PlatformOpenAI && cached.groupID == derefGroupID(groupID) {
+		return cached.accounts, nil
+	}
 	if s.schedulerSnapshot != nil {
 		accounts, _, err := s.schedulerSnapshot.ListSchedulableCandidates(ctx, groupID, platform, false)
 		if err != nil {

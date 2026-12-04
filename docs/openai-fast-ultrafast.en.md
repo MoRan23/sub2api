@@ -8,6 +8,12 @@ Account force settings take precedence over the group, then the client. Force Fa
 
 Saving affects new requests. Existing WebSocket sessions retain their settings until reconnection; each turn reads the currently cached capability declarations.
 
+## Group scheduling
+
+Forced-Ultrafast groups first select among accounts whose real cached catalog declares UF for the final mapped model, preserving normal priority, load, health and concurrency rules within that pool. A non-UF session binding yields to an available UF account. Busy or unavailable UF capacity falls back to the regular pool; when both pools are busy, UF receives queue preference. Temporary capacity spillover preserves the original UF binding.
+
+Unmovable `previous_response_id` chains and Guardian affinity keep their existing ownership. An explicit account Force Fast setting still overrides the group. Unknown capabilities receive no UF preference. Scheduling reads only cached capabilities; missing catalogs warm in the background with at most four concurrent queries per gateway, a two-second deadline and a 30-second retry interval per source. Shadow accounts do not participate in UF preference; their existing post-selection tier handling is unchanged.
+
 ## Outbound behavior
 
 Fast selects `service_tier="priority"`. Forced Ultrafast selects `service_tier="ultrafast"` only when the selected account's raw upstream catalog explicitly declares `service_tiers[].id == "ultrafast"` for the final mapped model. OAuth uses its authorization slot; API Key and Engine use their own upstreams.

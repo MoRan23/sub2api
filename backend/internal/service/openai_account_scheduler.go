@@ -1020,6 +1020,9 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAICandidateLoadPlan(ctx context
 	}
 	plan.loadSkew = calcLoadSkewByMoments(loadRateSum, loadRateSumSquares, len(candidates))
 
+	// Try the remaining UF candidates within the existing probe budget before
+	// spilling into accounts that cannot provide the requested tier.
+	plan.includeOverflowFallback, _ = ctx.Value(openAIUltrafastPreferredPassContextKey{}).(bool)
 	weights := s.service.openAIWSSchedulerWeightsForRequest(ctx)
 	now := time.Now()
 	upstreamCostFactors := map[int64]float64(nil)
@@ -2303,7 +2306,14 @@ func (s *OpenAIGatewayService) selectAccountWithSchedulerBySize(
 		}
 	}
 	return selectOpenAIAccountByImageSizePasses(ctx, func(passCtx context.Context) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-		selection, decision, err := s.selectAccountWithSchedulerOnce(passCtx, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
+		selection, decision, err := s.selectOpenAIUltrafastPreferred(passCtx, OpenAIAccountScheduleRequest{
+			GroupID: groupID, Platform: platform, SessionHash: sessionHash,
+			PreviousResponseID: previousResponseID, PreviousResponseCanMove: previousResponseCanMove,
+			RequestedModel: requestedModel, RequiredImageCapability: requiredImageCapability,
+			RequireCompact: requireCompact, ExcludedIDs: excludedIDs,
+		}, func(tierCtx context.Context, tierExcluded map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+			return s.selectAccountWithSchedulerOnce(tierCtx, groupID, previousResponseID, sessionHash, requestedModel, tierExcluded, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
+		})
 		if err == nil && selection != nil && selection.Acquired && openAIImageSizeSpilloverPass(passCtx) {
 			s.bindOpenAIImageSizeSpilloverAccount(passCtx, groupID, sessionHash, initialStickyAccountID, selection)
 		}
@@ -2445,7 +2455,8 @@ func (s *OpenAIGatewayService) selectAccountWithSchedulerOnce(
 	}
 	platform = NormalizeOpenAICompatiblePlatform(platform)
 	decision := OpenAIAccountScheduleDecision{}
-	preserveStickyBinding := preserveOpenAIGuardianParentBinding(ctx, sessionHash) || openAIImageSizeSpilloverPass(ctx)
+	ultrafastSpillover, _ := ctx.Value(openAIUltrafastFallbackContextKey{}).(bool)
+	preserveStickyBinding := preserveOpenAIGuardianParentBinding(ctx, sessionHash) || openAIImageSizeSpilloverPass(ctx) || ultrafastSpillover
 	guardianParentAccountID := int64(0)
 	if strings.TrimSpace(previousResponseID) == "" {
 		guardianParentAccountID = s.resolveOpenAIGuardianParentAccountID(ctx, groupID)

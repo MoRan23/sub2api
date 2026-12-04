@@ -137,3 +137,54 @@ go build ./...
 pnpm exec vitest run src/components/admin/account/__tests__/AccountModelServiceTiersModal.spec.ts src/views/admin/__tests__/AccountsView.dailyFixedRoots.spec.ts
 pnpm run build
 ```
+
+## 强制 UF 优先选号 / Prefer UF-capable accounts (2026-12-04)
+
+基线 / Baseline: `24d4aa1f8`。Go 1.27.4，Linux/amd64 (WSL)，AMD Ryzen 7 9700X，`GOEXPERIMENT=greenteagc,jsonv2`。
+
+### 行为 / Behavior
+
+- 高级、旧批量、旧优先级调度共用优先池：缓存明确支持最终模型 UF 的账号优先于普通账号及普通粘性绑定；账号强制 Fast、资格检查及不可迁移续链保持原规则。
+- UF 满载后先尝试其余 UF；高级调度复用现有有界 overflow 探测，旧优先级最多尝试 64 个候选。完整负载扫描后不逐账号重扫整个池。普通池可用则回退，双方满载则返回 UF 等待计划。
+- 容量回退保留原 UF 会话绑定，包含 WS handler 后续绑定路径。候选列表在两次选择间共享，最终健康、权限及数据库复核保持原逻辑。
+- 能力快照共享真实目录索引；无请求正文或目录正文复制。凭据、OS、授权、端点、代理和请求头隔离。冷目录后台补齐限 4 并发、2 秒超时、30 秒退避；辅助目录错误不处罚账号。
+
+Advanced and legacy scheduling prefer confirmed UF-capable accounts before ordinary sticky affinity, with capacity fallback and UF queue preference. Nonmovable response chains and Guardian affinity retain ownership. Cold catalog discovery is bounded and detached from request latency. Account eligibility and final checks remain authoritative.
+
+### 验证 / Validation
+
+- 调度、快照、档位策略、目录并发及原有调度回归：162 项顶层测试、312 项含子测试通过（2.520s）；相关 race 通过（3.711s），`go build ./...` 通过。包含真实 OAuth 目录到调度快照的本地 HTTP 集成、普通与 UF 粘性、映射、满载回退、原 UF 绑定保留、整池扫描次数及旧优先级 64 次探测上限。
+- 前端仅两条提示文案变更：相关 Vitest 三个文件共 9 项及定向 ESLint 通过。
+- 两个既有失败：`TestFetchCodexModelsManifestOAuth401OnlyCoolsSelectedAuthorization`、`TestFetchCodexModelsManifestOAuth401TokenRevokedOnlyDisablesSelectedAuthorization`，均提示 OAuth 状态仓库未配置；用 Go overlay 恢复三个被改动的生产文件并移除新增实现后，在基线 `24d4aa1f8` 复现相同断言失败。未修改这些用例，单列后其余回归通过。
+- 未改数据库或生产配置，未调用真实模型、未部署；不运行全仓库测试。远端 CI 已由用户关闭，未启用或触发。
+
+### 性能 / Performance
+
+同一套 8 账号 fixture，基线与修改后交替运行三轮，每项 500 ms，`GOMAXPROCS=2`，下表为中位数。基线二进制使用 HEAD 的三个原始生产文件，新增生产文件用空 package overlay 移除；两版共用相同基准测试。仅模拟目录和并发服务，不含网络耗时。
+
+| 场景 | 基线 ns/op | 修改后 ns/op | 基线 B/op / allocs | 修改后 B/op / allocs |
+| --- | ---: | ---: | ---: | ---: |
+| 普通分组，可用 | 15721 | 16148 | 14879 / 72 | 14879 / 72 |
+| 强制 UF，有空位 | 15507 | 14078 | 14880 / 72 | 13992 / 50 |
+| 普通分组，全忙 | 17343 | 16828 | 17272 / 95 | 17272 / 95 |
+| 强制 UF，全忙 | 17126 | 29472 | 17272 / 95 | 22832 / 197 |
+| 强制 UF，UF 忙、普通可用 | 15884 | 28345 | 14880 / 72 | 22208 / 184 |
+
+普通分组无新增分配。满载 fixture 故意让负载快照显示空闲、实际抢槽失败，覆盖过时负载；新规则必须先检查 UF 池，而旧规则直接选普通账号，因此这两行增加实际容量检查，不能视为同等选号行为的提速对比。测试另外断言批量路径只执行 UF 初始负载查询、原有 fresh retry、普通池查询各一次，避免平方级重复扫描。
+
+单账号热能力查询三轮中位数 269.2 ns/op，100 账号轮转 316.7 ns/op，均 0 B/op、0 allocs/op（短 API Key fixture）。三轮数据仅用于本地回归观测，不作统计显著性结论。
+
+Ordinary requests retain the same allocation counts. Busy forced-UF requests perform additional capacity checks because selection semantics changed; the regression test prevents repeated full-pool scans. Cached capability lookups allocate no heap memory in the short-key fixture. These are local synthetic measurements, not production load tests.
+
+```sh
+# backend
+export GOEXPERIMENT=greenteagc,jsonv2
+go test ./internal/service -run '^Test(UltrafastScheduling|ServiceTierSnapshot|ForcedServiceTier|OpenAIAccountScheduler|OpenAIScheduler|OpenAIGatewayService_(SelectAccount|OpenAIAdvancedScheduler)|FetchCodexModelsManifest|Models.*Authorization)' -skip '^TestFetchCodexModelsManifestOAuth401(OnlyCoolsSelectedAuthorization|TokenRevokedOnlyDisablesSelectedAuthorization)$' -count=1
+go test -race ./internal/service -run '^Test(UltrafastScheduling|ServiceTierSnapshot|ForcedServiceTier|FetchCodexModelsManifestAPIKeyConcurrentRequestsShareRefresh|FetchCodexModelsManifestAPIKeySharedRefreshSurvivesCallerCancellation|ModelsCapabilitiesAreIsolatedByOSAndAuthorization|ModelsBackgroundRefreshRejectsReboundAuthorization)' -count=1
+go build ./...
+GOMAXPROCS=2 go test ./internal/service -run '^$' -bench 'Benchmark(UltrafastSchedulingCachedCatalog|CachedOpenAIUltrafastCapability)$' -benchmem -benchtime=500ms -count=3
+
+# frontend
+pnpm exec vitest run src/components/account/__tests__/openaiServiceTierSettings.spec.ts src/i18n/__tests__/openaiFastPolicyLocales.spec.ts src/i18n/__tests__/localeKeyCompleteness.spec.ts
+pnpm exec eslint src/i18n/locales/zh/admin/overview.ts src/i18n/locales/en/admin/overview.ts
+```
