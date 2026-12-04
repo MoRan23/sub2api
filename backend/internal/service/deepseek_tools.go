@@ -7,12 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -28,48 +25,6 @@ type DeepSeekToolResponse struct {
 	CallID     string
 	Duration   time.Duration
 	Billable   bool
-}
-
-func ValidateDeepSeekToolRequest(operation string, body []byte) error {
-	switch operation {
-	case "search":
-		var request struct {
-			Query            string  `json:"query"`
-			Count            *int    `json:"count"`
-			OriginalQuestion *string `json:"ori_question"`
-			Localization     string  `json:"localization"`
-			NeedContent      bool    `json:"need_content"`
-		}
-		if err := json.Unmarshal(body, &request); err != nil {
-			return errors.New("invalid Search request JSON")
-		}
-		if strings.TrimSpace(request.Query) == "" || utf8.RuneCountInString(request.Query) > 128 {
-			return errors.New("query must contain 1 to 128 characters")
-		}
-		if request.Count != nil && (*request.Count < 1 || *request.Count > 50) {
-			return errors.New("count must be between 1 and 50")
-		}
-		if request.OriginalQuestion != nil && (strings.TrimSpace(*request.OriginalQuestion) == "" || utf8.RuneCountInString(*request.OriginalQuestion) > 128) {
-			return errors.New("ori_question must contain 1 to 128 characters")
-		}
-		if request.Localization != "" && net.ParseIP(request.Localization) == nil {
-			return errors.New("localization must be an IP address")
-		}
-		return nil
-	case "fetch":
-		var request struct {
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(body, &request); err != nil {
-			return errors.New("invalid Fetch request JSON")
-		}
-		parsed, err := url.Parse(request.URL)
-		if err != nil || len(request.URL) > 8192 || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
-			return errors.New("url must be an HTTP(S) URL without user information, at most 8192 bytes")
-		}
-		return nil
-	}
-	return errors.New("unsupported DeepSeek tool operation")
 }
 
 func deepSeekToolResponseBillable(operation string, body []byte) (bool, error) {

@@ -61,10 +61,10 @@ func deepSeekHandlerResponse(status int, body string) *http.Response {
 func TestDeepSeekToolsRawNoModelAndAtomicUsage(t *testing.T) {
 	for _, operation := range []string{"search", "fetch"} {
 		t.Run(operation, func(t *testing.T) {
-			body := `{"query":"query","count":1}`
+			body := `{ "query": "query", "count": 200, "localization": "US", "future_option": {"enabled": true} }`
 			response := `{"results":[{"url":"https://example.com","title":"Title","snippet":"text"}],"provider_extra":true}`
 			if operation == "fetch" {
-				body = `{"url":"https://example.com"}`
+				body = `{ "url": "https://user:pass@example.com", "future_option": {"enabled": true} }`
 				response = `{"content":"page content","url":"https://example.com","provider_extra":true}`
 			}
 			upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(200, response))
@@ -81,7 +81,7 @@ func TestDeepSeekToolsRawNoModelAndAtomicUsage(t *testing.T) {
 			urls, ids, bodies := upstream.snapshot()
 			require.Equal(t, []string{"https://api.deepseek.com/v1/tools/" + operation}, urls)
 			require.Equal(t, []int64{1}, ids)
-			require.JSONEq(t, body, string(bodies[0]))
+			require.Equal(t, body, string(bodies[0]))
 			require.False(t, gjson.GetBytes(bodies[0], "model").Exists())
 			require.Len(t, records.logs, 1)
 			row := <-records.logs
@@ -89,6 +89,35 @@ func TestDeepSeekToolsRawNoModelAndAtomicUsage(t *testing.T) {
 			require.Equal(t, 5.0, row.DeepSeekToolUsage.PricePer1K)
 			require.Equal(t, 0.0025, row.ActualCost)
 			require.Equal(t, key.Group.ID, *row.GroupID)
+		})
+	}
+}
+
+func TestDeepSeekToolsUpstreamParameterErrorPreservesBodyAndDoesNotBill(t *testing.T) {
+	for _, tc := range []struct {
+		operation string
+		body      string
+	}{
+		{"search", `{ "query": ` + strconv.Quote(strings.Repeat("汉", 256)) + `, "count": 200, "localization": "US", "future_option": [1, 2] }`},
+		{"fetch", `{ "url": "/provider-specific-target", "future_option": [1, 2] }`},
+	} {
+		t.Run(tc.operation, func(t *testing.T) {
+			response := `{ "error": {"message": "provider rejected parameter", "type": "invalid_request_error"} }`
+			upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusBadRequest, response))
+			h, records, _, _ := newDeepSeekToolHandlerFixture(t, upstream)
+			c, recorder := newAstraProFailoverContext(t, tc.body)
+			key, _ := middleware.GetAPIKeyFromContext(c)
+			key.UserID = key.User.ID
+			key.Group.Platform = service.PlatformDeepseek
+			c.Request.URL.Path = "/v1/tools/" + tc.operation
+			h.deepSeekTool(c, tc.operation)
+			require.Equal(t, http.StatusBadRequest, recorder.Code)
+			require.Equal(t, response, recorder.Body.String())
+			urls, _, bodies := upstream.snapshot()
+			require.Equal(t, []string{"https://api.deepseek.com/v1/tools/" + tc.operation}, urls)
+			require.Len(t, bodies, 1)
+			require.Equal(t, tc.body, string(bodies[0]))
+			require.Empty(t, records.logs)
 		})
 	}
 }
@@ -127,7 +156,7 @@ func TestDeepSeekAlphaPartialSuccessDoesNotReplayBatch(t *testing.T) {
 	require.Len(t, records.logs, 1)
 }
 
-func TestDeepSeekAlphaCodexDirectCallerSettings(t *testing.T) {
+func TestDeepSeekAlphaCompatibilitySettingsForwardAndBill(t *testing.T) {
 	for _, tc := range []struct {
 		operation string
 		commands  string
@@ -150,12 +179,16 @@ func TestDeepSeekAlphaCodexDirectCallerSettings(t *testing.T) {
 			output:    "page content",
 		},
 	} {
-		for _, callers := range []string{`["direct"]`, `["shell","direct","code_interpreter"]`} {
-			t.Run(tc.operation+callers, func(t *testing.T) {
+		for _, settings := range []string{
+			`{"allowed_callers":["direct"],"external_web_access":true,"search_context_size":"low"}`,
+			`{"allowed_callers":["shell","future_caller"],"user_location":{"country":"US"},"future_metadata":{"locale":"en-US"}}`,
+			`{"allowed_callers":"future_caller","search_context_size":"future_size"}`,
+		} {
+			t.Run(tc.operation+settings, func(t *testing.T) {
 				upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusOK, tc.response))
 				h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
 				require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"deepseek-flash-cyber":"deepseek-flash-cyber"}}`), &account.Credentials))
-				c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"allowed_callers":`+callers+`,"external_web_access":true,"search_context_size":"low"},"commands":`+tc.commands+`}`)
+				c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":`+settings+`,"commands":`+tc.commands+`}`)
 				key, _ := middleware.GetAPIKeyFromContext(c)
 				key.UserID = key.User.ID
 				key.Group.Platform = service.PlatformDeepseek
@@ -169,8 +202,7 @@ func TestDeepSeekAlphaCodexDirectCallerSettings(t *testing.T) {
 				require.Equal(t, []string{"https://api.deepseek.com/v1/tools/" + tc.operation}, urls)
 				require.Equal(t, []int64{1}, ids)
 				require.Len(t, bodies, 1)
-				require.JSONEq(t, tc.payload, string(bodies[0]))
-				require.False(t, gjson.GetBytes(bodies[0], "settings").Exists())
+				require.JSONEq(t, strings.TrimSuffix(tc.payload, "}")+`,"settings":`+settings+`}`, string(bodies[0]))
 				require.Len(t, records.logs, 1)
 				row := <-records.logs
 				require.Equal(t, tc.operation, row.DeepSeekToolUsage.Operation)
@@ -181,12 +213,12 @@ func TestDeepSeekAlphaCodexDirectCallerSettings(t *testing.T) {
 	}
 }
 
-func TestDeepSeekAlphaRejectsUnsupportedCallersBeforeForwardAndBilling(t *testing.T) {
-	for _, callers := range []string{`[]`, `["shell"]`, `["direct","unknown"]`, `"direct"`} {
-		t.Run(callers, func(t *testing.T) {
+func TestDeepSeekAlphaDisabledWebAccessDoesNotForwardOrBill(t *testing.T) {
+	for _, access := range []string{`false`, `"cached"`, `"indexed"`} {
+		t.Run(access, func(t *testing.T) {
 			upstream := newAstraProCapturedUpstream()
 			h, records, _, _ := newDeepSeekToolHandlerFixture(t, upstream)
-			c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"allowed_callers":`+callers+`,"external_web_access":true},"commands":{"search_query":[{"q":"example"}]}}`)
+			c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"user_location":{"country":"US"},"allowed_callers":["direct"],"external_web_access":`+access+`},"commands":{"search_query":[{"q":"example"}]}}`)
 			key, _ := middleware.GetAPIKeyFromContext(c)
 			key.UserID = key.User.ID
 			key.Group.Platform = service.PlatformDeepseek
@@ -199,6 +231,55 @@ func TestDeepSeekAlphaRejectsUnsupportedCallersBeforeForwardAndBilling(t *testin
 			require.Empty(t, records.logs)
 		})
 	}
+}
+
+func TestDeepSeekAlphaDefersProviderParameterValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, operation, commands, payload, response string
+	}{
+		{"empty query", "search", `{"search_query":[{"q":""}]}`, `{"query":"","count":10}`, `{"results":[]}`},
+		{"long query", "search", `{"search_query":[{"q":` + strconv.Quote(strings.Repeat("汉", 256)) + `}]}`, `{"query":` + strconv.Quote(strings.Repeat("汉", 256)) + `,"count":10}`, `{"results":[]}`},
+		{"long URL", "fetch", `{"open":[{"ref_id":"https://example.com/` + strings.Repeat("a", 8192) + `"}]}`, `{"url":"https://example.com/` + strings.Repeat("a", 8192) + `"}`, `{"content":""}`},
+		{"URL user info", "fetch", `{"open":[{"ref_id":"https://user:pass@example.com"}]}`, `{"url":"https://user:pass@example.com"}`, `{"content":""}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusOK, tc.response))
+			h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
+			require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"deepseek-flash-cyber":"deepseek-flash-cyber"}}`), &account.Credentials))
+			c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","commands":`+tc.commands+`}`)
+			key, _ := middleware.GetAPIKeyFromContext(c)
+			key.UserID = key.User.ID
+			key.Group.Platform = service.PlatformDeepseek
+			c.Request.URL.Path = "/v1/alpha/search"
+			h.AlphaSearch(c)
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+			urls, _, bodies := upstream.snapshot()
+			require.Equal(t, []string{"https://api.deepseek.com/v1/tools/" + tc.operation}, urls)
+			require.Len(t, bodies, 1)
+			require.JSONEq(t, tc.payload, string(bodies[0]))
+			require.Empty(t, records.logs)
+		})
+	}
+}
+
+func TestDeepSeekAlphaUpstreamSettingsRejectionDoesNotBill(t *testing.T) {
+	upstream := newAstraProCapturedUpstream(deepSeekHandlerResponse(http.StatusBadRequest, `{"error":{"message":"unsupported settings.user_location"}}`))
+	h, records, account, _ := newDeepSeekToolHandlerFixture(t, upstream)
+	require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"deepseek-flash-cyber":"deepseek-flash-cyber"}}`), &account.Credentials))
+	c, recorder := newAstraProFailoverContext(t, `{"model":"deepseek-flash-cyber","id":"session-test","settings":{"user_location":{"country":"US"}},"future_root":true,"commands":{"search_query":[{"q":"example","future_command":true}]}}`)
+	key, _ := middleware.GetAPIKeyFromContext(c)
+	key.UserID = key.User.ID
+	key.Group.Platform = service.PlatformDeepseek
+	c.Request.URL.Path = "/v1/alpha/search"
+	h.AlphaSearch(c)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, gjson.Get(recorder.Body.String(), "output").String(), "Search operation failed")
+	require.Zero(t, gjson.Get(recorder.Body.String(), "results.#").Int())
+	urls, _, bodies := upstream.snapshot()
+	require.Equal(t, []string{"https://api.deepseek.com/v1/tools/search"}, urls)
+	require.Len(t, bodies, 1)
+	require.JSONEq(t, `{"query":"example","count":10,"settings":{"user_location":{"country":"US"}},"future_root":true,"future_command":true}`, string(bodies[0]))
+	require.Empty(t, records.logs)
 }
 
 type deepSeekCancelAtEOF struct {

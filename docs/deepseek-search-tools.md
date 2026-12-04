@@ -53,8 +53,8 @@ Content-Type: application/json
 
 请求与成功响应采用官方原始 JSON，无额外 `code/data` 包装：Search 返回含 `results` 数组的对象，Fetch 返回含 `title`、`content` 的对象，其余上游字段保留。[Search API](https://api-docs.deepseek.com/zh-cn/api/search/)和 [Fetch API](https://api-docs.deepseek.com/zh-cn/api/fetch/)是字段定义来源。
 
-- Search：`query` 为 1–128 个 Unicode 字符且不全为空白；`count` 为 1–50。可传 `ori_question`、`localization` 和 `need_content`。
-- Fetch：`url` 必须为带主机名的 HTTP(S) 地址，不含用户名密码，最多 8192 字节。目标 URL 作为参数交给 DeepSeek，Sub2API 不直接抓取网页。
+- Search／Fetch 请求正文原文透传，包括新增字段；参数格式、取值和长度由上游校验，上游错误状态与正文原样返回。
+- Fetch 的目标 URL 作为参数交给 DeepSeek，Sub2API 不直接抓取网页。
 - 沿用 Key、用户、订阅、分组权限、请求限制、并发和额度校验。参数错误不重试；网络、限流和服务故障执行现有有界重试。成功空结果直接返回。
 
 ## Codex Alpha Search
@@ -73,18 +73,18 @@ Content-Type: application/json
 }
 ```
 
-兼容 Codex 默认的 `settings.allowed_callers: ["direct"]`。该限制由 Sub2 的直接调用路径校验，不转发到 DeepSeek；显式列表须包含 `direct`，且只能使用 `direct`、`shell`、`code_interpreter` 三个已知值。空列表或不允许直接调用的列表在产生搜索费用前拒绝。
+Alpha 命令转换为 DeepSeek Search／Fetch 请求时，完整保留原始 `settings` 对象，包括 `user_location`、`allowed_callers` 和新增字段，由上游决定是否接受。根级扩展字段和各操作的附加字段也继续透传；同名选项以操作字段优先，`settings` 始终使用根级原对象。仅移除本地已消费的会话、模型、输出预算、命令容器及行号／查找文本／链接编号，必要字段转换为 `query` 或 `url`。`count` 仅缺省时补 10，显式 `0` 或 `null` 保留。已知的 `search_context_size` 和 `commands.response_length` 控制输出长度，未知值使用默认长度。显式 `external_web_access: false`、`cached` 或 `indexed` 仍会提示改用 live，不擅自联网。
 
 | 命令 | 实际操作 |
 | --- | --- |
-| 每条 `search_query` | 一次 Search，默认获取 10 条结果 |
+| 每条 `search_query` | 一次 Search，未指定 `count` 时使用 10 |
 | `open` URL 或历史引用 | Fetch，生成带行号的正文片段 |
 | `find` | Fetch 后查找 `pattern`；未找到文本仍是成功 Fetch |
 | `click` | 解析历史页面的链接编号，再 Fetch |
 
 返回 `output` 文本和 `results`，包含唯一引用、标题、URL、摘要；页面输出含行号和编号链接。批次在执行前统一校验命令和引用，最多 16 项操作、4 项并发，同时受现有用户和账号并发限制。部分失败保留成功结果，不重放整个批次。
 
-查询级 `domains` 转为 `site:`／`-site:`，多个包含域名以 `OR` 组合；`recency` 转为 UTC 日期 `after:`。转换后仍须符合 128 字符上限，不截断。图片、截图、天气、金融等命令以及无法表达的设置明确拒绝。
+查询级 `domains` 转为 `site:`／`-site:`，多个包含域名以 `OR` 组合；`recency` 转为 UTC 日期 `after:`。查询不截断、不在平台限制上游查询长度，输入 URL 的上游参数规则也交给 DeepSeek 处理。转换所需的命令结构、域名表达式、日期范围和引用仍会校验；图片、截图、天气、金融等尚未接入的命令明确拒绝。
 
 Redis 引用按用户、Key、分组和会话 `id` 隔离，保留 30 分钟，每会话最多 256 个引用、每页最多 256 个编号链接，原子控制数量。只缓存 URL、标题及链接映射，不缓存正文；`open/find/click` 每次实际调用 Fetch。过期或跨范围引用报错，可改用原始 URL。
 

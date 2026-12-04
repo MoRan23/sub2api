@@ -77,26 +77,24 @@ func TestDeepSeekAlphaSearchReferencesAndOperations(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeepSeekAlphaReferenceNotFound)
 }
 
-func TestDeepSeekAlphaCallerSettings(t *testing.T) {
+func TestDeepSeekAlphaCompatibilitySettings(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		settings string
-		wantErr  bool
 	}{
-		{"Codex default", `{"allowed_callers":["direct"],"external_web_access":true,"search_context_size":"low"}`, false},
-		{"direct among known callers", `{"allowed_callers":["shell","direct","code_interpreter"]}`, false},
-		{"omitted", `{}`, false},
-		{"null", `{"allowed_callers":null}`, false},
-		{"empty", `{"allowed_callers":[]}`, true},
-		{"shell only", `{"allowed_callers":["shell"]}`, true},
-		{"code interpreter only", `{"allowed_callers":["code_interpreter"]}`, true},
-		{"unknown with direct", `{"allowed_callers":["direct","unknown"]}`, true},
-		{"null entry", `{"allowed_callers":["direct",null]}`, true},
-		{"number entry", `{"allowed_callers":["direct",1]}`, true},
-		{"string", `{"allowed_callers":"direct"}`, true},
-		{"object", `{"allowed_callers":{"direct":true}}`, true},
-		{"direct without live", `{"allowed_callers":["direct"],"external_web_access":false}`, true},
-		{"direct with unsupported restriction", `{"allowed_callers":["direct"],"filters":{"allowed_domains":["example.com"]}}`, true},
+		{"Codex default", `{"allowed_callers":["direct"],"external_web_access":true,"search_context_size":"low"}`},
+		{"direct among known callers", `{"allowed_callers":["shell","direct","code_interpreter"]}`},
+		{"omitted", `{}`},
+		{"null", `{"allowed_callers":null}`},
+		{"empty callers", `{"allowed_callers":[]}`},
+		{"shell only", `{"allowed_callers":["shell"]}`},
+		{"unknown caller", `{"allowed_callers":["direct","future_caller"]}`},
+		{"string caller", `{"allowed_callers":"direct"}`},
+		{"user location", `{"user_location":{"type":"approximate","country":"US","city":"New York"}}`},
+		{"unmapped filters", `{"filters":{"allowed_domains":["example.com"]}}`},
+		{"future metadata", `{"future_metadata":{"locale":"en-US","enabled":true}}`},
+		{"unknown context size", `{"search_context_size":"future_size"}`},
+		{"non-string context size", `{"search_context_size":{}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			adapter := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences())
@@ -109,15 +107,36 @@ func TestDeepSeekAlphaCallerSettings(t *testing.T) {
 					payload = body
 					return []byte(`{"results":[]}`), nil
 				})
-			if tc.wantErr {
-				require.Error(t, err)
-				require.Empty(t, operation, "invalid settings must not trigger a paid operation")
-				return
-			}
 			require.NoError(t, err)
 			require.NotNil(t, response)
 			require.Equal(t, "search", operation)
-			require.JSONEq(t, `{"query":"example","count":10}`, string(payload))
+			require.JSONEq(t, `{"query":"example","count":10,"settings":`+tc.settings+`}`, string(payload))
+		})
+	}
+}
+
+func TestDeepSeekAlphaOutputLengthPreferences(t *testing.T) {
+	for _, tc := range []struct {
+		name, settings, responseLength string
+		budget                         int
+	}{
+		{"default", `{}`, `null`, 24000},
+		{"low context", `{"search_context_size":"low"}`, `null`, 12000},
+		{"high context", `{"search_context_size":"high"}`, `null`, 48000},
+		{"unknown context", `{"search_context_size":"future"}`, `null`, 24000},
+		{"non-string context", `{"search_context_size":{}}`, `null`, 24000},
+		{"short response", `{}`, `"short"`, 12000},
+		{"medium overrides context", `{"search_context_size":"high"}`, `"medium"`, 24000},
+		{"long response", `{}`, `"long"`, 48000},
+		{"unknown response", `{}`, `"future"`, 24000},
+		{"non-string response", `{}`, `{}`, 24000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var request deepSeekAlphaRequest
+			require.NoError(t, json.Unmarshal([]byte(`{"settings":`+tc.settings+`,"commands":{"search_query":[{"q":"example"}],"response_length":`+tc.responseLength+`}}`), &request))
+			_, budget, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).prepare(context.Background(), DeepSeekAlphaScope{}, request)
+			require.NoError(t, err)
+			require.Equal(t, tc.budget, budget)
 		})
 	}
 }
@@ -125,11 +144,11 @@ func TestDeepSeekAlphaCallerSettings(t *testing.T) {
 func TestDeepSeekAlphaRejectsWholeBatchBeforeCalling(t *testing.T) {
 	cases := []string{
 		`{"search_query":[{"q":"ok"}],"weather":[{}]}`,
-		`{"search_query":[{"q":"ok"}],"open":[{"ref_id":"https://user:pass@example.com"}]}`,
 		`{"search_query":[{"q":"ok"}],"click":[{"ref_id":"unknown"}]}`,
 		`{"search_query":[{"q":"ok"}],"find":[{"ref_id":"https://example.com","pattern":""}]}`,
-		`{"search_query":[{"q":"` + strings.Repeat("汉", 129) + `"}]}`,
-		`{"search_query":[{"q":""}]}`,
+		`{"search_query":[{"q":42}]}`,
+		`{"search_query":[null]}`,
+		`{"open":[null]}`,
 		`{"search_query":[` + strings.TrimSuffix(strings.Repeat(`{"q":"ok"},`, 17), ",") + `]}`,
 	}
 	for _, commands := range cases {
@@ -142,7 +161,7 @@ func TestDeepSeekAlphaRejectsWholeBatchBeforeCalling(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
-	for _, settings := range []string{`{"external_web_access":false}`, `{"external_web_access":"cached"}`, `{"external_web_access":"indexed"}`, `{"user_location":{"country":"US"}}`, `{"filters":{"allowed_domains":["example.com"]}}`} {
+	for _, settings := range []string{`{"external_web_access":false}`, `{"external_web_access":"cached"}`, `{"external_web_access":"indexed"}`} {
 		_, err := NewDeepSeekAlphaAdapter(newDeepSeekAlphaMemoryReferences()).Execute(context.Background(), DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3}, []byte(`{"id":"s","model":"deepseek-flash","settings":`+settings+`,"commands":{"search_query":[{"q":"q"}]}}`), func(context.Context, string, []byte) ([]byte, error) {
 			t.Error("upstream must not run")
 			return nil, nil
@@ -156,10 +175,46 @@ func TestDeepSeekAlphaQueryFilters(t *testing.T) {
 	query, err := deepSeekAlphaQueryText(deepSeekAlphaQuery{Query: "test", Domains: []string{"example.com", "other.example", "-bad.example"}, Recency: &days}, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	require.Equal(t, "test -site:bad.example (site:example.com OR site:other.example) after:2026-11-23", query)
-	_, err = deepSeekAlphaQueryText(deepSeekAlphaQuery{Query: strings.Repeat("x", 125), Domains: []string{"example.com"}}, time.Now())
-	require.ErrorContains(t, err, "128")
+	query, err = deepSeekAlphaQueryText(deepSeekAlphaQuery{Query: strings.Repeat("x", 256), Domains: []string{"example.com"}}, time.Now())
+	require.NoError(t, err)
+	require.Equal(t, strings.Repeat("x", 256)+" site:example.com", query)
 	_, err = deepSeekAlphaQueryText(deepSeekAlphaQuery{Query: "test", Domains: []string{"example.com/x"}}, time.Now())
 	require.Error(t, err)
+}
+
+func TestDeepSeekAlphaPreservesForwardedFields(t *testing.T) {
+	for _, tc := range []struct {
+		name, commands, operation, expected string
+	}{
+		{"search options", `{"search_query":[{"q":"example","count":0,"domains":["example.com"],"overlap":"command","future_command":{"mode":"new"}}]}`, "search", `{"query":"example site:example.com","count":0,"domains":["example.com"],"overlap":"command","future_command":{"mode":"new"}}`},
+		{"null count", `{"search_query":[{"q":"","count":null}]}`, "search", `{"query":"","count":null,"overlap":"root"}`},
+		{"common count", `{"search_query":[{"q":"example"}]}`, "search", `{"query":"example","count":20,"overlap":"root"}`},
+		{"open options", `{"open":[{"ref_id":"https://example.com","lineno":4,"future_command":true}]}`, "fetch", `{"url":"https://example.com","count":20,"overlap":"root","future_command":true}`},
+		{"find options", `{"find":[{"ref_id":"page-ref","pattern":"needle","future_command":true}]}`, "fetch", `{"url":"https://example.com/page","count":20,"overlap":"root","future_command":true}`},
+		{"click options", `{"click":[{"ref_id":"page-ref","id":0,"future_command":true}]}`, "fetch", `{"url":"https://example.com/link","count":20,"overlap":"root","future_command":true}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newDeepSeekAlphaMemoryReferences()
+			scope := DeepSeekAlphaScope{UserID: 1, APIKeyID: 2, GroupID: 3, SessionID: "s"}
+			require.NoError(t, store.Put(context.Background(), scope, []DeepSeekAlphaReference{{ID: "page-ref", URL: "https://example.com/page", Links: []string{"https://example.com/link"}}}))
+			const settings = `{"user_location":{"country":"US"},"allowed_callers":["shell"],"future_setting":null}`
+			var calledOperation string
+			var payload []byte
+			_, err := NewDeepSeekAlphaAdapter(store).Execute(context.Background(), scope,
+				[]byte(`{"id":"s","model":"deepseek-flash-cyber","max_output_tokens":100,"count":20,"overlap":"root","future_root":{"enabled":true},"settings":`+settings+`,"commands":`+tc.commands+`}`),
+				func(_ context.Context, operation string, body []byte) ([]byte, error) {
+					calledOperation = operation
+					payload = body
+					if operation == "search" {
+						return []byte(`{"results":[]}`), nil
+					}
+					return []byte(`{"content":""}`), nil
+				})
+			require.NoError(t, err)
+			require.Equal(t, tc.operation, calledOperation)
+			require.JSONEq(t, strings.TrimSuffix(tc.expected, "}")+`,"future_root":{"enabled":true},"settings":`+settings+`}`, string(payload))
+		})
+	}
 }
 
 func TestDeepSeekAlphaConcurrencyPartialSuccessAndUniqueReferences(t *testing.T) {
@@ -214,6 +269,7 @@ func TestDeepSeekAlphaNumberLinksBoundAndRelativeURL(t *testing.T) {
 	require.Equal(t, "https://example.com/next", reference.Links[0])
 	require.Contains(t, output, "【255†next】")
 	require.Contains(t, output, "[bad](javascript:alert)")
+	require.Equal(t, input, deepSeekAlphaNumberLinks(input, "https://%", &DeepSeekAlphaReference{}))
 }
 
 func TestDeepSeekAlphaCanceledBeforeExecutionDoesNotCallUpstream(t *testing.T) {

@@ -18,52 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidateDeepSeekToolRequest(t *testing.T) {
-	tests := []struct {
-		name, operation, body string
-		valid                 bool
-	}{
-		{"search defaults", "search", `{"query":"hello"}`, true},
-		{"unicode limit", "search", `{"query":` + strconv.Quote(strings.Repeat("汉", 128)) + `}`, true},
-		{"all search fields", "search", `{"query":"hello","count":50,"ori_question":"question","localization":"2001:db8::1","need_content":true}`, true},
-		{"nullable question", "search", `{"query":"hello","ori_question":null}`, true},
-		{"unknown fields ignored", "search", `{"query":"hello","future_flag":42}`, true},
-		{"empty query", "search", `{"query":" \n "}`, false},
-		{"long query", "search", `{"query":` + strconv.Quote(strings.Repeat("汉", 129)) + `}`, false},
-		{"invalid count", "search", `{"query":"hello","count":0}`, false},
-		{"count too large", "search", `{"query":"hello","count":51}`, false},
-		{"fractional count", "search", `{"query":"hello","count":1.5}`, false},
-		{"wrong query type", "search", `{"query":5}`, false},
-		{"empty question", "search", `{"query":"hello","ori_question":" "}`, false},
-		{"long question", "search", `{"query":"hello","ori_question":` + strconv.Quote(strings.Repeat("x", 129)) + `}`, false},
-		{"localization must be IP", "search", `{"query":"hello","localization":"US"}`, false},
-		{"invalid need_content", "search", `{"query":"hello","need_content":"true"}`, false},
-		{"truncated JSON", "search", `{"query":"hello"`, false},
-		{"null body", "search", `null`, false},
-		{"fetch HTTPS", "fetch", `{"url":"https://example.com/page?x=1"}`, true},
-		{"fetch HTTP", "fetch", `{"url":"http://example.com"}`, true},
-		{"fetch localhost is data not local request", "fetch", `{"url":"http://127.0.0.1/test"}`, true},
-		{"fetch no credentials", "fetch", `{"url":"https://user:pass@example.com"}`, false},
-		{"fetch no empty user info", "fetch", `{"url":"https://@example.com"}`, false},
-		{"fetch no file URL", "fetch", `{"url":"file:///etc/passwd"}`, false},
-		{"fetch no relative URL", "fetch", `{"url":"/page"}`, false},
-		{"fetch no host", "fetch", `{"url":"https:///page"}`, false},
-		{"fetch wrong type", "fetch", `{"url":5}`, false},
-		{"fetch oversized", "fetch", `{"url":"https://example.com/` + strings.Repeat("a", 8192) + `"}`, false},
-		{"unknown operation", "delete", `{}`, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateDeepSeekToolRequest(tt.operation, []byte(tt.body))
-			if tt.valid {
-				require.NoError(t, err)
-				return
-			}
-			require.Error(t, err)
-		})
-	}
-}
-
 func TestDeepSeekToolResponseBillable(t *testing.T) {
 	tests := []struct {
 		name, operation, body string

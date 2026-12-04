@@ -55,10 +55,6 @@ func (h *OpenAIGatewayHandler) deepSeekTool(c *gin.Context, operation string) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Failed to read request body")
 		return
 	}
-	if err := service.ValidateDeepSeekToolRequest(operation, body); err != nil {
-		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
-		return
-	}
 	request, ok := h.prepareDeepSeekToolRequest(c, body, "")
 	if !ok {
 		return

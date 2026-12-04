@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,9 +88,10 @@ type deepSeekAlphaOperation struct {
 	url     string
 	line    uint64
 	pattern string
+	fields  map[string]json.RawMessage
 }
 
-// Execute validates the entire batch, including references, before making any
+// Execute prepares the entire batch, including references, before making any
 // billable calls. The callback owns scheduling and settlement of each operation.
 func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaScope, body []byte, call DeepSeekAlphaCall) (*DeepSeekAlphaResponse, error) {
 	var request deepSeekAlphaRequest
@@ -112,6 +112,13 @@ func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaS
 	if err != nil {
 		return nil, err
 	}
+	var commonFields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &commonFields); err != nil {
+		return nil, err
+	}
+	for _, key := range []string{"commands", "id", "model", "max_output_tokens"} {
+		delete(commonFields, key)
+	}
 	output := make([]DeepSeekAlphaResponse, len(operations))
 	semaphore := make(chan struct{}, 4)
 	var workers sync.WaitGroup
@@ -130,7 +137,7 @@ func (a *DeepSeekAlphaAdapter) Execute(ctx context.Context, scope DeepSeekAlphaS
 				output[index].Output = "Search operation cancelled."
 				return
 			}
-			result, err := a.executeOperation(ctx, scope, operation, budget/len(operations), call)
+			result, err := a.executeOperation(ctx, scope, operation, commonFields, budget/len(operations), call)
 			if err != nil {
 				output[index].Output = "Search operation failed. Retry this operation separately."
 				return
@@ -165,26 +172,14 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 		}
 		switch key {
 		case "external_web_access":
-			if string(value) != "true" && string(value) != `"live"` {
+			switch string(value) {
+			case "false", `"cached"`, `"indexed"`:
 				return nil, 0, errors.New("DeepSeek Alpha Search requires live web access; configure web_search = \"live\"")
-			}
-		case "allowed_callers":
-			var callers []string
-			if json.Unmarshal(value, &callers) != nil || !slices.Contains(callers, "direct") {
-				return nil, 0, errors.New("settings.allowed_callers must be an array that allows direct calls")
-			}
-			for _, caller := range callers {
-				switch caller {
-				case "direct", "shell", "code_interpreter":
-					continue
-				default:
-					return nil, 0, errors.New("invalid settings.allowed_callers value")
-				}
 			}
 		case "search_context_size":
 			var size string
-			if json.Unmarshal(value, &size) != nil || (size != "low" && size != "medium" && size != "high") {
-				return nil, 0, errors.New("invalid search_context_size")
+			if json.Unmarshal(value, &size) != nil {
+				continue
 			}
 			if size == "low" {
 				budget = 12000
@@ -192,8 +187,6 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 			if size == "high" {
 				budget = 48000
 			}
-		default:
-			return nil, 0, fmt.Errorf("DeepSeek Alpha Search does not support settings.%s", key)
 		}
 	}
 	operationCount := 0
@@ -214,7 +207,7 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 		case "response_length":
 			var length string
 			if json.Unmarshal(value, &length) != nil {
-				return nil, 0, errors.New("invalid response_length")
+				continue
 			}
 			switch length {
 			case "short":
@@ -223,8 +216,6 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 				budget = 24000
 			case "long":
 				budget = 48000
-			default:
-				return nil, 0, errors.New("invalid response_length")
 			}
 		default:
 			return nil, 0, fmt.Errorf("DeepSeek Alpha Search does not support command %s", key)
@@ -239,34 +230,52 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 		}
 	}
 	operations := make([]deepSeekAlphaOperation, 0)
-	var queries []deepSeekAlphaQuery
+	var queries []json.RawMessage
 	if raw := request.Commands["search_query"]; len(raw) > 0 {
 		if err := json.Unmarshal(raw, &queries); err != nil {
 			return nil, 0, errors.New("invalid search_query")
 		}
 	}
-	for _, query := range queries {
+	for _, raw := range queries {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) != nil || fields == nil {
+			return nil, 0, errors.New("invalid search_query")
+		}
+		var query deepSeekAlphaQuery
+		if json.Unmarshal(raw, &query) != nil {
+			return nil, 0, errors.New("invalid search_query")
+		}
 		text, err := deepSeekAlphaQueryText(query, time.Now().UTC())
 		if err != nil {
 			return nil, 0, err
 		}
-		operations = append(operations, deepSeekAlphaOperation{kind: "search", query: text})
+		delete(fields, "q")
+		fields["query"], _ = json.Marshal(text)
+		operations = append(operations, deepSeekAlphaOperation{kind: "search", query: text, fields: fields})
 	}
 	for _, kind := range []string{"open", "find", "click"} {
 		raw := request.Commands[kind]
 		if len(raw) == 0 {
 			continue
 		}
-		var entries []struct {
-			RefID   string  `json:"ref_id"`
-			Line    uint64  `json:"lineno"`
-			ID      *uint64 `json:"id"`
-			Pattern string  `json:"pattern"`
-		}
+		var entries []json.RawMessage
 		if json.Unmarshal(raw, &entries) != nil {
 			return nil, 0, fmt.Errorf("invalid %s command", kind)
 		}
-		for _, entry := range entries {
+		for _, raw := range entries {
+			var fields map[string]json.RawMessage
+			if json.Unmarshal(raw, &fields) != nil || fields == nil {
+				return nil, 0, fmt.Errorf("invalid %s command", kind)
+			}
+			var entry struct {
+				RefID   string  `json:"ref_id"`
+				Line    uint64  `json:"lineno"`
+				ID      *uint64 `json:"id"`
+				Pattern string  `json:"pattern"`
+			}
+			if json.Unmarshal(raw, &entry) != nil {
+				return nil, 0, fmt.Errorf("invalid %s command", kind)
+			}
 			if kind == "find" && (entry.Pattern == "" || len(entry.Pattern) > 4096) {
 				return nil, 0, errors.New("find requires a nonempty pattern of at most 4096 bytes")
 			}
@@ -293,10 +302,16 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 					target = ref.Links[*entry.ID]
 				}
 			}
-			if err := validateDeepSeekAlphaURL(target); err != nil {
-				return nil, 0, err
+			delete(fields, "ref_id")
+			delete(fields, "lineno")
+			if kind == "find" {
+				delete(fields, "pattern")
 			}
-			operations = append(operations, deepSeekAlphaOperation{kind: kind, url: target, line: entry.Line, pattern: entry.Pattern})
+			if kind == "click" {
+				delete(fields, "id")
+			}
+			fields["url"], _ = json.Marshal(target)
+			operations = append(operations, deepSeekAlphaOperation{kind: kind, url: target, line: entry.Line, pattern: entry.Pattern, fields: fields})
 		}
 	}
 	if len(operations) == 0 || len(operations) > deepSeekAlphaMaxOperations {
@@ -307,9 +322,6 @@ func (a *DeepSeekAlphaAdapter) prepare(ctx context.Context, scope DeepSeekAlphaS
 
 func deepSeekAlphaQueryText(query deepSeekAlphaQuery, now time.Time) (string, error) {
 	text := strings.TrimSpace(query.Query)
-	if text == "" {
-		return "", errors.New("search query must not be empty")
-	}
 	if len(query.Domains) > 16 {
 		return "", errors.New("at most 16 query domains are supported")
 	}
@@ -340,9 +352,6 @@ func deepSeekAlphaQueryText(query deepSeekAlphaQuery, now time.Time) (string, er
 		}
 		text += " after:" + now.AddDate(0, 0, -int(*query.Recency)).Format("2006-01-02")
 	}
-	if utf8.RuneCountInString(text) > 128 {
-		return "", errors.New("search query including domain and recency filters exceeds 128 characters")
-	}
 	return text, nil
 }
 
@@ -354,21 +363,34 @@ func validateDeepSeekAlphaURL(value string) error {
 	return nil
 }
 
-func (a *DeepSeekAlphaAdapter) executeOperation(ctx context.Context, scope DeepSeekAlphaScope, operation deepSeekAlphaOperation, budget int, call DeepSeekAlphaCall) (DeepSeekAlphaResponse, error) {
+func (a *DeepSeekAlphaAdapter) executeOperation(ctx context.Context, scope DeepSeekAlphaScope, operation deepSeekAlphaOperation, commonFields map[string]json.RawMessage, budget int, call DeepSeekAlphaCall) (DeepSeekAlphaResponse, error) {
+	fields := make(map[string]json.RawMessage, len(commonFields)+len(operation.fields)+1)
+	for key, value := range commonFields {
+		fields[key] = value
+	}
+	for key, value := range operation.fields {
+		fields[key] = value
+	}
+	// Each command overrides common options; the original Alpha settings remain intact.
+	if settings, exists := commonFields["settings"]; exists {
+		fields["settings"] = settings
+	}
 	if operation.kind == "search" {
-		payload, _ := json.Marshal(struct {
-			Query string `json:"query"`
-			Count int    `json:"count"`
-		}{operation.query, 10})
+		if _, exists := fields["count"]; !exists {
+			fields["count"] = json.RawMessage("10")
+		}
+	}
+	payload, err := json.Marshal(fields)
+	if err != nil {
+		return DeepSeekAlphaResponse{}, err
+	}
+	if operation.kind == "search" {
 		raw, err := call(ctx, "search", payload)
 		if err != nil {
 			return DeepSeekAlphaResponse{}, err
 		}
 		return a.searchResult(ctx, scope, raw, budget)
 	}
-	payload, _ := json.Marshal(struct {
-		URL string `json:"url"`
-	}{operation.url})
 	raw, err := call(ctx, "fetch", payload)
 	if err != nil {
 		return DeepSeekAlphaResponse{}, err
@@ -458,7 +480,10 @@ func newDeepSeekAlphaReferenceID(kind string) string {
 var deepSeekAlphaMarkdownLink = regexp.MustCompile(`\[([^\]\n]{0,1000})\]\(([^\s)]+)(?:\s+"[^"]*")?\)`)
 
 func deepSeekAlphaNumberLinks(content, pageURL string, reference *DeepSeekAlphaReference) string {
-	base, _ := url.Parse(pageURL)
+	base, err := url.Parse(pageURL)
+	if err != nil {
+		return content
+	}
 	encodedBase, _ := json.Marshal(reference)
 	bytes := len(encodedBase)
 	return deepSeekAlphaMarkdownLink.ReplaceAllStringFunc(content, func(link string) string {

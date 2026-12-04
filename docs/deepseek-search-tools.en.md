@@ -53,8 +53,8 @@ Neither endpoint requires `model`. Sub2API targets DeepSeek while retaining the 
 
 Requests and successful responses use the official raw JSON shapes, without a `code/data` envelope. Search returns an object containing `results`; Fetch returns an object containing `title` and `content`. Other upstream fields remain intact. Field definitions are in the official [Search API](https://api-docs.deepseek.com/api/search/) and [Fetch API](https://api-docs.deepseek.com/api/fetch/).
 
-- Search: `query` must contain 1–128 Unicode characters and cannot be all whitespace; `count` is 1–50. Optional fields include `ori_question`, `localization` and `need_content`.
-- Fetch: `url` must be HTTP(S) with a hostname, no username/password, and at most 8192 bytes. DeepSeek fetches the target; Sub2API does not fetch it directly.
+- Search/Fetch request bodies pass through unchanged, including new fields. The upstream validates parameter formats, values and lengths; its error status and body are returned unchanged.
+- Fetch target URLs are parameters sent to DeepSeek; Sub2API does not fetch the target directly.
 - Existing Key, user, subscription, group, request-limit, concurrency and quota checks apply. Parameter errors are not retried. Network failures, rate limits and server errors use bounded retries. Successful empty responses return immediately.
 
 ## Codex Alpha Search
@@ -73,18 +73,18 @@ The DeepSeek branch of `POST /v1/alpha/search` translates commands to the standa
 }
 ```
 
-Codex's default `settings.allowed_callers: ["direct"]` is supported. Sub2 validates this restriction for its direct execution path without forwarding it to DeepSeek. An explicit list must include `direct` and contain only the known values `direct`, `shell`, and `code_interpreter`. Empty lists or lists disallowing direct calls are rejected before any billable operation.
+Alpha commands are translated into DeepSeek Search/Fetch requests while preserving the complete original `settings` object, including `user_location`, `allowed_callers` and new fields, for the upstream to accept or reject. Root extensions and additional command fields are also forwarded. Command fields take precedence over common options, while `settings` always retains the original root object. Only locally consumed session, model, output-budget, command-container, line-number, find-pattern and click-index fields are removed; required fields become `query` or `url`. `count` defaults to 10 only when absent; explicit `0` and `null` are preserved. Known `search_context_size` and `commands.response_length` values control output length; unknown values use the default. Explicit `external_web_access: false`, `cached` or `indexed` still require switching to live instead of silently enabling internet access.
 
 | Command | Execution |
 | --- | --- |
-| Each `search_query` | One Search, requesting 10 results by default |
+| Each `search_query` | One Search, using `count: 10` only when absent |
 | `open` URL or historical reference | Fetch and render a numbered text excerpt |
 | `find` | Fetch and locate `pattern`; no match still counts as a successful Fetch |
 | `click` | Resolve a historical page’s numbered link, then Fetch |
 
 Responses contain `output` and `results`, with unique references, titles, URLs and snippets. Page text includes line numbers and numbered links. The complete batch, including references, is validated before execution. Each batch permits up to 16 operations and 4 concurrent operations, also subject to user and account concurrency limits. Partial failure retains successful results and never replays the entire batch.
 
-Query-level `domains` become `site:`/`-site:` expressions; multiple included domains use `OR`. `recency` becomes a UTC `after:` date. The resulting query must still fit the 128-character limit; it is not truncated. Unsupported commands such as images, screenshots, weather and finance, and settings that cannot be represented, return an explicit error.
+Query-level `domains` become `site:`/`-site:` expressions; multiple included domains use `OR`. `recency` becomes a UTC `after:` date. Queries are not truncated or checked against provider length limits, and input URL parameter rules are left to DeepSeek. Command structure, domain expressions, date ranges and references required by the conversion remain validated. Unimplemented commands such as images, screenshots, weather and finance return an explicit error.
 
 Redis references are isolated by user, Key, group and session `id`. They expire after 30 minutes, with atomic limits of 256 references per session and 256 numbered links per page. Only URLs, titles and link mappings are cached, not page bodies. Every `open/find/click` performs Fetch again. Expired or out-of-scope references return an error; a direct URL can be used instead.
 
