@@ -141,6 +141,11 @@ type OpsErrorLogFilter struct {
 	// not set this flag and retain client-error semantics.
 	IncludeRecoveredUpstream bool
 
+	// ExcludeUpstreamErrors separates the admin request-error list from the
+	// upstream list (provider-owned upstream/account_auth rows). User history
+	// and generic error queries retain all client-visible failures by default.
+	ExcludeUpstreamErrors bool
+
 	// ErrorPhasesAny / ErrorTypesAny add plain ANY() filters WITHOUT touching the
 	// special-cased single `Phase` field. With IncludeRecoveredUpstream, an ANY
 	// list containing only upstream/account_auth also bypasses status>=400.

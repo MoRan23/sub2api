@@ -211,7 +211,7 @@ func (h *OpsHandler) GetErrorLogs(c *gin.Context) {
 	response.Paginated(c, result.Errors, int64(result.Total), result.Page, result.PageSize)
 }
 
-// ListRequestErrors lists client-visible request errors.
+// ListRequestErrors lists client-visible errors outside the upstream-error list.
 // GET /api/v1/admin/ops/request-errors
 func (h *OpsHandler) ListRequestErrors(c *gin.Context) {
 	if h.opsService == nil {
@@ -233,7 +233,11 @@ func (h *OpsHandler) ListRequestErrors(c *gin.Context) {
 		return
 	}
 
-	filter := &service.OpsErrorLogFilter{Page: page, PageSize: pageSize}
+	filter := &service.OpsErrorLogFilter{
+		Page:                  page,
+		PageSize:              pageSize,
+		ExcludeUpstreamErrors: true,
+	}
 	if !startTime.IsZero() {
 		filter.StartTime = &startTime
 	}
@@ -249,11 +253,6 @@ func (h *OpsHandler) ListRequestErrors(c *gin.Context) {
 	// Model 过滤：admin 走精确匹配（ModelFuzzy 默认 false，保持管理端语义）。
 	// buildOpsErrorLogsWhere 以 COALESCE(requested_model, model) 比对。
 	filter.Model = strings.TrimSpace(c.Query("model"))
-
-	// 请求错误语义:client-visible status>=400 守卫恒生效（未设
-	// IncludeRecoveredUpstream 时 phase=upstream 不再绕过守卫），故
-	// phase=upstream 作为普通过滤条件保留——此前这里清空该值，导致
-	// 错误类型下拉选「上游」等于不过滤。
 
 	// 分类(用户侧粗分类码)→ phase/type ANY 条件,与用户端 /usage/errors 同一映射;
 	// 未知分类返回空切片 = 不过滤。与 phase 参数可同时设置(AND 语义)。

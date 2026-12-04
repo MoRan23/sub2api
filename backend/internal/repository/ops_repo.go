@@ -943,6 +943,10 @@ func buildOpsErrorLogsWhere(filter *service.OpsErrorLogFilter) (string, []any) {
 		args = append(args, phase)
 		clauses = append(clauses, "e.error_phase = $"+itoa(len(args)))
 	}
+	if filter.ExcludeUpstreamErrors {
+		// Match ListUpstreamErrors exactly; provider-owned network failures remain visible here.
+		clauses = append(clauses, "NOT (LOWER(COALESCE(e.error_owner,'')) = 'provider' AND COALESCE(e.error_phase,'') IN ('upstream', 'account_auth'))")
+	}
 	if filter != nil {
 		if owner := strings.TrimSpace(strings.ToLower(filter.Owner)); owner != "" {
 			args = append(args, owner)

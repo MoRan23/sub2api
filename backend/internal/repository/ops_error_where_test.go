@@ -137,6 +137,42 @@ func TestBuildOpsErrorLogsWhere_CyberPolicyStatusExemption(t *testing.T) {
 	}
 }
 
+func TestBuildOpsErrorLogsWhere_ExcludeUpstreamErrors(t *testing.T) {
+	const exclusion = "NOT (LOWER(COALESCE(e.error_owner,'')) = 'provider' AND COALESCE(e.error_phase,'') IN ('upstream', 'account_auth'))"
+	for _, view := range []string{"", "errors", "excluded", "all"} {
+		t.Run("admin/"+view, func(t *testing.T) {
+			where, _ := buildOpsErrorLogsWhere(&service.OpsErrorLogFilter{
+				ExcludeUpstreamErrors: true,
+				View:                  view,
+			})
+			if !strings.Contains(where, exclusion) {
+				t.Fatalf("admin request errors must exclude only rows shown in the upstream list: %s", where)
+			}
+			if !strings.Contains(where, "COALESCE(e.status_code, 0) >= 400") {
+				t.Fatalf("admin request errors must retain the client-visible status guard: %s", where)
+			}
+		})
+	}
+
+	uid := int64(42)
+	for name, filter := range map[string]*service.OpsErrorLogFilter{
+		"generic": {},
+		"user":    {UserID: &uid, View: "all"},
+		"upstream": {
+			Owner:                    "provider",
+			ErrorPhasesAny:           []string{"upstream", "account_auth"},
+			IncludeRecoveredUpstream: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			where, _ := buildOpsErrorLogsWhere(filter)
+			if strings.Contains(where, exclusion) {
+				t.Fatalf("upstream errors must remain visible outside the admin request list: %s", where)
+			}
+		})
+	}
+}
+
 func TestBuildOpsErrorLogsWhere_UserOwnershipIsDirectOnly(t *testing.T) {
 	uid := int64(42)
 	filter := &service.OpsErrorLogFilter{UserID: &uid}
