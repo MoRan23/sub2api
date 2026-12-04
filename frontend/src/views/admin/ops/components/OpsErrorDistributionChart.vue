@@ -51,7 +51,7 @@ interface ErrorCategory {
 const categories = computed<ErrorCategory[]>(() => {
   if (!props.data) return []
 
-  let upstream = 0 // 502, 503, 504
+  let gatewayStatusErrors = 0 // 502, 503, 504
   let client = 0 // 4xx
   let system = 0 // 500
   let other = 0
@@ -61,14 +61,14 @@ const categories = computed<ErrorCategory[]>(() => {
     const count = Number(item.sla || 0)
     if (!Number.isFinite(code) || !Number.isFinite(count)) continue
 
-    if ([502, 503, 504].includes(code)) upstream += count
+    if ([502, 503, 504].includes(code)) gatewayStatusErrors += count
     else if (code >= 400 && code < 500) client += count
     else if (code === 500) system += count
     else other += count
   }
 
   const out: ErrorCategory[] = []
-  if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
+  if (gatewayStatusErrors > 0) out.push({ label: '502 / 503 / 504', count: gatewayStatusErrors, color: colors.value.orange })
   if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
   if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.value.red })
   if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.value.gray })

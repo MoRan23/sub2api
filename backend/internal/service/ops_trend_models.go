@@ -42,6 +42,7 @@ type OpsErrorTrendPoint struct {
 	ErrorCountTotal      int64 `json:"error_count_total"`
 	BusinessLimitedCount int64 `json:"business_limited_count"`
 	ErrorCountSLA        int64 `json:"error_count_sla"`
+	RequestErrorCount    int64 `json:"request_error_count"`
 
 	UpstreamErrorCountExcl429529 int64 `json:"upstream_error_count_excl_429_529"`
 	Upstream429Count             int64 `json:"upstream_429_count"`

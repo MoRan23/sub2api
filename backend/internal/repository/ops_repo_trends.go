@@ -453,7 +453,9 @@ SELECT
   ` + bucketExpr + ` AS bucket,
   COUNT(*) FILTER (WHERE COALESCE(status_code, 0) >= 400) AS error_total,
   COUNT(*) FILTER (WHERE COALESCE(status_code, 0) >= 400 AND is_business_limited) AS business_limited,
-  COUNT(*) FILTER (WHERE COALESCE(status_code, 0) >= 400 AND NOT is_business_limited) AS error_sla,
+  COUNT(*) FILTER (WHERE COALESCE(status_code, 0) >= 400)
+    - COUNT(*) FILTER (WHERE COALESCE(status_code, 0) >= 400 AND is_business_limited) AS error_sla,
+  COUNT(*) FILTER (WHERE ` + opsRequestErrorPredicate + `) AS request_error_count,
   COUNT(*) FILTER (WHERE error_owner = 'provider' AND NOT is_business_limited AND COALESCE(upstream_status_code, status_code, 0) NOT IN (429, 529)) AS upstream_excl,
   COUNT(*) FILTER (WHERE error_owner = 'provider' AND NOT is_business_limited AND COALESCE(upstream_status_code, status_code, 0) = 429) AS upstream_429,
   COUNT(*) FILTER (WHERE error_owner = 'provider' AND NOT is_business_limited AND COALESCE(upstream_status_code, status_code, 0) = 529) AS upstream_529
@@ -471,8 +473,8 @@ ORDER BY 1 ASC`
 	points := make([]*service.OpsErrorTrendPoint, 0, 256)
 	for rows.Next() {
 		var bucket time.Time
-		var total, businessLimited, sla, upstreamExcl, upstream429, upstream529 int64
-		if err := rows.Scan(&bucket, &total, &businessLimited, &sla, &upstreamExcl, &upstream429, &upstream529); err != nil {
+		var total, businessLimited, sla, requestErrors, upstreamExcl, upstream429, upstream529 int64
+		if err := rows.Scan(&bucket, &total, &businessLimited, &sla, &requestErrors, &upstreamExcl, &upstream429, &upstream529); err != nil {
 			return nil, err
 		}
 		points = append(points, &service.OpsErrorTrendPoint{
@@ -481,6 +483,7 @@ ORDER BY 1 ASC`
 			ErrorCountTotal:      total,
 			BusinessLimitedCount: businessLimited,
 			ErrorCountSLA:        sla,
+			RequestErrorCount:    requestErrors,
 
 			UpstreamErrorCountExcl429529: upstreamExcl,
 			Upstream429Count:             upstream429,
@@ -536,6 +539,7 @@ func fillOpsErrorTrendBuckets(start, end time.Time, bucketSeconds int, points []
 			ErrorCountTotal:      0,
 			BusinessLimitedCount: 0,
 			ErrorCountSLA:        0,
+			RequestErrorCount:    0,
 
 			UpstreamErrorCountExcl429529: 0,
 			Upstream429Count:             0,
@@ -568,7 +572,7 @@ SELECT
   COUNT(*) FILTER (WHERE is_business_limited) AS business_limited
 FROM ops_error_logs
 ` + where + `
-  AND COALESCE(status_code, 0) >= 400
+  AND ` + opsRequestErrorScopePredicate + `
 GROUP BY 1
 ORDER BY total DESC
 LIMIT 20`

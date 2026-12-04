@@ -45,7 +45,7 @@ const colors = computed(() => ({
   text: isDarkMode.value ? '#9ca3af' : '#6b7280'
 }))
 
-const totalRequestErrors = computed(() => sumNumbers(props.points.map((p) => p.error_count_sla ?? 0)))
+const totalRequestErrors = computed(() => sumNumbers(props.points.map((p) => p.request_error_count ?? 0)))
 
 const totalUpstreamErrors = computed(() =>
   sumNumbers(
@@ -54,7 +54,7 @@ const totalUpstreamErrors = computed(() =>
 )
 
 const totalDisplayed = computed(() =>
-  sumNumbers(props.points.map((p) => (p.error_count_sla ?? 0) + (p.upstream_error_count_excl_429_529 ?? 0) + (p.business_limited_count ?? 0)))
+  sumNumbers(props.points.map((p) => (p.request_error_count ?? 0) + (p.upstream_error_count_excl_429_529 ?? 0) + (p.business_limited_count ?? 0)))
 )
 
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
@@ -66,8 +66,8 @@ const chartData = computed(() => {
     labels: props.points.map((p) => formatHistoryLabel(p.bucket_start, props.timeRange)),
     datasets: [
       {
-        label: t('admin.ops.errorsSla'),
-        data: props.points.map((p) => p.error_count_sla ?? 0),
+        label: t('admin.ops.requestErrors'),
+        data: props.points.map((p) => p.request_error_count ?? 0),
         borderColor: colors.value.red,
         backgroundColor: colors.value.redAlpha,
         fill: true,

@@ -618,7 +618,7 @@ export default {
         },
         metricDescriptions: {
           successRate: 'Percentage of successful requests in the window (0-100).',
-          errorRate: 'Percentage of failed requests in the window (0-100).',
+          errorRate: 'Request error percentage in the window (0-100), excluding upstream errors and business limits, matching the request error details.',
           upstreamErrorRate: 'Percentage of upstream failures in the window (0-100).',
           p95: 'P95 request latency within the window (ms).',
           p99: 'P99 request latency within the window (ms).',
@@ -905,8 +905,8 @@ export default {
         throughputTrend: 'Requests/QPS + Tokens/TPS in the selected window.',
         switchRateTrend: 'Trend of account switches / total requests over the last 5 hours (avg switches).',
         latencyHistogram: 'Request duration distribution (ms) for successful requests.',
-        errorTrend: 'Error counts over time (SLA scope excludes business limits; upstream excludes 429/529).',
-        errorDistribution: 'Error distribution by status code (SLA scope, excluding business limits).',
+        errorTrend: 'Request errors, upstream errors and business limits shown separately. Request errors match the detail list; the upstream series excludes 429/529.',
+        errorDistribution: 'Request errors by status code, matching the request error detail list and excluding business limits and upstream errors.',
         goroutines:
           'Number of Go runtime goroutines (lightweight threads). There is no absolute "safe" number—use your historical baseline. Heuristic: <2k is common; 2k–8k watch; >8k plus rising queue/latency often suggests blocking/leaks.',
         cpu: 'CPU usage percentage, showing system processor load.',
@@ -917,7 +917,7 @@ export default {
         qps: 'Queries Per Second (QPS) and Tokens Per Second (TPS), real-time system throughput.',
         tokens: 'Total number of tokens processed in the current time window.',
         sla: 'Service Level Agreement success rate, excluding business limits (e.g., insufficient balance, quota exceeded).',
-        errors: 'Error statistics, including total errors, error rate, and upstream error rate.',
+        errors: 'Request errors match the detail list, excluding business limits and upstream errors. The rate divides request errors by all requests excluding business limits.',
         upstreamErrors: 'Upstream error statistics, excluding rate limit errors (429/529).',
         latency: 'Request duration statistics, including p50, p90, p95, p99 percentiles.',
         ttft: 'Time To First Token, measuring the speed of first token return in streaming responses.',

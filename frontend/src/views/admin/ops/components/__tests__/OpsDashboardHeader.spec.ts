@@ -49,3 +49,30 @@ describe('OpsDashboardHeader output TPS', () => {
   })
 
 })
+
+describe('OpsDashboardHeader request errors', () => {
+  it.each([0, 1])('shows %i request errors independently of upstream failures', async (requestErrorCount) => {
+    const wrapper = mountHeader({
+      ...overview,
+      error_count_sla: 922,
+      request_error_count: requestErrorCount,
+      business_limited_count: 41,
+      error_rate: requestErrorCount / 1000,
+      upstream_error_count_excl_429_529: 921,
+    })
+    await flushPromises()
+    const card = wrapper.findAll('div.rounded-2xl').find(item => item.text().includes('admin.ops.requestErrors'))!
+    expect(card.findAll('div.flex.justify-between').map(row => row.text())).toEqual(expect.arrayContaining([
+      `admin.ops.errorCount:${requestErrorCount}`,
+      'admin.ops.businessLimited:41',
+    ]))
+    expect(card.text()).toContain(`${(requestErrorCount / 10).toFixed(2)}%`)
+
+    expect(card.text()).not.toContain('922')
+    const upstreamCard = wrapper.findAll('div.rounded-2xl').find(item => item.text().includes('admin.ops.upstreamErrors'))!
+    expect(upstreamCard.text()).toContain('921')
+    await card.get('button').trigger('click')
+    expect(wrapper.emitted('openErrorDetails')).toEqual([['request']])
+    wrapper.unmount()
+  })
+})

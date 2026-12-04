@@ -58,13 +58,16 @@ type OpsDashboardOverview struct {
 	ErrorCountTotal      int64 `json:"error_count_total"`
 	BusinessLimitedCount int64 `json:"business_limited_count"`
 
+	// RequestErrorCount matches the request-error list; ErrorCountSLA also includes upstream failures.
+	RequestErrorCount int64 `json:"request_error_count"`
 	ErrorCountSLA     int64 `json:"error_count_sla"`
 	RequestCountTotal int64 `json:"request_count_total"`
 	RequestCountSLA   int64 `json:"request_count_sla"`
 
 	TokenConsumed int64 `json:"token_consumed"`
 
-	SLA                          float64 `json:"sla"`
+	SLA float64 `json:"sla"`
+	// ErrorRate is RequestErrorCount / RequestCountSLA, independently of overall SLA.
 	ErrorRate                    float64 `json:"error_rate"`
 	UpstreamErrorRate            float64 `json:"upstream_error_rate"`
 	UpstreamErrorCountExcl429529 int64   `json:"upstream_error_count_excl_429_529"`

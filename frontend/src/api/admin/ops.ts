@@ -149,6 +149,7 @@ export interface OpsDashboardOverview {
   error_count_total: number
   business_limited_count: number
   error_count_sla: number
+  request_error_count: number
   request_count_total: number
   request_count_sla: number
 
@@ -299,6 +300,7 @@ export interface OpsErrorTrendPoint {
   error_count_total: number
   business_limited_count: number
   error_count_sla: number
+  request_error_count: number
   upstream_error_count_excl_429_529: number
   upstream_429_count: number
   upstream_529_count: number

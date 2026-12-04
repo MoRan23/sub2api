@@ -81,7 +81,7 @@ const globalStubs = {
   },
 }
 
-describe('Ops SLA-scoped error charts', () => {
+describe('Ops request error charts', () => {
   it('错误分布图按 SLA 错误数统计，不把业务限制错误算进请求错误分布', () => {
     const wrapper = mount(OpsErrorDistributionChart, {
       props: {
@@ -105,6 +105,30 @@ describe('Ops SLA-scoped error charts', () => {
     })
   })
 
+  it('错误分布图不把 502、503、504 状态码推断为上游错误', () => {
+    const wrapper = mount(OpsErrorDistributionChart, {
+      props: {
+        loading: false,
+        data: {
+          total: 6,
+          items: [
+            { status_code: 502, total: 1, sla: 1, business_limited: 0 },
+            { status_code: 503, total: 2, sla: 2, business_limited: 0 },
+            { status_code: 504, total: 3, sla: 3, business_limited: 0 },
+          ],
+        },
+      },
+      global: globalStubs,
+    })
+
+    expect(wrapper.getComponent({ name: 'Doughnut' }).props('data')).toMatchObject({
+      labels: ['502 / 503 / 504'],
+      datasets: [{ data: [6] }],
+    })
+    expect(wrapper.text()).toContain('502 / 503 / 504')
+    expect(wrapper.text()).not.toContain('admin.ops.upstream')
+  })
+
   it('错误分布图在只有业务限制错误时显示为空态', () => {
     const wrapper = mount(OpsErrorDistributionChart, {
       props: {
@@ -121,7 +145,7 @@ describe('Ops SLA-scoped error charts', () => {
     expect(wrapper.find('.empty-state-stub').exists()).toBe(true)
   })
 
-  it('错误趋势图的请求错误详情按钮只按 SLA 错误启用', () => {
+  it('错误趋势图的请求错误详情按钮排除业务限制和上游错误', async () => {
     const wrapper = mount(OpsErrorTrendChart, {
       props: {
         loading: false,
@@ -129,10 +153,11 @@ describe('Ops SLA-scoped error charts', () => {
         points: [
           {
             bucket_start: '2026-05-18T00:00:00Z',
-            error_count_total: 5,
+            error_count_total: 927,
             business_limited_count: 5,
-            error_count_sla: 0,
-            upstream_error_count_excl_429_529: 0,
+            error_count_sla: 922,
+            request_error_count: 0,
+            upstream_error_count_excl_429_529: 922,
             upstream_429_count: 0,
             upstream_529_count: 0,
           },
@@ -143,5 +168,23 @@ describe('Ops SLA-scoped error charts', () => {
 
     const requestErrorsButton = wrapper.findAll('button')[0]
     expect(requestErrorsButton.attributes('disabled')).toBeDefined()
+    const upstreamErrorsButton = wrapper.findAll('button')[1]
+    expect(upstreamErrorsButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.getComponent({ name: 'LineChartStub' }).props('data')).toMatchObject({
+      datasets: [
+        { label: 'admin.ops.requestErrors', data: [0] },
+        { data: [922] },
+        { data: [5] },
+      ],
+    })
+    await upstreamErrorsButton.trigger('click')
+    expect(wrapper.emitted('openUpstreamErrors')).toEqual([[]])
+    expect(wrapper.emitted('openRequestErrors')).toBeUndefined()
+
+    await wrapper.setProps({ points: [{ ...wrapper.props('points')[0], request_error_count: 1 }] })
+    expect(requestErrorsButton.attributes('disabled')).toBeUndefined()
+    expect(wrapper.getComponent({ name: 'LineChartStub' }).props('data').datasets[0].data).toEqual([1])
+    await requestErrorsButton.trigger('click')
+    expect(wrapper.emitted('openRequestErrors')).toEqual([[]])
   })
 })
