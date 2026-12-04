@@ -65,6 +65,41 @@ func TestPrepareOpenAIOAuthOSProfilesForCreateUsesFreshWindowsDefault(t *testing
 	require.False(t, account.IsOpenAIInstallationPinEnabled())
 }
 
+func TestOpenAIOAuthOSProfilesForDisplayUsesEffectiveVersionWithoutMutation(t *testing.T) {
+	codexCanonicalUAMu.RLock()
+	previous := codexCanonicalUAResolver
+	codexCanonicalUAMu.RUnlock()
+	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(previous) })
+	profiles, err := BuildOpenAIOAuthOSProfiles(legacyOSProfileAccount(), nil)
+	require.NoError(t, err)
+	for os, profile := range profiles.Profiles {
+		profile.UserAgent = "codex-tui/0.170.0 " + defaultOpenAIOAuthEnvironment(os)
+		profiles.Profiles[os] = profile
+	}
+	before := CloneOpenAIOAuthOSProfiles(profiles)
+	resolutions := 0
+	SetCodexCanonicalUserAgentResolver(func() string {
+		resolutions++
+		return buildCodexCLIUserAgent("0.174.0")
+	})
+
+	display := OpenAIOAuthOSProfilesForDisplay(profiles)
+	require.Equal(t, 1, resolutions, "all OS profiles use one version snapshot")
+	require.Equal(t, before, profiles, "display projection must not update persisted profiles")
+	require.Equal(t, profiles.DefaultOS, display.DefaultOS)
+	for os, stored := range profiles.Profiles {
+		projected := display.Profiles[os]
+		require.Contains(t, projected.UserAgent, "codex-tui/0.174.0 ")
+		require.Contains(t, projected.UserAgent, "(codex-tui; 0.174.0)")
+		require.Equal(t, "codex-tui/0.174.0 "+OpenAIEnvironmentFingerprintFromUserAgent(stored.UserAgent)+" (codex-tui; 0.174.0)", projected.UserAgent)
+		projected.UserAgent = stored.UserAgent
+		require.Equal(t, stored, projected)
+	}
+	delete(display.Profiles, OpenAIOSWindows)
+	require.Len(t, profiles.Profiles, 3)
+	require.Nil(t, OpenAIOAuthOSProfilesForDisplay(nil))
+}
+
 func TestOpenAIOAuthOSProfilesOwnerBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		name    string

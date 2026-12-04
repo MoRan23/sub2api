@@ -142,7 +142,9 @@ func TestOpenAIOAuthAuthorizationRejectsCallbackRetargeting(t *testing.T) {
 	require.Empty(t, info.RefreshToken)
 	require.Equal(t, "linux-rt", repo.slots[OpenAIOSWindows].Credentials["refresh_token"])
 	require.Len(t, repo.slots, 1)
-	require.Equal(t, repo.account.OpenAIOAuthOSProfiles.Profiles[OpenAIOSLinux].UserAgent, client.userAgent)
+	expectedUA, ok := openai.EnsureCodexTUIUserAgent(repo.account.OpenAIOAuthOSProfiles.Profiles[OpenAIOSLinux].UserAgent, CodexCanonicalClientVersion())
+	require.True(t, ok)
+	require.Equal(t, expectedUA, client.userAgent)
 }
 
 func TestOpenAIOAuthAuthorizationSessionConsumedOnceAcrossConcurrentCallbacks(t *testing.T) {
@@ -289,6 +291,91 @@ func TestOpenAIOAuthAuthorizationImportValidationDoesNotMutateAccountPreferences
 	_, err = svc.AuthorizeAccountWithRefreshToken(context.Background(), 42, OpenAIOSLinux, "independent-rt", "")
 	require.ErrorIs(t, err, ErrOpenAIOAuthOSSubjectMismatch)
 	require.Zero(t, enrichCalls.Load())
+}
+
+func TestOpenAIOAuthAuthIdentityFreezesCurrentVersionForHeaderAndTransport(t *testing.T) {
+	codexCanonicalUAMu.RLock()
+	previous := codexCanonicalUAResolver
+	codexCanonicalUAMu.RUnlock()
+	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(previous) })
+	resolutions := 0
+	SetCodexCanonicalUserAgentResolver(func() string {
+		resolutions++
+		return buildCodexCLIUserAgent(fmt.Sprintf("0.%d.0", 173+resolutions))
+	})
+	ctx := codexnative.WithScope(context.Background(), codexnative.Scope{
+		AccountID: 42, AccountUserAgent: "codex-tui/0.170.0 " + defaultOpenAIOAuthEnvironment(OpenAIOSWindows),
+		CanonicalUserAgent: buildCodexCLIUserAgent("0.170.0"), Purpose: "refresh",
+	})
+	ctx = withOpenAIOAuthAuthUserAgent(ctx, "codex-tui/0.170.0 "+defaultOpenAIOAuthEnvironment(OpenAIOSMacOS))
+	ua, originator := OpenAIOAuthAuthIdentity(ctx)
+	require.Contains(t, ua, "codex-tui/0.174.0 ")
+	require.Equal(t, openai.CodexDefaultOriginator, originator)
+	require.Equal(t, OpenAIOSMacOS, openai.DetectOSFamilyFromUserAgent(ua))
+	scope, ok := codexnative.ScopeFromContext(ctx)
+	require.True(t, ok)
+	require.Equal(t, ua, scope.SourceUserAgent)
+	require.Equal(t, ua, scope.AccountUserAgent)
+	require.Equal(t, ua, scope.CanonicalUserAgent)
+	require.Equal(t, int64(42), scope.AccountID)
+	require.Equal(t, "refresh", scope.Purpose)
+	again, _ := OpenAIOAuthAuthIdentity(ctx)
+	require.Equal(t, ua, again)
+	require.Equal(t, 1, resolutions, "a bound flow must not resnapshot its client version")
+}
+
+func TestOpenAIOAuthAuthIdentityNormalizesScopeOnlyIdentity(t *testing.T) {
+	codexCanonicalUAMu.RLock()
+	previous := codexCanonicalUAResolver
+	codexCanonicalUAMu.RUnlock()
+	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(previous) })
+	SetCodexCanonicalUserAgentResolver(func() string { return buildCodexCLIUserAgent("0.174.0") })
+	for _, os := range OpenAIOAuthOSFamilies() {
+		t.Run(os, func(t *testing.T) {
+			ctx := codexnative.WithScope(context.Background(), codexnative.Scope{
+				AccountUserAgent: "codex-tui/0.170.0 " + defaultOpenAIOAuthEnvironment(os),
+			})
+			ua, originator := OpenAIOAuthAuthIdentity(ctx)
+			require.Contains(t, ua, "codex-tui/0.174.0 ")
+			require.Equal(t, openai.CodexDefaultOriginator, originator)
+			require.Equal(t, os, openai.DetectOSFamilyFromUserAgent(ua))
+			scope, _ := codexnative.ScopeFromContext(ctx)
+			require.Equal(t, codexnative.Platform(os), codexnative.Resolve(ua, scope).Platform)
+		})
+	}
+}
+
+func TestOpenAIOAuthAuthorizationUsesCurrentVersionForExistingProfiles(t *testing.T) {
+	codexCanonicalUAMu.RLock()
+	previous := codexCanonicalUAResolver
+	codexCanonicalUAMu.RUnlock()
+	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(previous) })
+	SetCodexCanonicalUserAgentResolver(func() string { return buildCodexCLIUserAgent("0.174.0") })
+	for _, operation := range []string{"exchange", "import", "refresh"} {
+		t.Run(operation, func(t *testing.T) {
+			svc, client, repo := authorizationTestSetup(t)
+			for os, profile := range repo.account.OpenAIOAuthOSProfiles.Profiles {
+				profile.UserAgent = "codex-tui/0.170.0 " + defaultOpenAIOAuthEnvironment(os)
+				repo.account.OpenAIOAuthOSProfiles.Profiles[os] = profile
+			}
+			ApplyOpenAIOAuthOSProfiles(repo.account, repo.account.OpenAIOAuthOSProfiles)
+			before := CloneOpenAIOAuthOSProfiles(repo.account.OpenAIOAuthOSProfiles)
+			var err error
+			switch operation {
+			case "exchange":
+				_, err = svc.ExchangeCode(context.Background(), authorizationTestInput(t, svc, 42, OpenAIOSWindows))
+			case "import":
+				_, err = svc.AuthorizeAccountWithRefreshToken(context.Background(), 42, OpenAIOSWindows, "independent-rt", "")
+			case "refresh":
+				_, err = svc.RefreshAccountToken(context.Background(), repo.account)
+			}
+			require.NoError(t, err)
+			require.Contains(t, client.userAgent, "codex-tui/0.174.0 ")
+			require.Equal(t, OpenAIOSWindows, openai.DetectOSFamilyFromUserAgent(client.userAgent))
+			require.Equal(t, client.userAgent, client.nativeUserAgent)
+			require.Equal(t, before, repo.account.OpenAIOAuthOSProfiles)
+		})
+	}
 }
 
 func TestOpenAIOAuthAuthorizationExplicitOSReplacesInheritedTransportHint(t *testing.T) {

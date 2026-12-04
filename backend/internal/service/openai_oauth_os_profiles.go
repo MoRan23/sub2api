@@ -103,6 +103,21 @@ func CloneOpenAIOAuthOSProfiles(value *OpenAIOAuthOSProfiles) *OpenAIOAuthOSProf
 	return out
 }
 
+// OpenAIOAuthOSProfilesForDisplay projects the effective client version without
+// changing the account's persisted installation or environment identities.
+func OpenAIOAuthOSProfilesForDisplay(value *OpenAIOAuthOSProfiles) *OpenAIOAuthOSProfiles {
+	out := CloneOpenAIOAuthOSProfiles(value)
+	if out == nil {
+		return nil
+	}
+	canonical := resolveCodexOutboundIdentity("")
+	for os, profile := range out.Profiles {
+		profile.UserAgent = resolveCodexTUIOutboundIdentityFromSnapshot(profile.UserAgent, canonical).userAgent
+		out.Profiles[os] = profile
+	}
+	return out
+}
+
 func defaultOpenAIOAuthEnvironment(osFamily string) string {
 	switch osFamily {
 	case OpenAIOSMacOS:

@@ -116,6 +116,36 @@ func TestAccountFromServiceShallowExposesOpenAIEnvironmentFingerprint(t *testing
 	require.Equal(t, src.Credentials["user_agent"], got.Credentials["user_agent"])
 }
 
+func TestAccountFromServiceShallowProjectsEffectiveOpenAIOAuthVersion(t *testing.T) {
+	service.SetCodexCanonicalUserAgentResolver(func() string {
+		return "codex-tui/0.174.0 (Ubuntu 24.4.0; x86_64) xterm-256color"
+	})
+	t.Cleanup(func() { service.SetCodexCanonicalUserAgentResolver(nil) })
+	src := &service.Account{ID: 42, Platform: service.PlatformOpenAI, Type: service.AccountTypeOAuth}
+	profiles, err := service.BuildOpenAIOAuthOSProfiles(src, nil)
+	require.NoError(t, err)
+	for os, profile := range profiles.Profiles {
+		profile.UserAgent = "codex-tui/0.170.0 " + service.OpenAIEnvironmentFingerprintFromUserAgent(profile.UserAgent)
+		profiles.Profiles[os] = profile
+	}
+	service.ApplyOpenAIOAuthOSProfiles(src, profiles)
+	before := service.CloneOpenAIOAuthOSProfiles(src.OpenAIOAuthOSProfiles)
+
+	got := AccountFromServiceShallow(src)
+	require.Equal(t, before, src.OpenAIOAuthOSProfiles)
+	require.Equal(t, src.Credentials["user_agent"], got.Credentials["user_agent"])
+	for os, stored := range before.Profiles {
+		projected := got.OpenAIOAuthOSProfiles.Profiles[os]
+		require.Contains(t, projected.UserAgent, "codex-tui/0.174.0 ")
+		require.Equal(t, "codex-tui/0.174.0 "+service.OpenAIEnvironmentFingerprintFromUserAgent(stored.UserAgent)+" (codex-tui; 0.174.0)", projected.UserAgent)
+		projected.UserAgent = stored.UserAgent
+		require.Equal(t, stored, projected)
+	}
+	require.Equal(t, got.OpenAIOAuthOSProfiles, AccountFromService(src).OpenAIOAuthOSProfiles)
+	delete(got.OpenAIOAuthOSProfiles.Profiles, service.OpenAIOSWindows)
+	require.Len(t, src.OpenAIOAuthOSProfiles.Profiles, 3)
+}
+
 func TestAccountFromService_RedactsGrokModelDiagnostics(t *testing.T) {
 	src := &service.Account{
 		ID: 25, Name: "grok", Platform: service.PlatformGrok, Type: service.AccountTypeOAuth,

@@ -1313,7 +1313,7 @@ func (h *AccountHandler) RegenerateInstallationID(c *gin.Context) {
 			response.ErrorFrom(c, err)
 			return
 		}
-		response.Success(c, gin.H{"installation_id": profiles.Profiles[osFamily].InstallationID, "os": osFamily, "openai_oauth_os_profiles": profiles})
+		response.Success(c, gin.H{"installation_id": profiles.Profiles[osFamily].InstallationID, "os": osFamily, "openai_oauth_os_profiles": service.OpenAIOAuthOSProfilesForDisplay(profiles)})
 		return
 	}
 	installationID, err := h.adminService.RegenerateOpenAIInstallationID(c.Request.Context(), accountID)
@@ -1328,7 +1328,7 @@ func (h *AccountHandler) RegenerateInstallationID(c *gin.Context) {
 	result := gin.H{"installation_id": installationID}
 	if account, err := h.adminService.GetAccount(c.Request.Context(), accountID); err == nil && account != nil && account.OpenAIOAuthOSProfiles != nil {
 		result["os"] = account.OpenAIOAuthOSProfiles.DefaultOS
-		result["openai_oauth_os_profiles"] = service.CloneOpenAIOAuthOSProfiles(account.OpenAIOAuthOSProfiles)
+		result["openai_oauth_os_profiles"] = service.OpenAIOAuthOSProfilesForDisplay(account.OpenAIOAuthOSProfiles)
 	}
 	response.Success(c, result)
 }

@@ -364,10 +364,34 @@ func TestGetOpenAICodexClientVersionPriority(t *testing.T) {
 	}
 }
 
-// 读取失败必须回退内置常量，不能返回空串把畸形身份拼给上游。
+// 冷启动读取失败回退内置常量，不能返回空串把畸形身份拼给上游。
 func TestGetOpenAICodexClientVersionFallsBackOnError(t *testing.T) {
 	svc := NewSettingService(&codexVersionSettingRepoStub{err: errors.New("db down")}, nil)
 	require.Equal(t, codexCLIVersion, svc.GetOpenAICodexClientVersion(context.Background()))
+}
+
+func TestGetOpenAICodexClientVersionKeepsLastGoodOnReadError(t *testing.T) {
+	repo := &codexVersionSettingRepoStub{values: map[string]string{SettingKeyOpenAICodexClientVersionSynced: "0.174.0"}}
+	svc := NewSettingService(repo, nil)
+	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
+	svc.openAICodexVersionCache.Store(&cachedOpenAICodexClientVersion{version: "0.174.0", expiresAt: time.Now().Add(-time.Second).UnixNano()})
+	repo.err = errors.New("db temporarily unavailable")
+	started := time.Now()
+	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
+	cached := svc.openAICodexVersionCache.Load().(*cachedOpenAICodexClientVersion)
+	require.Greater(t, cached.expiresAt, started.UnixNano())
+	require.LessOrEqual(t, cached.expiresAt, time.Now().Add(openAICodexClientVersionErrorTTL).UnixNano())
+
+	repo.err = nil
+	repo.values[SettingKeyOpenAICodexClientVersion] = "0.170.0"
+	svc.openAICodexVersionCache.Store(&cachedOpenAICodexClientVersion{version: cached.version, expiresAt: started.Add(-time.Second).UnixNano()})
+	require.Equal(t, "0.170.0", svc.GetOpenAICodexClientVersion(context.Background()), "a successful manual override may select an older version")
+	delete(repo.values, SettingKeyOpenAICodexClientVersion)
+	svc.InvalidateOpenAICodexClientVersionCache()
+	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
+	delete(repo.values, SettingKeyOpenAICodexClientVersionSynced)
+	svc.InvalidateOpenAICodexClientVersionCache()
+	require.Equal(t, codexCLIVersion, svc.GetOpenAICodexClientVersion(context.Background()), "successfully cleared settings must still use the builtin version")
 }
 
 // 规范 UA：面板未填完整 UA 时按当前生效版本号拼出标准 TUI 形态。

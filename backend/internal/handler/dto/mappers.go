@@ -273,7 +273,7 @@ func AccountFromServiceShallow(a *service.Account) *Account {
 		Credentials:                  redactedCreds,
 		CredentialsStatus:            credsStatus,
 		OpenAIEnvironmentFingerprint: a.GetOpenAIEnvironmentFingerprint(),
-		OpenAIOAuthOSProfiles:        service.CloneOpenAIOAuthOSProfiles(a.OpenAIOAuthOSProfiles),
+		OpenAIOAuthOSProfiles:        service.OpenAIOAuthOSProfilesForDisplay(a.OpenAIOAuthOSProfiles),
 		Extra:                        extra,
 		OllamaCloudUsage:             ollamaCloudUsage,
 		OpenCodeGoUsage:              openCodeGoUsage,

@@ -26,30 +26,56 @@ func (s *osInstallationAdminStub) RegenerateOpenAIInstallationIDForOS(_ context.
 
 func TestRegenerateInstallationIDSelectsOneOSAndReturnsProfiles(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	profiles := &service.OpenAIOAuthOSProfiles{DefaultOS: "windows", Profiles: map[string]service.OpenAIOAuthOSProfile{
-		"macos": {OSFamily: "macos", InstallationID: "11111111-2222-4333-8444-555555555555"},
+	service.SetCodexCanonicalUserAgentResolver(func() string {
+		return "codex-tui/0.174.0 (Ubuntu 24.4.0; x86_64) xterm-256color"
+	})
+	t.Cleanup(func() { service.SetCodexCanonicalUserAgentResolver(nil) })
+	profiles := &service.OpenAIOAuthOSProfiles{DefaultOS: "macos", Profiles: map[string]service.OpenAIOAuthOSProfile{
+		"macos": {
+			OSFamily: "macos", InstallationID: "11111111-2222-4333-8444-555555555555",
+			UserAgent:     "codex-tui/0.170.0 (Mac OS 26.6.2; arm64) iTerm.app/3.7.0",
+			SyncSessionID: "019141aa-1111-7000-8000-000000000001",
+		},
 	}}
-	admin := &osInstallationAdminStub{profiles: profiles}
-	handler := &AccountHandler{adminService: admin}
-	router := gin.New()
-	router.POST("/accounts/:id/installation-id/regenerate", handler.RegenerateInstallationID)
-	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/accounts/71/installation-id/regenerate", strings.NewReader(`{"os":"macos"}`))
-	request.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(response, request)
-	require.Equal(t, http.StatusOK, response.Code)
-	require.Equal(t, "macos", admin.selectedOS)
-	var payload struct {
-		Data struct {
-			OS             string                         `json:"os"`
-			InstallationID string                         `json:"installation_id"`
-			Profiles       *service.OpenAIOAuthOSProfiles `json:"openai_oauth_os_profiles"`
-		} `json:"data"`
+	before := service.CloneOpenAIOAuthOSProfiles(profiles)
+	for _, test := range []struct {
+		name, body, selectedOS, installationID string
+	}{
+		{"explicit OS", `{"os":"macos"}`, "macos", profiles.Profiles["macos"].InstallationID},
+		{"legacy default OS", `{}`, "", "00000000-0000-4000-8000-000000000000"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			admin := &osInstallationAdminStub{
+				profiles: profiles,
+				stubAdminService: stubAdminService{getAccountResult: &service.Account{
+					ID: 71, Platform: service.PlatformOpenAI, Type: service.AccountTypeOAuth, OpenAIOAuthOSProfiles: profiles,
+				}},
+			}
+			router := gin.New()
+			router.POST("/accounts/:id/installation-id/regenerate", (&AccountHandler{adminService: admin}).RegenerateInstallationID)
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/accounts/71/installation-id/regenerate", strings.NewReader(test.body))
+			request.Header.Set("Content-Type", "application/json")
+			router.ServeHTTP(response, request)
+			require.Equal(t, http.StatusOK, response.Code)
+			require.Equal(t, test.selectedOS, admin.selectedOS)
+			var payload struct {
+				Data struct {
+					OS             string                         `json:"os"`
+					InstallationID string                         `json:"installation_id"`
+					Profiles       *service.OpenAIOAuthOSProfiles `json:"openai_oauth_os_profiles"`
+				} `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &payload))
+			require.Equal(t, "macos", payload.Data.OS)
+			require.Equal(t, test.installationID, payload.Data.InstallationID)
+			projected := payload.Data.Profiles.Profiles["macos"]
+			require.Equal(t, "codex-tui/0.174.0 (Mac OS 26.6.2; arm64) iTerm.app/3.7.0 (codex-tui; 0.174.0)", projected.UserAgent)
+			projected.UserAgent = profiles.Profiles["macos"].UserAgent
+			require.Equal(t, profiles.Profiles["macos"], projected)
+			require.Equal(t, before, profiles)
+		})
 	}
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &payload))
-	require.Equal(t, "macos", payload.Data.OS)
-	require.Equal(t, profiles.Profiles["macos"].InstallationID, payload.Data.InstallationID)
-	require.Equal(t, profiles, payload.Data.Profiles)
 }
 
 func TestRegenerateInstallationIDRejectsUnknownOSAndKeepsLegacyEmptyBody(t *testing.T) {

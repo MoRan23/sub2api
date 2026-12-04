@@ -44,27 +44,29 @@ func withOpenAIOAuthAuthUserAgent(ctx context.Context, ua string) context.Contex
 	if strings.TrimSpace(ua) == "" {
 		return ctx
 	}
-	ctx = context.WithValue(ctx, openAIOAuthAuthUAKey{}, ua)
-	ctx = WithOpenAINativeHTTPScope(ctx, nil, ua)
-	// A caller may already carry the account's default native scope. Both the
-	// application header and transport hint must use this explicitly bound OS.
+	identity := resolveCodexClientIdentityPlan(CodexClientIdentityNormalize, ua)
+	ctx = context.WithValue(ctx, openAIOAuthAuthUAKey{}, identity.UserAgent)
+	// Freeze one version for both the authorization header and transport hints,
+	// including when an earlier scope carries the account's default OS.
 	scope, _ := codexnative.ScopeFromContext(ctx)
-	scope.AccountUserAgent = ua
-	return codexnative.WithScope(ctx, scope)
+	scope.AccountUserAgent = identity.UserAgent
+	scope.CanonicalUserAgent = identity.UserAgent
+	ctx = codexnative.WithScope(ctx, scope)
+	return WithOpenAINativeHTTPScope(ctx, nil, identity.UserAgent)
 }
 
 // OpenAIOAuthAuthIdentity uses only the server-bound installation identity.
 func OpenAIOAuthAuthIdentity(ctx context.Context) (string, string) {
-	ua, originator := CodexCanonicalAuthIdentity()
 	if ctx != nil {
 		if bound, _ := ctx.Value(openAIOAuthAuthUAKey{}).(string); bound != "" {
-			return bound, originator
+			return bound, openai.CodexDefaultOriginator
 		}
 		if scope, ok := codexnative.ScopeFromContext(ctx); ok && scope.AccountUserAgent != "" {
-			return scope.AccountUserAgent, originator
+			identity := resolveCodexClientIdentityPlan(CodexClientIdentityNormalize, scope.AccountUserAgent)
+			return identity.UserAgent, identity.Originator
 		}
 	}
-	return ua, originator
+	return CodexCanonicalAuthIdentity()
 }
 
 func (s *OpenAIOAuthService) prepareAuthorizationTarget(ctx context.Context, target OpenAIOAuthAuthorizationTarget) (*openai.OAuthSession, error) {
