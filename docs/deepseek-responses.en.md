@@ -18,7 +18,17 @@ Only previously observed raw reasoning can restore missing history. Summaries do
 
 ## Redis history cache
 
-The cache uses the existing gateway Redis connection with a separate namespace. Its scope includes the user, API Key, original group, original thread/session execution identity, actual upstream model and upstream account. Existing Codex thread or generic session identifiers take precedence. When absent, the original request's `X-Claude-Code-Session-Id` or Claude session identifier in `metadata.user_id` is used. History is not reused across accounts or permission scopes. Requests without a reliable session identity receive only current-request and current-response repair.
+The cache uses the existing gateway Redis connection with a separate namespace. Its scope includes the user, API Key, original group, original thread/session execution identity, actual upstream model and upstream account. Each independent session or agent must supply a stable, unique identifier. Identity is selected from the original request in this order:
+
+1. Existing Codex thread sources: `thread-id`, `x-codex-turn-metadata`, and `x-codex-window-id` headers, followed by thread fields in `client_metadata`; then body `thread_id` and `metadata.thread_id`.
+2. Existing explicit session headers, including `session-id`, `session_id`, `conversation_id`, `X-Session-Affinity`, `X-Session-Id`, `X-OpenCode-Session`, and `X-Conversation-ID`.
+3. `X-Claude-Code-Session-Id` or an already supported Claude session format in `metadata.user_id`.
+4. Body `session_id` at the root, in `client_metadata`, then in `metadata`; followed by `conversation_id` in the same order.
+5. `prompt_cache_key`, as the final fallback.
+
+New fields accept nonempty strings without requiring UUIDs. Ordinary user, request, and message IDs are not session identities. Field location is diagnostic information only, not part of the cache key; new session/conversation fields use the existing `session` namespace. Selection serves only replay caching and does not rewrite headers, body identity, tool call IDs, existing outbound identity rules, or shared OAuth/WebSocket identity logic.
+
+Conflicting candidates of the same class are resolved by this priority and their source names are logged without rejecting the request. Existing winners retain their cache keys. An explicit session identifier replacing `prompt_cache_key` starts a new scope, which accumulates its own cache without reading or merging the old scope. History is not reused across accounts or permission scopes. Requests without reliable identity retain `no_identity`, continue forwarding, and receive only current-request and current-response repair.
 
 Each tool reference expires after seven days, with a maximum of 256 references per scope. A response stores one complete reasoning snapshot of at most 64 KiB. Recovery snapshots are saved only when a single reasoning item unambiguously corresponds to the tool batch. Tool arguments, complete requests and credentials are not cached.
 
@@ -28,4 +38,4 @@ The cache supports history compatibility without changing authentication, billin
 
 An upstream HTTP 400 reporting missing `reasoning_text` logs whether an execution scope exists, cache lookup status and hit counts, and reasoning/tool item counts in the final outgoing history. This distinguishes missing identity, cache misses and missing history content without logging text, session identifiers or tool call IDs.
 
-`deepseek.responses.replay_observed` records the observer's terminal state, cache store result, tool-reference count and reasoning byte count when the response ends or closes. It shares request IDs, an identity-source label and an anonymous `scope_fingerprint` with missing-reasoning and cache-failure logs, allowing requests to be correlated to distinguish changed scopes from missing cache writes. Read failures and early client closure do not drain the response.
+`deepseek.responses.replay_observed` records the observer's terminal state, cache store result, tool-reference count and reasoning byte count when the response ends or closes. It shares request IDs, the exact `identity_source` field, `identity_conflict_sources`, and an anonymous `scope_fingerprint` with missing-reasoning and cache-failure logs. Successful stores and missing-reasoning errors also log at most the last eight `tool_ref_fingerprints`. These digests include the scope, so identical calls in different scopes cannot be correlated; no reference digests are generated without a scope. Compare `stored`, `hit`, and reference digests across requests to distinguish missing identity, changed scopes, and misses within an existing scope. Read failures and early client closure do not drain the response.

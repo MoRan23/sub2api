@@ -18,7 +18,17 @@ OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时�
 
 ## Redis 历史缓存
 
-缓存复用网关 Redis，使用独立命名空间。作用域包含用户、API Key、原分组、原始线程或会话执行身份、实际模型和上游账号。优先使用已有 Codex 线程或通用会话标识；缺失时读取原始请求中的 `X-Claude-Code-Session-Id`，或 `metadata.user_id` 中的 Claude 会话标识。跨账号或跨权限范围不会复用历史；没有可靠会话身份时只进行本次请求和响应修补。
+缓存复用网关 Redis，使用独立命名空间。作用域包含用户、API Key、原分组、原始线程或会话执行身份、实际模型和上游账号。每个独立会话或 agent 需要稳定、唯一的会话标识，按原始请求的以下顺序选择：
+
+1. 现有 Codex 线程来源：`thread-id`、`x-codex-turn-metadata`、`x-codex-window-id` 请求头，以及 `client_metadata` 中的线程字段；随后检查正文 `thread_id`、`metadata.thread_id`。
+2. 已支持的显式会话请求头，例如 `session-id`、`session_id`、`conversation_id`、`X-Session-Affinity`、`X-Session-Id`、`X-OpenCode-Session`、`X-Conversation-ID`。
+3. `X-Claude-Code-Session-Id` 或 `metadata.user_id` 中已有支持的 Claude 会话格式。
+4. 正文 `session_id`，依次检查顶层、`client_metadata`、`metadata`；随后以相同顺序检查 `conversation_id`。
+5. `prompt_cache_key`，仅作最后兜底。
+
+新增字段只接受非空字符串，不要求 UUID。普通用户、请求和消息 ID 不充当会话身份。字段位置只影响诊断来源，不参与缓存键；新增 session/conversation 字段复用 `session` 命名空间。身份选择只服务回放缓存，不修改请求头、正文身份、工具调用 ID 或既有出站身份规则，也不改变共享 OAuth/WebSocket 身份逻辑。
+
+同类候选值冲突时按上述优先级选择并记录来源，不拒绝请求。旧来源仍胜出时原键不变；明确会话标识替代 `prompt_cache_key` 时使用新作用域，重新积累缓存，不双读或合并旧缓存。跨账号或跨权限范围不会复用历史；没有可靠身份时记录 `no_identity`，继续转发并只进行本次请求和响应修补。
 
 每个工具引用保留 7 天，每个作用域最多 256 个引用。同一响应只保存一份完整 reasoning 快照，单份最多 64 KiB；只有单一 reasoning 项可明确对应工具批次时才保存恢复快照。缓存不保存工具参数、完整请求或凭据。
 
@@ -28,4 +38,4 @@ OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时�
 
 上游返回缺少 `reasoning_text` 的 HTTP 400 时，日志记录会话作用域是否存在、缓存查询状态及命中数量，以及最终发送历史中的推理项和工具项数量，用于区分身份缺失、缓存未命中与历史内容缺失。诊断不记录正文、会话标识或工具调用 ID。
 
-`deepseek.responses.replay_observed` 在响应结束或关闭时记录观察器终态、缓存保存结果、工具引用数和推理字节数。它与缺推理错误、缓存失败日志共享请求 ID、身份来源标签和匿名 `scope_fingerprint`，可对照前后请求判断会话作用域是否改变，以及此前是否完成缓存写入；读取错误或客户端提前关闭时不额外读取响应。
+`deepseek.responses.replay_observed` 在响应结束或关闭时记录观察器终态、缓存保存结果、工具引用数和推理字节数。它与缺推理错误、缓存失败日志共享请求 ID、具体字段 `identity_source`、同类冲突来源 `identity_conflict_sources` 和匿名 `scope_fingerprint`。成功保存和缺推理错误还记录末尾至多 8 个 `tool_ref_fingerprints`，摘要包含作用域，相同调用在不同作用域下不能关联；没有作用域时不生成引用摘要。可对照前后请求的 `stored`、`hit` 和引用摘要，区分身份缺失、作用域变化与已有身份下的缓存未命中。读取错误或客户端提前关闭时不额外读取响应。

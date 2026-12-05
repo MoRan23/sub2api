@@ -90,6 +90,83 @@ func TestGatewayCacheDeepSeekResponsesReplayIsolation(t *testing.T) {
 	require.Equal(t, "batch-0", got[calls[0]].BatchID)
 }
 
+func TestGatewayCacheDeepSeekResponsesReplayConcurrentScopeIsolation(t *testing.T) {
+	server := miniredis.RunT(t)
+	_, first := newDeepSeekResponsesReplayTestClient(t, server)
+	_, second := newDeepSeekResponsesReplayTestClient(t, server)
+	ctx := context.Background()
+	caches := []service.DeepSeekResponsesReplayCache{first, second}
+	scopes := []string{"agent-a", "agent-b"}
+	call := service.DeepSeekResponsesCall{OutputType: "function_call_output", CallID: "shared"}
+	for round := range 32 {
+		batch := fmt.Sprintf("batch-%d", round)
+		errors := make(chan error, len(scopes))
+		var stored, workers sync.WaitGroup
+		stored.Add(len(scopes))
+		for i, scope := range scopes {
+			workers.Go(func() {
+				reasoning := json.RawMessage(fmt.Sprintf(`[{"type":"reasoning","scope":%q,"round":%d}]`, scope, round))
+				err := caches[i].StoreDeepSeekResponsesReplay(ctx, scope, batch, []service.DeepSeekResponsesCall{call}, reasoning)
+				stored.Done()
+				if err != nil {
+					errors <- err
+					return
+				}
+				stored.Wait()
+				got, err := caches[1-i].LoadDeepSeekResponsesReplay(ctx, scope, []service.DeepSeekResponsesCall{call})
+				if err != nil {
+					errors <- err
+					return
+				}
+				replay, exists := got[call]
+				if !exists || replay.BatchID != batch || string(replay.Reasoning) != string(reasoning) {
+					errors <- fmt.Errorf("scope %s received mixed or missing replay for %s: %+v", scope, batch, replay)
+				}
+			})
+		}
+		workers.Wait()
+		close(errors)
+		for err := range errors {
+			require.NoError(t, err)
+		}
+	}
+}
+
+func TestGatewayCacheDeepSeekResponsesReplayScopeEvictionIsolation(t *testing.T) {
+	server := miniredis.RunT(t)
+	client, cache := newDeepSeekResponsesReplayTestClient(t, server)
+	ctx := context.Background()
+	oldCall := service.DeepSeekResponsesCall{OutputType: "function_call_output", CallID: "shared"}
+	reasoningA := json.RawMessage(`[{"type":"reasoning","scope":"agent-a"}]`)
+	require.NoError(t, cache.StoreDeepSeekResponsesReplay(ctx, "agent-a", "old", []service.DeepSeekResponsesCall{oldCall}, reasoningA))
+	require.NoError(t, cache.StoreDeepSeekResponsesReplay(ctx, "agent-b", "old", []service.DeepSeekResponsesCall{oldCall}, json.RawMessage(`[{"type":"reasoning","scope":"agent-b"}]`)))
+
+	calls := make([]service.DeepSeekResponsesCall, service.DeepSeekResponsesReplayMaxCalls)
+	for wave := range 2 {
+		for i := range calls {
+			calls[i] = service.DeepSeekResponsesCall{OutputType: "function_call_output", CallID: fmt.Sprintf("call-%d-%d", wave, i)}
+		}
+		require.NoError(t, cache.StoreDeepSeekResponsesReplay(ctx, "agent-b", fmt.Sprintf("batch-%d", wave), calls, json.RawMessage(`[{"scope":"agent-b"}]`)))
+	}
+
+	gotA, err := cache.LoadDeepSeekResponsesReplay(ctx, "agent-a", []service.DeepSeekResponsesCall{oldCall})
+	require.NoError(t, err)
+	require.Equal(t, map[service.DeepSeekResponsesCall]service.DeepSeekResponsesReplay{
+		oldCall: {BatchID: "old", Reasoning: reasoningA},
+	}, gotA)
+	gotB, err := cache.LoadDeepSeekResponsesReplay(ctx, "agent-b", append(calls, oldCall))
+	require.NoError(t, err)
+	require.Len(t, gotB, service.DeepSeekResponsesReplayMaxCalls)
+	require.NotContains(t, gotB, oldCall)
+	require.Equal(t, "batch-1", gotB[calls[len(calls)-1]].BatchID)
+	keysA := deepSeekResponsesReplayKeys("agent-a")
+	keysB := deepSeekResponsesReplayKeys("agent-b")
+	require.EqualValues(t, 1, client.HLen(ctx, keysA[0]).Val())
+	require.Equal(t, string(reasoningA), client.HGet(ctx, keysA[3], "old").Val())
+	require.EqualValues(t, service.DeepSeekResponsesReplayMaxCalls, client.HLen(ctx, keysB[0]).Val())
+	require.EqualValues(t, 1, client.HLen(ctx, keysB[3]).Val(), "scope B removes only its own orphan snapshots")
+}
+
 func TestGatewayCacheDeepSeekResponsesReplayTTL(t *testing.T) {
 	server := miniredis.RunT(t)
 	server.SetTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))

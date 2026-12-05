@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -22,6 +23,7 @@ type deepSeekResponsesReplayState struct {
 	scope                   string
 	accountID               int64
 	identitySource          string
+	identityConflicts       []string
 	suppressReasoningReplay bool
 	lookupStatus            string
 	requestedRefs           int
@@ -136,6 +138,7 @@ func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Conte
 		zap.Int("wire_empty_reasoning_items", reasoningItems-rawReasoningItems),
 		zap.Int("wire_tool_calls", toolCalls),
 		zap.Int("wire_tool_outputs", toolOutputs),
+		zap.Strings("tool_ref_fingerprints", state.toolReferenceDigests(deepSeekResponsesHistoryCalls(wireBody))),
 	)
 }
 
@@ -144,6 +147,7 @@ func (state *deepSeekResponsesReplayState) diagnosticFields() []zap.Field {
 		zap.Int64("account_id", state.accountID),
 		zap.String("scope_fingerprint", state.scope[:min(16, len(state.scope))]),
 		zap.String("identity_source", state.identitySource),
+		zap.Strings("identity_conflict_sources", state.identityConflicts),
 		zap.Bool("scope_present", state.scope != ""),
 		zap.Bool("cache_enabled", state.cache != nil),
 		zap.String("lookup_status", state.lookupStatus),
@@ -153,12 +157,26 @@ func (state *deepSeekResponsesReplayState) diagnosticFields() []zap.Field {
 	}
 }
 
+func (state *deepSeekResponsesReplayState) toolReferenceDigests(calls []DeepSeekResponsesCall) []string {
+	if state.scope == "" || len(calls) == 0 {
+		return nil
+	}
+	calls = calls[max(0, len(calls)-8):]
+	digests := make([]string, len(calls))
+	for i, call := range calls {
+		digest := sha256.Sum256([]byte(state.scope + "\x00" + call.OutputType + "\x00" + call.CallID))
+		digests[i] = hex.EncodeToString(digest[:16])
+	}
+	return digests
+}
+
 func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.Response) {
 	if state == nil {
 		return
 	}
 	requestLogger := logger.FromContext(ctx).With(state.diagnosticFields()...)
 	storeStatus := "no_terminal"
+	var storedRefs []string
 	resp.Body = wrapDeepSeekResponsesBody(resp.Body, resp.Header.Get("Content-Type"), func(batchID string, calls []DeepSeekResponsesCall, reasoning json.RawMessage) {
 		storeStatus = "cache_unavailable"
 		if state.cache == nil {
@@ -179,6 +197,7 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 			return
 		}
 		storeStatus = "stored"
+		storedRefs = state.toolReferenceDigests(calls)
 	})
 	wrapped, ok := resp.Body.(*deepSeekResponsesBody)
 	if !ok {
@@ -192,6 +211,7 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 			zap.Int("observed_tool_calls", observed.ToolCalls),
 			zap.Int("observed_reasoning_items", observed.ReasoningItems),
 			zap.Int("observed_reasoning_bytes", observed.ReasoningBytes),
+			zap.Strings("tool_ref_fingerprints", storedRefs),
 		)
 	}
 }

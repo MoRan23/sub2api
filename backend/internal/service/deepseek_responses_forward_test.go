@@ -289,14 +289,13 @@ func TestDeepSeekNativeResponsesForwardClaudeSessionReplay(t *testing.T) {
 	}
 }
 
-func TestDeepSeekNativeResponsesForwardClaudeSessionScopePrecedence(t *testing.T) {
+func TestDeepSeekNativeResponsesForwardExplicitSessionPrecedesClaude(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, existing := range []struct {
-		name, header, bodyField string
+		name, header string
 	}{
-		{"codex thread", "thread-id", ""},
-		{"generic session", "session-id", ""},
-		{"prompt cache key", "", `,"prompt_cache_key":"existing-session"`},
+		{"codex thread", "thread-id"},
+		{"generic session", "session-id"},
 	} {
 		t.Run(existing.name, func(t *testing.T) {
 			cache := &deepSeekForwardReplayCache{}
@@ -312,7 +311,7 @@ func TestDeepSeekNativeResponsesForwardClaudeSessionScopePrecedence(t *testing.T
 				`[{"role":"user","content":"run both tools"}]`,
 				`[` + deepSeekForwardCallOne + `,{"type":"function_call_output","call_id":"call_native_one","output":"first result"}]`,
 			} {
-				body := []byte(fmt.Sprintf(`{"model":"deepseek-flash","stream":false,"input":%s%s}`, input, existing.bodyField))
+				body := []byte(fmt.Sprintf(`{"model":"deepseek-flash","stream":false,"input":%s}`, input))
 				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
 				c.Request.Header.Del("thread-id")
 				if existing.header != "" {
