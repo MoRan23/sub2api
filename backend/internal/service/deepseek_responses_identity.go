@@ -46,6 +46,7 @@ func deepSeekResponsesIdentityString(value gjson.Result) string {
 func resolveDeepSeekResponsesIdentity(c *gin.Context, originalBody []byte, apiKeyID int64) deepSeekResponsesIdentity {
 	identity := deepSeekResponsesIdentity{source: "none"}
 	var bodyThread, bodySession, bodyConversation, bodyPromptCacheKey, payloadType gjson.Result
+	var bodyThreadCamel, bodySessionCamel, bodyConversationCamel, bodyChat, bodyChatCamel, responseConversation gjson.Result
 	var clientMetadata, metadata, response gjson.Result
 	var duplicateClientMetadata, duplicateMetadata bool
 	walkValidJSONObject(originalBody, func(rawKey, rawValue []byte) bool {
@@ -57,6 +58,18 @@ func resolveDeepSeekResponsesIdentity(c *gin.Context, originalBody []byte, apiKe
 			field = &bodySession
 		case "conversation_id":
 			field = &bodyConversation
+		case "threadId":
+			field = &bodyThreadCamel
+		case "sessionId":
+			field = &bodySessionCamel
+		case "conversationId":
+			field = &bodyConversationCamel
+		case "chat_id":
+			field = &bodyChat
+		case "chatId":
+			field = &bodyChatCamel
+		case "conversation":
+			field = &responseConversation
 		case "prompt_cache_key":
 			field = &bodyPromptCacheKey
 		case "client_metadata":
@@ -137,30 +150,71 @@ func resolveDeepSeekResponsesIdentity(c *gin.Context, originalBody []byte, apiKe
 		deepSeekResponsesIdentityCandidate{"body.metadata.conversation_id", deepSeekResponsesIdentityString(metadataField("conversation_id")), "session"},
 	)
 
+	threadAliases := [...]deepSeekResponsesIdentityCandidate{
+		{"header.thread_id", header("Thread_id"), "thread"},
+		{"header.x-thread-id", header("X-Thread-Id"), "thread"},
+		{"body.threadId", deepSeekResponsesIdentityString(bodyThreadCamel), "thread"},
+		{"body.client_metadata.threadId", deepSeekResponsesIdentityString(clientField("threadId")), "thread"},
+		{"body.metadata.threadId", deepSeekResponsesIdentityString(metadataField("threadId")), "thread"},
+	}
+	conversationSource := "body.conversation"
+	conversation := deepSeekResponsesIdentityString(responseConversation)
+	if responseConversation.IsObject() {
+		conversationSource += ".id"
+		conversation = deepSeekResponsesIdentityString(responseConversation.Get("id"))
+	}
+	sessionAliases := [...]deepSeekResponsesIdentityCandidate{
+		{"header.x-deepseek-harness-session-id", header("X-Deepseek-Harness-Session-Id"), "session"},
+		{"header.x-opencode-session-id", header("X-Opencode-Session-Id"), "session"},
+		{"header.conversation-id", header("Conversation-Id"), "session"},
+		{"body.sessionId", deepSeekResponsesIdentityString(bodySessionCamel), "session"},
+		{"body.client_metadata.sessionId", deepSeekResponsesIdentityString(clientField("sessionId")), "session"},
+		{"body.metadata.sessionId", deepSeekResponsesIdentityString(metadataField("sessionId")), "session"},
+		{"body.conversationId", deepSeekResponsesIdentityString(bodyConversationCamel), "session"},
+		{"body.client_metadata.conversationId", deepSeekResponsesIdentityString(clientField("conversationId")), "session"},
+		{"body.metadata.conversationId", deepSeekResponsesIdentityString(metadataField("conversationId")), "session"},
+		{"body.chat_id", deepSeekResponsesIdentityString(bodyChat), "session"},
+		{"body.client_metadata.chat_id", deepSeekResponsesIdentityString(clientField("chat_id")), "session"},
+		{"body.metadata.chat_id", deepSeekResponsesIdentityString(metadataField("chat_id")), "session"},
+		{"body.chatId", deepSeekResponsesIdentityString(bodyChatCamel), "session"},
+		{"body.client_metadata.chatId", deepSeekResponsesIdentityString(clientField("chatId")), "session"},
+		{"body.metadata.chatId", deepSeekResponsesIdentityString(metadataField("chatId")), "session"},
+		{conversationSource, conversation, "session"},
+	}
+
+	// Preserve established winners and their cache keys when clients send aliases too.
 	var selected deepSeekResponsesIdentityCandidate
-	for _, candidates := range [...][]deepSeekResponsesIdentityCandidate{threads[:], sessions} {
-		firstValue := ""
-		conflict := false
+	for _, candidates := range [...][]deepSeekResponsesIdentityCandidate{threads[:], sessions, threadAliases[:], sessionAliases[:]} {
 		for _, candidate := range candidates {
-			if candidate.value == "" {
-				continue
-			}
-			if selected.value == "" {
+			if selected.value == "" && candidate.value != "" {
 				selected = candidate
 			}
-			if firstValue == "" {
-				firstValue = candidate.value
-			}
-			if candidate.value != firstValue {
-				conflict = true
+		}
+	}
+	for _, groups := range [...][2][]deepSeekResponsesIdentityCandidate{{threads[:], threadAliases[:]}, {sessions, sessionAliases[:]}} {
+		firstValue := ""
+		conflict := false
+		for _, candidates := range groups {
+			for _, candidate := range candidates {
+				if candidate.value == "" {
+					continue
+				}
+				if firstValue == "" {
+					firstValue = candidate.value
+				}
+				if candidate.value != firstValue {
+					conflict = true
+				}
 			}
 		}
 		if !conflict {
 			continue
 		}
-		for _, candidate := range candidates {
-			if candidate.value != "" {
-				identity.conflicts = append(identity.conflicts, candidate.source)
+		for _, candidates := range groups {
+			for _, candidate := range candidates {
+				if candidate.value != "" {
+					identity.conflicts = append(identity.conflicts, candidate.source)
+				}
 			}
 		}
 	}

@@ -2569,8 +2569,84 @@ func (r *responsesStreamOutputItems) Count() int {
 	return len(r.items)
 }
 
-// BuildOutput returns the remembered items ordered by output_index.
-func (r *responsesStreamOutputItems) BuildOutput() ([]byte, bool) {
+// CoversOutput checks identities as well as length: a terminal-only reasoning
+// item can replace a missing tool while leaving the array length unchanged.
+func (r *responsesStreamOutputItems) CoversOutput(terminal []gjson.Result) bool {
+	if !r.HasItems() {
+		return true
+	}
+	if len(terminal) < r.Count() {
+		return false
+	}
+	aligned := true
+	for index, raw := range r.items {
+		if index < 0 || index >= len(terminal) {
+			aligned = false
+			break
+		}
+		item := terminal[index]
+		if bytes.Equal(raw, []byte(item.Raw)) && item.Get("type").String() != "" {
+			if outputIndex := item.Get("output_index"); !outputIndex.Exists() || outputIndex.Int() == int64(index) {
+				continue
+			}
+		}
+		done := gjson.ParseBytes(raw)
+		if id := done.Get("id").String(); id != "" && item.Get("id").String() == id {
+			continue
+		}
+		if callID := done.Get("call_id").String(); callID != "" && item.Get("call_id").String() == callID {
+			continue
+		}
+		aligned = false
+		break
+	}
+	if aligned {
+		return true
+	}
+	ids := make(map[string]bool, len(terminal))
+	callIDs := make(map[string]bool, len(terminal))
+	types := make(map[string]int)
+	for _, item := range terminal {
+		ids[item.Get("id").String()] = true
+		callIDs[item.Get("call_id").String()] = true
+		types[item.Get("type").String()]++
+	}
+	for _, raw := range r.items {
+		types[gjson.GetBytes(raw, "type").String()]++
+	}
+	for index, raw := range r.items {
+		done := gjson.ParseBytes(raw)
+		id, callID := done.Get("id").String(), done.Get("call_id").String()
+		if id != "" && ids[id] || callID != "" && callIDs[callID] {
+			continue
+		}
+		if index < 0 || index >= len(terminal) {
+			return false
+		}
+		item := terminal[index]
+		if outputIndex := item.Get("output_index"); outputIndex.Exists() && outputIndex.Int() != int64(index) {
+			return false
+		}
+		kind := done.Get("type").String()
+		if kind == "" || item.Get("type").String() != kind {
+			return false
+		}
+		terminalID, terminalCallID := item.Get("id").String(), item.Get("call_id").String()
+		if id != "" && terminalID != "" && id != terminalID || callID != "" && terminalCallID != "" && callID != terminalCallID {
+			return false
+		}
+		// Without a shared ID, only a unique type or unchanged raw item
+		// makes the same-position match unambiguous.
+		if types[kind] != 2 && item.Raw != done.Raw {
+			return false
+		}
+	}
+	return true
+}
+
+// BuildOutput keeps done items in output_index order and merges an incomplete
+// terminal output without discarding terminal-only items or updated fields.
+func (r *responsesStreamOutputItems) BuildOutput(terminal []gjson.Result) ([]byte, bool) {
 	if !r.HasItems() {
 		return nil, false
 	}
@@ -2582,6 +2658,98 @@ func (r *responsesStreamOutputItems) BuildOutput() ([]byte, bool) {
 	ordered := make([]json.RawMessage, 0, len(indexes))
 	for _, index := range indexes {
 		ordered = append(ordered, r.items[index])
+	}
+	if len(terminal) > 0 {
+		outputIndexes := append([]int(nil), indexes...)
+		byID := make(map[string]int, len(ordered))
+		byCallID := make(map[string]int, len(ordered))
+		rememberIdentity := func(item gjson.Result, index int) {
+			if id := item.Get("id").String(); id != "" {
+				byID[id] = index
+			}
+			if callID := item.Get("call_id").String(); callID != "" {
+				byCallID[callID] = index
+			}
+		}
+		for index, raw := range ordered {
+			rememberIdentity(gjson.ParseBytes(raw), index)
+		}
+		matched := make(map[int]bool, len(terminal))
+		for terminalIndex, item := range terminal {
+			index, found := byID[item.Get("id").String()]
+			if !found {
+				index, found = byCallID[item.Get("call_id").String()]
+			}
+			if !found {
+				// A truncated array's position is not its output_index. Only
+				// use an explicit index or an unambiguous same-type candidate,
+				// and never combine items with conflicting identities.
+				candidate := -1
+				outputIndex := item.Get("output_index")
+				for position, doneIndex := range indexes {
+					if matched[position] || (outputIndex.Exists() && outputIndex.Int() != int64(doneIndex)) {
+						continue
+					}
+					done := gjson.ParseBytes(ordered[position])
+					if item.Get("type").String() == "" || item.Get("type").String() != done.Get("type").String() {
+						continue
+					}
+					id, doneID := item.Get("id").String(), done.Get("id").String()
+					callID, doneCallID := item.Get("call_id").String(), done.Get("call_id").String()
+					if (id != "" && doneID != "" && id != doneID) || (callID != "" && doneCallID != "" && callID != doneCallID) {
+						continue
+					}
+					if candidate >= 0 {
+						candidate = -1
+						break
+					}
+					candidate = position
+				}
+				index, found = candidate, candidate >= 0
+			}
+			if !found {
+				rememberIdentity(item, len(ordered))
+				ordered = append(ordered, json.RawMessage(item.Raw))
+				if outputIndex := item.Get("output_index"); outputIndex.Exists() {
+					terminalIndex = int(outputIndex.Int())
+				}
+				if _, occupied := r.items[terminalIndex]; occupied {
+					terminalIndex = indexes[len(indexes)-1] + 1 + len(terminal)
+				}
+				outputIndexes = append(outputIndexes, terminalIndex)
+				continue
+			}
+			var doneFields, terminalFields map[string]json.RawMessage
+			if json.Unmarshal(ordered[index], &doneFields) != nil || json.Unmarshal([]byte(item.Raw), &terminalFields) != nil {
+				return nil, false
+			}
+			for key, value := range doneFields {
+				if _, exists := terminalFields[key]; !exists {
+					terminalFields[key] = value
+				}
+			}
+			merged, err := json.Marshal(terminalFields)
+			if err != nil {
+				return nil, false
+			}
+			ordered[index] = merged
+			matched[index] = true
+			rememberIdentity(gjson.ParseBytes(merged), index)
+		}
+		// Place terminal-only items in unoccupied output slots. On a slot
+		// conflict, keep the done ordering and append the distinct item.
+		order := make([]int, len(ordered))
+		for index := range order {
+			order[index] = index
+		}
+		sort.SliceStable(order, func(i, j int) bool {
+			return outputIndexes[order[i]] < outputIndexes[order[j]]
+		})
+		mergedOutput := make([]json.RawMessage, len(ordered))
+		for index, position := range order {
+			mergedOutput[index] = ordered[position]
+		}
+		ordered = mergedOutput
 	}
 	encoded, err := json.Marshal(ordered)
 	if err != nil {
@@ -2599,14 +2767,14 @@ func normalizeResponsesStreamingTerminalOutput(data []byte, acc *apicompat.Buffe
 	}
 
 	output := gjson.GetBytes(data, "response.output")
+	var terminal []gjson.Result
 	hasAccumulatedOutput := (acc != nil && acc.HasContent()) || len(imageOutputs) > 0 || doneItems.HasItems()
 	if output.Exists() && output.IsArray() {
-		terminalCount := len(output.Array())
-		// A terminal output carrying at least as many items as the stream
-		// reported is left untouched. Carrying fewer means the terminal
-		// dropped items the stream already reported as done, and those
-		// reported items are the authoritative record of the turn.
-		if terminalCount > 0 && terminalCount >= doneItems.Count() {
+		terminal = output.Array()
+		terminalCount := len(terminal)
+		// Complete terminal output retains its original bytes. A truncated
+		// terminal needs the done items merged with its own final fields.
+		if terminalCount > 0 && doneItems.CoversOutput(terminal) {
 			return data, false
 		}
 		if terminalCount == 0 && !hasAccumulatedOutput {
@@ -2618,7 +2786,7 @@ func normalizeResponsesStreamingTerminalOutput(data []byte, acc *apicompat.Buffe
 	// Same precedence as reconstructResponseOutputFromSSE: the items the stream
 	// actually reported win over anything rebuilt from deltas. Image generation
 	// items arrive as done events too, so imageOutputs would duplicate them here.
-	if reconstructed, ok := doneItems.BuildOutput(); ok {
+	if reconstructed, ok := doneItems.BuildOutput(terminal); ok {
 		outputJSON = reconstructed
 	} else if reconstructed, ok := buildResponsesOutputJSON(acc, imageOutputs); ok {
 		outputJSON = reconstructed

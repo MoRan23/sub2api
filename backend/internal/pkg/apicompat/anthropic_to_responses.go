@@ -29,6 +29,8 @@ func AnthropicToResponsesWithMinOutputTokens(req *AnthropicRequest, minOutputTok
 type AnthropicToResponsesOptions struct {
 	MinOutputTokens                int
 	DeferReasoningEffortValidation bool
+	// PreserveReasoningText retains plaintext thinking for compatible Responses providers.
+	PreserveReasoningText bool
 }
 
 func AnthropicToResponsesWithOptions(req *AnthropicRequest, options AnthropicToResponsesOptions) (*ResponsesRequest, error) {
@@ -37,7 +39,7 @@ func AnthropicToResponsesWithOptions(req *AnthropicRequest, options AnthropicToR
 			return nil, err
 		}
 	}
-	input, err := convertAnthropicToResponsesInput(req.System, req.Messages)
+	input, err := convertAnthropicToResponsesInput(req.System, req.Messages, options.PreserveReasoningText)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +142,7 @@ func convertAnthropicToolChoiceToResponses(raw json.RawMessage) (json.RawMessage
 
 // convertAnthropicToResponsesInput builds the Responses API input items array
 // from the Anthropic system field and message list.
-func convertAnthropicToResponsesInput(system json.RawMessage, msgs []AnthropicMessage) ([]ResponsesInputItem, error) {
+func convertAnthropicToResponsesInput(system json.RawMessage, msgs []AnthropicMessage, preserveReasoningText bool) ([]ResponsesInputItem, error) {
 	var out []ResponsesInputItem
 
 	// System prompt → developer role input item. ChatGPT Codex SSE behaves like
@@ -162,7 +164,7 @@ func convertAnthropicToResponsesInput(system json.RawMessage, msgs []AnthropicMe
 	}
 
 	for _, m := range msgs {
-		items, err := anthropicMsgToResponsesItems(m)
+		items, err := anthropicMsgToResponsesItems(m, preserveReasoningText)
 		if err != nil {
 			return nil, err
 		}
@@ -201,12 +203,12 @@ func isAnthropicBillingHeaderText(text string) bool {
 
 // anthropicMsgToResponsesItems converts a single Anthropic message into one
 // or more Responses API input items.
-func anthropicMsgToResponsesItems(m AnthropicMessage) ([]ResponsesInputItem, error) {
+func anthropicMsgToResponsesItems(m AnthropicMessage, preserveReasoningText bool) ([]ResponsesInputItem, error) {
 	switch m.Role {
 	case "user":
 		return anthropicUserToResponses(m.Content)
 	case "assistant":
-		return anthropicAssistantToResponses(m.Content)
+		return anthropicAssistantToResponses(m.Content, preserveReasoningText)
 	case "system":
 		// Mid-conversation system turns (e.g. hook output) keep system-level
 		// authority: Responses uses developer for them, not user.
@@ -294,8 +296,8 @@ func anthropicUserToResponses(raw json.RawMessage) ([]ResponsesInputItem, error)
 // tool_use blocks → function_call items.
 // thinking blocks with signature → reasoning items (encrypted_content) so
 // multi-turn Grok/Codex prompt cache can reuse prior reasoning prefixes.
-// thinking without signature remains ignored (not accepted as plain text input).
-func anthropicAssistantToResponses(raw json.RawMessage) ([]ResponsesInputItem, error) {
+// Unsigned thinking is ignored unless the caller enables plaintext replay.
+func anthropicAssistantToResponses(raw json.RawMessage, preserveReasoningText bool) ([]ResponsesInputItem, error) {
 	// Try plain string.
 	var s string
 	if err := json.Unmarshal(raw, &s); err == nil {
@@ -319,6 +321,14 @@ func anthropicAssistantToResponses(raw json.RawMessage) ([]ResponsesInputItem, e
 	// assistant message that followed it.
 	for _, b := range blocks {
 		if b.Type != "thinking" {
+			continue
+		}
+		if preserveReasoningText && b.Thinking != "" {
+			content, err := json.Marshal([]ResponsesContentPart{{Type: "reasoning_text", Text: b.Thinking}})
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, ResponsesInputItem{Type: "reasoning", Content: content, EncryptedContent: b.Signature})
 			continue
 		}
 		sig := strings.TrimSpace(b.Signature)
@@ -378,7 +388,10 @@ func toResponsesCallID(id string) string {
 }
 
 // fromResponsesCallID reverses old prefixed IDs while preserving current IDs.
-func fromResponsesCallID(id string) string {
+func fromResponsesCallID(id string, preserve ...bool) string {
+	if len(preserve) > 0 && preserve[0] {
+		return id
+	}
 	if after, ok := strings.CutPrefix(id, "fc_"); ok {
 		// Only strip if the remainder doesn't look like it was already "fc_" prefixed.
 		// E.g. "fc_toolu_xxx" → "toolu_xxx", "fc_call_xxx" → "call_xxx"

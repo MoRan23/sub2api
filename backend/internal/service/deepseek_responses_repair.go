@@ -93,6 +93,8 @@ func prepareDeepSeekResponsesHistory(body []byte, replay map[DeepSeekResponsesCa
 	})
 	items, moved := orderDeepSeekResponsesOutputs(items)
 	changed = changed || moved
+	items, moved = orderDeepSeekResponsesLateReasoning(items, replay)
+	changed = changed || moved
 	changed = groupDeepSeekResponsesBatch(items, replay) || changed
 	if gjson.GetBytes(body, "reasoning.effort").String() != "none" && len(replay) != 0 {
 		items, moved = restoreDeepSeekResponsesReasoning(items, replay)
@@ -504,21 +506,32 @@ type deepSeekResponsesText struct {
 	final json.RawMessage
 }
 
+type deepSeekResponsesLifecycle struct {
+	index int
+	added bool
+	done  bool
+}
+
 type deepSeekResponsesObserver struct {
 	mu         sync.Mutex
 	onComplete func(string, []DeepSeekResponsesCall, json.RawMessage)
 
-	calls          []DeepSeekResponsesCall
-	seenCalls      map[DeepSeekResponsesCall]bool
-	parts          map[string]map[int]*deepSeekResponsesText
-	identities     map[string]string
-	itemIDs        map[string]string
-	reasoning      map[string]json.RawMessage
-	reasoningIndex int
-	retained       int
-	disabled       bool
-	finished       bool
-	status         string
+	calls                    []DeepSeekResponsesCall
+	seenCalls                map[DeepSeekResponsesCall]bool
+	parts                    map[string]map[int]*deepSeekResponsesText
+	identities               map[string]string
+	itemIDs                  map[string]string
+	reasoning                map[string]json.RawMessage
+	reasoningLifecycle       map[string]deepSeekResponsesLifecycle
+	occupiedOutputIndexes    map[int]bool
+	terminalReasoningIndexes []int
+	stream                   bool
+	sequenceOffset           int64
+	reasoningIndex           int
+	retained                 int
+	disabled                 bool
+	finished                 bool
+	status                   string
 }
 
 func (o *deepSeekResponsesObserver) stopForSizeLimit() {
@@ -531,6 +544,8 @@ func (o *deepSeekResponsesObserver) stopForSizeLimit() {
 	o.identities = nil
 	o.itemIDs = nil
 	o.reasoning = nil
+	o.reasoningLifecycle = nil
+	o.occupiedOutputIndexes = nil
 	o.disabled = true
 	o.finished = true
 	o.status = "size_limit"
@@ -630,6 +645,7 @@ func (o *deepSeekResponsesObserver) observeText(event gjson.Result, kind string)
 	if o.disabled {
 		return
 	}
+	o.noteReasoningIndex(key, outputIndex)
 	if o.parts == nil {
 		o.parts = make(map[string]map[int]*deepSeekResponsesText)
 	}
@@ -671,6 +687,9 @@ func (o *deepSeekResponsesObserver) item(raw []byte, index int) []byte {
 	key := o.itemKey(item.Get("id").String(), index)
 	if o.disabled {
 		return raw
+	}
+	if o.stream {
+		o.noteReasoningIndex(key, index)
 	}
 	observed := make(map[int]json.RawMessage)
 	parts := o.parts[key]
@@ -755,7 +774,12 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 	output.ForEach(func(index, item gjson.Result) bool {
 		hasReasoning = hasReasoning || item.Get("type").String() == "reasoning"
 		before := []byte(item.Raw)
-		after := o.item(before, int(index.Int()))
+		outputIndex := int(index.Int())
+		if o.stream && item.Get("type").String() == "reasoning" {
+			outputIndex = o.reasoningOutputIndex(item, outputIndex)
+			o.terminalReasoningIndexes = append(o.terminalReasoningIndexes, outputIndex)
+		}
+		after := o.item(before, outputIndex)
 		changed = changed || !bytes.Equal(before, after)
 		items = append(items, after)
 		return true
@@ -766,6 +790,9 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 			normalized := o.item(item, index)
 			if o.disabled || !deepSeekResponsesHasText(normalized) {
 				continue
+			}
+			if o.stream {
+				o.terminalReasoningIndexes = append(o.terminalReasoningIndexes, index)
 			}
 			index = max(0, min(index, len(items)))
 			items = append(items, nil)
@@ -818,7 +845,9 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 	switch kind {
 	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done", "response.output_item.added", "response.output_item.done", "response.completed", "response.incomplete", "response.failed", "response.cancelled", "response.created", "response.in_progress":
 	default:
-		return frame
+		if o.sequenceOffset == 0 {
+			return frame
+		}
 	}
 	if !gjson.ValidBytes(payload) {
 		return frame
@@ -829,20 +858,45 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind string) []byte {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.stream = true
 	event := gjson.ParseBytes(payload)
 	original := payload
+	var before []byte
+	if kind == "response.output_item.added" || kind == "response.output_item.done" {
+		if index := event.Get("output_index"); index.Type == gjson.Number {
+			if o.occupiedOutputIndexes == nil {
+				o.occupiedOutputIndexes = make(map[int]bool)
+			}
+			o.occupiedOutputIndexes[int(index.Int())] = true
+		}
+	}
 	switch kind {
 	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done":
 		o.observeText(event, kind)
 	case "response.output_item.added":
 		item := event.Get("item")
 		if !o.disabled && item.Get("type").String() == "reasoning" {
-			o.item([]byte(item.Raw), int(event.Get("output_index").Int()))
+			index := int(event.Get("output_index").Int())
+			o.item([]byte(item.Raw), index)
+			if !o.disabled {
+				key := o.itemKey(item.Get("id").String(), index)
+				lifecycle := o.reasoningLifecycle[key]
+				lifecycle.added = true
+				o.reasoningLifecycle[key] = lifecycle
+			}
 		}
 	case "response.output_item.done":
 		item := event.Get("item")
 		if item.IsObject() {
-			normalized := o.item([]byte(item.Raw), int(event.Get("output_index").Int()))
+			index := int(event.Get("output_index").Int())
+			normalized := o.item([]byte(item.Raw), index)
+			if item.Get("type").String() == "reasoning" && !o.disabled {
+				before = o.missingReasoningEvents(normalized, index, false, event.Get("sequence_number"))
+				key := o.itemKey(item.Get("id").String(), index)
+				lifecycle := o.reasoningLifecycle[key]
+				lifecycle.done = true
+				o.reasoningLifecycle[key] = lifecycle
+			}
 			if !bytes.Equal(normalized, []byte(item.Raw)) {
 				payload, _ = sjson.SetRawBytes(payload, "item", normalized)
 			}
@@ -857,6 +911,14 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 			status := response.Get("status").String()
 			if response.Get("output").IsArray() && !response.Get("error").IsObject() && (status == "" || status == "completed" || status == "incomplete") {
 				if !o.disabled {
+					reasoningIndex := 0
+					gjson.GetBytes(normalized, "output").ForEach(func(_, item gjson.Result) bool {
+						if item.Get("type").String() == "reasoning" {
+							before = append(before, o.missingReasoningEvents([]byte(item.Raw), o.terminalReasoningIndexes[reasoningIndex], true, event.Get("sequence_number"))...)
+							reasoningIndex++
+						}
+						return true
+					})
 					o.status = strings.TrimPrefix(kind, "response.")
 				}
 				o.complete()
@@ -872,8 +934,16 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 		o.reasoning = nil
 
 	}
+	if o.sequenceOffset > 0 {
+		if sequence := event.Get("sequence_number"); sequence.Type == gjson.Number {
+			payload, _ = sjson.SetBytes(payload, "sequence_number", sequence.Int()+o.sequenceOffset)
+		}
+	}
 	if bytes.Equal(original, payload) {
-		return frame
+		if len(before) == 0 {
+			return frame
+		}
+		return append(before, frame...)
 	}
 	if bytes.ContainsAny(payload, "\r\n") {
 		var compact bytes.Buffer
@@ -882,7 +952,7 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 		}
 		payload = compact.Bytes()
 	}
-	var out []byte
+	out := before
 	written := false
 	for len(frame) != 0 {
 		end := bytes.IndexByte(frame, '\n') + 1
@@ -907,4 +977,77 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 		out = append(out, '\n')
 	}
 	return out
+}
+
+// Some upstreams only include the complete reasoning item in the terminal.
+// Item lifecycle events let Responses clients retain that item for later turns.
+func (o *deepSeekResponsesObserver) noteReasoningIndex(key string, index int) {
+	if state, exists := o.reasoningLifecycle[key]; exists && state.index >= 0 {
+		return
+	}
+	if index >= 0 {
+		if o.occupiedOutputIndexes == nil {
+			o.occupiedOutputIndexes = make(map[int]bool)
+		}
+		o.occupiedOutputIndexes[index] = true
+	}
+	if o.reasoningLifecycle == nil {
+		o.reasoningLifecycle = make(map[string]deepSeekResponsesLifecycle)
+	}
+	o.reasoningLifecycle[key] = deepSeekResponsesLifecycle{index: index}
+}
+
+func (o *deepSeekResponsesObserver) reasoningOutputIndex(item gjson.Result, fallback int) int {
+	id := item.Get("id").String()
+	key := o.identities["id:"+id]
+	if id == "" {
+		key = o.identities["index:"+strconv.Itoa(fallback)]
+	}
+	if state, exists := o.reasoningLifecycle[key]; exists && state.index >= 0 && (id != "" || state.added || state.done || len(o.parts[key]) > 0) {
+		return state.index
+	}
+	for o.occupiedOutputIndexes[fallback] {
+		fallback++
+	}
+	return fallback
+}
+
+func (o *deepSeekResponsesObserver) missingReasoningEvents(raw []byte, index int, complete bool, sequence gjson.Result) []byte {
+	key := o.itemKey(gjson.GetBytes(raw, "id").String(), index)
+	state := o.reasoningLifecycle[key]
+	if o.disabled || state.done {
+		return nil
+	}
+	events := make([]byte, 0, len(raw)+512)
+	appendEvent := func(kind string, item []byte) {
+		var sequenceNumber *int64
+		if sequence.Type == gjson.Number {
+			value := sequence.Int() + o.sequenceOffset
+			sequenceNumber = &value
+			o.sequenceOffset++
+		}
+		data, _ := json.Marshal(struct {
+			Type           string          `json:"type"`
+			OutputIndex    int             `json:"output_index"`
+			Item           json.RawMessage `json:"item"`
+			SequenceNumber *int64          `json:"sequence_number,omitempty"`
+		}{kind, index, item, sequenceNumber})
+		events = append(events, "event: "...)
+		events = append(events, kind...)
+		events = append(events, "\ndata: "...)
+		events = append(events, data...)
+		events = append(events, "\n\n"...)
+	}
+	if !state.added {
+		added, _ := sjson.SetRawBytes(raw, "content", []byte("[]"))
+		added, _ = sjson.SetRawBytes(added, "summary", []byte("[]"))
+		appendEvent("response.output_item.added", added)
+		state.added = true
+	}
+	if complete {
+		appendEvent("response.output_item.done", raw)
+		state.done = true
+	}
+	o.reasoningLifecycle[key] = state
+	return events
 }

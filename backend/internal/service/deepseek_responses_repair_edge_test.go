@@ -277,7 +277,7 @@ func TestDeepSeekResponsesObservationReportsOnceWithoutChangingWire(t *testing.T
 		{"json complete", "application/json", `{"status":"completed","output":` + output + `}`, "completed", 1, 1},
 		{"json failed", "application/json", `{"status":"failed","output":[]}`, "failed", 0, 0},
 		{"json no output", "application/json", `{"status":"completed"}`, "invalid_terminal", 0, 0},
-		{"stream complete", "text/event-stream", deepSeekTestFrame(`{"type":"response.completed","response":{"status":"completed","output":` + output + `}}`), "completed", 1, 1},
+		{"stream complete", "text/event-stream", deepSeekTestFrame(`{"type":"response.output_item.added","output_index":0,"item":`+deepSeekForwardReasoning+`}`) + deepSeekTestFrame(`{"type":"response.output_item.done","output_index":0,"item":`+deepSeekForwardReasoning+`}`) + deepSeekTestFrame(`{"type":"response.completed","response":{"status":"completed","output":`+output+`}}`), "completed", 1, 1},
 		{"stream incomplete", "text/event-stream", deepSeekTestFrame(`{"type":"response.incomplete","response":{"status":"incomplete","output":[]}}`), "incomplete", 0, 0},
 		{"stream failed", "text/event-stream", deepSeekTestFrame(`{"type":"response.failed","response":{"status":"failed"}}`), "failed", 0, 0},
 		{"stream cancelled", "text/event-stream", deepSeekTestFrame(`{"type":"response.cancelled"}`), "cancelled", 0, 0},

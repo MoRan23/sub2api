@@ -14,7 +14,8 @@ import (
 // ResponsesToAnthropic converts a Responses API response directly into an
 // Anthropic Messages response. Reasoning output items are mapped to thinking
 // blocks; function_call items become tool_use blocks.
-func ResponsesToAnthropic(resp *ResponsesResponse, model string) *AnthropicResponse {
+func ResponsesToAnthropic(resp *ResponsesResponse, model string, preserveProviderReplay ...bool) *AnthropicResponse {
+	preserveReplay := len(preserveProviderReplay) > 0 && preserveProviderReplay[0]
 	out := &AnthropicResponse{
 		ID:    resp.ID,
 		Type:  "message",
@@ -28,7 +29,7 @@ func ResponsesToAnthropic(resp *ResponsesResponse, model string) *AnthropicRespo
 	for _, item := range resp.Output {
 		switch item.Type {
 		case "reasoning":
-			reasoningText := responsesReasoningText(item)
+			reasoningText := responsesReasoningText(item, preserveReplay)
 			// Always surface encrypted_content as thinking.signature so Claude
 			// Code / multi-turn clients can send it back. Signature-only
 			// thinking blocks are valid when the model omits a visible summary.
@@ -51,7 +52,7 @@ func ResponsesToAnthropic(resp *ResponsesResponse, model string) *AnthropicRespo
 		case "function_call":
 			blocks = append(blocks, AnthropicContentBlock{
 				Type:  "tool_use",
-				ID:    fromResponsesCallID(item.CallID),
+				ID:    fromResponsesCallID(item.CallID, preserveReplay),
 				Name:  item.Name,
 				Input: anthropicToolUseInput(item.Type, item.Name, item.Arguments),
 			})
@@ -61,7 +62,7 @@ func ResponsesToAnthropic(resp *ResponsesResponse, model string) *AnthropicRespo
 			}
 			blocks = append(blocks, AnthropicContentBlock{
 				Type:  "tool_use",
-				ID:    fromResponsesCallID(item.CallID),
+				ID:    fromResponsesCallID(item.CallID, preserveReplay),
 				Name:  item.Name,
 				Input: anthropicToolUseInput(item.Type, item.Name, item.Input),
 			})
@@ -232,6 +233,13 @@ type ResponsesEventToAnthropicState struct {
 	// block, because xAI runs it itself.
 	XAIServerSideSearch bool
 
+	// PreserveProviderReplay keeps raw reasoning and exact tool IDs for compatible providers.
+	PreserveProviderReplay bool
+	reasoningDelivered     map[int]*strings.Builder
+	reasoningSignatures    map[int]string
+	reasoningDone          map[int]bool
+	deferredReasoning      []ResponsesStreamEvent
+
 	// OutputIndexToBlockIdx maps Responses output_index → Anthropic content block index.
 	OutputIndexToBlockIdx map[int]int
 
@@ -284,9 +292,12 @@ func ResponsesEventToAnthropicEvents(
 		return resToAnthHandleFuncArgsDone(evt, state)
 	case "response.output_item.done":
 		return resToAnthHandleOutputItemDone(evt, state)
-	case "response.reasoning_summary_text.delta",
-		// 原始推理文本增量，与 reasoning summary 一样映射为 thinking。
-		"response.reasoning_text.delta":
+	case "response.reasoning_summary_text.delta":
+		if state.PreserveProviderReplay {
+			return nil
+		}
+		return resToAnthHandleReasoningDelta(evt, state)
+	case "response.reasoning_text.delta":
 		return resToAnthHandleReasoningDelta(evt, state)
 	case "response.reasoning_summary_text.done":
 		// Keep the thinking block open until response.output_item.done.
@@ -417,7 +428,7 @@ func resToAnthHandleOutputItemAdded(evt *ResponsesStreamEvent, state *ResponsesE
 			Index: &idx,
 			ContentBlock: &AnthropicContentBlock{
 				Type:  "tool_use",
-				ID:    fromResponsesCallID(evt.Item.CallID),
+				ID:    fromResponsesCallID(evt.Item.CallID, state.PreserveProviderReplay),
 				Name:  evt.Item.Name,
 				Input: json.RawMessage("{}"),
 			},
@@ -433,6 +444,12 @@ func resToAnthHandleOutputItemAdded(evt *ResponsesStreamEvent, state *ResponsesE
 		state.ContentBlockOpen = true
 		state.CurrentBlockType = "thinking"
 		state.PendingThinkingSignature = strings.TrimSpace(evt.Item.EncryptedContent)
+		if state.PreserveProviderReplay && state.PendingThinkingSignature != "" {
+			if state.reasoningSignatures == nil {
+				state.reasoningSignatures = make(map[int]string)
+			}
+			state.reasoningSignatures[evt.OutputIndex] = state.PendingThinkingSignature
+		}
 
 		events = append(events, AnthropicStreamEvent{
 			Type:  "content_block_start",
@@ -646,6 +663,18 @@ func resToAnthHandleReasoningDelta(evt *ResponsesStreamEvent, state *ResponsesEv
 		return nil
 	}
 
+	if state.PreserveProviderReplay {
+		if !state.ContentBlockOpen || state.CurrentBlockType != "thinking" || blockIdx != state.ContentBlockIndex {
+			return nil
+		}
+		if state.reasoningDelivered == nil {
+			state.reasoningDelivered = make(map[int]*strings.Builder)
+		}
+		if state.reasoningDelivered[evt.OutputIndex] == nil {
+			state.reasoningDelivered[evt.OutputIndex] = &strings.Builder{}
+		}
+		state.reasoningDelivered[evt.OutputIndex].WriteString(evt.Delta)
+	}
 	return []AnthropicStreamEvent{{
 		Type:  "content_block_delta",
 		Index: &blockIdx,
@@ -677,6 +706,48 @@ func resToAnthHandleOutputItemDone(evt *ResponsesStreamEvent, state *ResponsesEv
 		return resToAnthHandleToolSearchDone(evt, state)
 	}
 
+	if state.PreserveProviderReplay && (evt.Item.Type == "reasoning" || evt.Item.Type == "function_call") {
+		var events []AnthropicStreamEvent
+		if !state.MessageStartSent {
+			events = append(events, resToAnthHandleCreated(evt, state)...)
+		}
+		blockIndex, started := state.OutputIndexToBlockIdx[evt.OutputIndex]
+		active := started && state.ContentBlockOpen && blockIndex == state.ContentBlockIndex
+		if evt.Item.Type == "function_call" {
+			if started && !active {
+				return events
+			}
+			if !started {
+				events = append(events, resToAnthHandleOutputItemAdded(evt, state)...)
+			}
+			done := *evt
+			done.Arguments = evt.Item.Arguments
+			return append(events, resToAnthHandleFuncArgsDone(&done, state)...)
+		}
+		if state.reasoningDone[evt.OutputIndex] {
+			return events
+		}
+		if state.reasoningDone == nil {
+			state.reasoningDone = make(map[int]bool)
+		}
+		state.reasoningDone[evt.OutputIndex] = true
+		if started && !active {
+			text := responsesReasoningText(*evt.Item, true)
+			signature := strings.TrimSpace(evt.Item.EncryptedContent)
+			delivered := state.reasoningDelivered[evt.OutputIndex]
+			if delivered != nil && (text == "" || text == delivered.String()) && (signature == "" || signature == state.reasoningSignatures[evt.OutputIndex]) {
+				delete(state.reasoningDelivered, evt.OutputIndex)
+				return events
+			}
+		}
+		if state.ContentBlockOpen && !active {
+			// Late reasoning cannot close or write into an unrelated tool block.
+			state.deferredReasoning = append(state.deferredReasoning, *evt)
+			return events
+		}
+		return append(events, resToAnthReplayReasoningDone(evt, state)...)
+	}
+
 	// Capture encrypted_content on reasoning item done (often only present here).
 	if evt.Item.Type == "reasoning" {
 		if sig := strings.TrimSpace(evt.Item.EncryptedContent); sig != "" {
@@ -688,6 +759,36 @@ func resToAnthHandleOutputItemDone(evt *ResponsesStreamEvent, state *ResponsesEv
 		return closeCurrentBlock(state)
 	}
 	return nil
+}
+
+// resToAnthReplayReasoningDone runs when no unrelated content block is active.
+func resToAnthReplayReasoningDone(evt *ResponsesStreamEvent, state *ResponsesEventToAnthropicState) []AnthropicStreamEvent {
+	text := responsesReasoningText(*evt.Item, true)
+	delivered := ""
+	if previous := state.reasoningDelivered[evt.OutputIndex]; previous != nil {
+		delivered = previous.String()
+	}
+	if text == "" {
+		text = delivered
+	}
+	blockIndex, started := state.OutputIndexToBlockIdx[evt.OutputIndex]
+	active := started && state.ContentBlockOpen && blockIndex == state.ContentBlockIndex
+	var events []AnthropicStreamEvent
+	if !active || !strings.HasPrefix(text, delivered) {
+		// A closed block or divergent final text needs a fresh complete block.
+		events = append(events, resToAnthHandleOutputItemAdded(evt, state)...)
+		delete(state.reasoningDelivered, evt.OutputIndex)
+		delivered = ""
+	}
+	if len(delivered) < len(text) {
+		delta := *evt
+		delta.Delta = text[len(delivered):]
+		events = append(events, resToAnthHandleReasoningDelta(&delta, state)...)
+	}
+	state.PendingThinkingSignature = evt.Item.EncryptedContent
+	events = append(events, closeCurrentBlock(state)...)
+	delete(state.reasoningDelivered, evt.OutputIndex)
+	return events
 }
 
 // resToAnthHandleWebSearchDone converts an OpenAI web_search_call output item
@@ -780,7 +881,28 @@ func resToAnthHandleCompleted(evt *ResponsesStreamEvent, state *ResponsesEventTo
 	}
 
 	var events []AnthropicStreamEvent
+	if state.PreserveProviderReplay && evt.Response != nil {
+		if !state.MessageStartSent {
+			events = append(events, resToAnthHandleCreated(evt, state)...)
+		}
+		for i := range evt.Response.Output {
+			item := &evt.Response.Output[i]
+			if item.Type != "reasoning" && item.Type != "function_call" {
+				continue
+			}
+			if item.Type == "function_call" {
+				if blockIndex, started := state.OutputIndexToBlockIdx[i]; started && (!state.ContentBlockOpen || blockIndex != state.ContentBlockIndex) {
+					continue
+				}
+			}
+			events = append(events, resToAnthHandleOutputItemDone(&ResponsesStreamEvent{OutputIndex: i, Item: item}, state)...)
+		}
+	}
 	events = append(events, closeCurrentBlock(state)...)
+	for i := range state.deferredReasoning {
+		events = append(events, resToAnthReplayReasoningDone(&state.deferredReasoning[i], state)...)
+	}
+	state.deferredReasoning = nil
 	events = append(events, resToAnthRecoverTerminalText(evt, state)...)
 
 	stopReason := "end_turn"

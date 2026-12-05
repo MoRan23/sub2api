@@ -85,6 +85,16 @@ func TestDeepSeekNativeResponsesForwardExplicitIdentityIsolatesSharedPromptCache
 		{"body session", "", "metadata.session_id", PlatformOpenAI, false, true},
 		{"body conversation", "", "client_metadata.conversation_id", PlatformDeepseek, false, false},
 	}
+	for i, alias := range deepSeekResponsesIdentityAliasFixtures {
+		platform := PlatformDeepseek
+		if i%2 == 0 {
+			platform = PlatformOpenAI
+		}
+		cases = append(cases, struct {
+			name, header, field, platform string
+			passthrough, stream           bool
+		}{alias.source, alias.header, alias.path, platform, platform == PlatformOpenAI && i%3 == 0, i%3 != 0})
+	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cache := &deepSeekForwardReplayCache{}

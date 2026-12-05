@@ -148,7 +148,7 @@ func AnthropicToResponsesWithOptionsAndPathMapping(req *AnthropicRequest, option
 		}
 	}
 	for i, message := range req.Messages {
-		items, err := anthropicMsgToResponsesItems(message)
+		items, err := anthropicMsgToResponsesItems(message, options.PreserveReasoningText)
 		if err != nil {
 			return nil, nil, err
 		}

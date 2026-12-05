@@ -11,6 +11,33 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+var deepSeekResponsesIdentityAliasFixtures = []struct {
+	header, path, source, namespace string
+}{
+	{"thread_id", "", "header.thread_id", "thread"},
+	{"X-Thread-ID", "", "header.x-thread-id", "thread"},
+	{"", "threadId", "body.threadId", "thread"},
+	{"", "client_metadata.threadId", "body.client_metadata.threadId", "thread"},
+	{"", "metadata.threadId", "body.metadata.threadId", "thread"},
+	{"X-DeepSeek-Harness-Session-ID", "", "header.x-deepseek-harness-session-id", "session"},
+	{"X-OpenCode-Session-ID", "", "header.x-opencode-session-id", "session"},
+	{"conversation-id", "", "header.conversation-id", "session"},
+	{"", "sessionId", "body.sessionId", "session"},
+	{"", "client_metadata.sessionId", "body.client_metadata.sessionId", "session"},
+	{"", "metadata.sessionId", "body.metadata.sessionId", "session"},
+	{"", "conversationId", "body.conversationId", "session"},
+	{"", "client_metadata.conversationId", "body.client_metadata.conversationId", "session"},
+	{"", "metadata.conversationId", "body.metadata.conversationId", "session"},
+	{"", "chat_id", "body.chat_id", "session"},
+	{"", "client_metadata.chat_id", "body.client_metadata.chat_id", "session"},
+	{"", "metadata.chat_id", "body.metadata.chat_id", "session"},
+	{"", "chatId", "body.chatId", "session"},
+	{"", "client_metadata.chatId", "body.client_metadata.chatId", "session"},
+	{"", "metadata.chatId", "body.metadata.chatId", "session"},
+	{"", "conversation", "body.conversation", "session"},
+	{"", "conversation.id", "body.conversation.id", "session"},
+}
+
 func TestDeepSeekResponsesIdentitySources(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cases := []struct {
@@ -39,6 +66,17 @@ func TestDeepSeekResponsesIdentitySources(t *testing.T) {
 	for _, field := range explicitOpenAIHeaderSessionNames {
 		cases = append(cases, struct{ name, header, headerValue, body, source, value, namespace string }{
 			"session header " + field, field, " session-1 ", `{}`, "header." + strings.ToLower(field), "session-1", "session",
+		})
+	}
+	for _, alias := range deepSeekResponsesIdentityAliasFixtures {
+		body := `{}`
+		if alias.path != "" {
+			var err error
+			body, err = sjson.Set(body, alias.path, " stable-alias ")
+			require.NoError(t, err)
+		}
+		cases = append(cases, struct{ name, header, headerValue, body, source, value, namespace string }{
+			alias.source, alias.header, " stable-alias ", body, alias.source, "stable-alias", alias.namespace,
 		})
 	}
 	for _, tc := range cases {
@@ -81,8 +119,18 @@ func TestDeepSeekResponsesIdentityPriority(t *testing.T) {
 		struct{ header, path, raw, source string }{"", "conversation_id", `"conversation-body"`, "body.conversation_id"},
 		struct{ header, path, raw, source string }{"", "client_metadata.conversation_id", `"conversation-client"`, "body.client_metadata.conversation_id"},
 		struct{ header, path, raw, source string }{"", "metadata.conversation_id", `"conversation-metadata"`, "body.metadata.conversation_id"},
-		struct{ header, path, raw, source string }{"", "prompt_cache_key", `"prompt-cache"`, "body.prompt_cache_key"},
 	)
+	for _, alias := range deepSeekResponsesIdentityAliasFixtures {
+		if alias.path == "conversation.id" {
+			continue
+		}
+		raw := alias.source
+		if alias.path != "" {
+			raw = `"` + alias.source + `"`
+		}
+		candidates = append(candidates, struct{ header, path, raw, source string }{alias.header, alias.path, raw, alias.source})
+	}
+	candidates = append(candidates, struct{ header, path, raw, source string }{"", "prompt_cache_key", `"prompt-cache"`, "body.prompt_cache_key"})
 	c := newOpenAIWSExecutionScopeTestContext(nil)
 	body := `{}`
 	for _, candidate := range candidates {
@@ -114,6 +162,11 @@ func TestDeepSeekResponsesIdentityNewFieldsRequireStrings(t *testing.T) {
 		"thread_id", "metadata.thread_id", "session_id", "client_metadata.session_id", "metadata.session_id",
 		"conversation_id", "client_metadata.conversation_id", "metadata.conversation_id",
 	}
+	for _, alias := range deepSeekResponsesIdentityAliasFixtures {
+		if alias.path != "" {
+			paths = append(paths, alias.path)
+		}
+	}
 	for _, path := range paths {
 		for _, raw := range []string{`null`, `true`, `123`, `{}`, `[]`, `""`, `"  "`} {
 			t.Run(path+"/"+raw, func(t *testing.T) {
@@ -127,7 +180,8 @@ func TestDeepSeekResponsesIdentityNewFieldsRequireStrings(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{}`, `{"input":"hello"}`, `{"metadata":{"user_id":"user-123"}}`,
-		`{"id":"request-1","request_id":"request-2","previous_response_id":"resp-1"}`,
+		`{"id":"request-1","request_id":"request-2","previous_response_id":"resp-1","message_id":"msg-1","user":"user-1"}`,
+		`{"metadata":{"id":"id-1","request_id":"request-1","user":"user-1"},"client_metadata":{"id":"id-2","user_id":"user-2"}}`,
 		`{"metadata":[],"client_metadata":false,"session_id":null}`,
 	} {
 		require.Equal(t, deepSeekResponsesIdentity{source: "none"}, resolveDeepSeekResponsesIdentity(c, []byte(body), 11))
@@ -147,6 +201,10 @@ func TestDeepSeekResponsesIdentityConflicts(t *testing.T) {
 		{"Claude and session conflict", `{"session_id":"other-private-session"}`, map[string]string{claudeCodeSessionHeader: "private-claude"}, []string{"header.x-claude-code-session-id", "body.session_id"}},
 		{"lower class still diagnosed", `{"session_id":"a","metadata":{"session_id":"b"}}`, map[string]string{"thread-id": "thread"}, []string{"body.session_id", "body.metadata.session_id"}},
 		{"header casing is one source", `{"session_id":"other"}`, map[string]string{"SESSION-ID": "session"}, []string{"header.session-id", "body.session_id"}},
+		{"thread alias conflict", `{"threadId":"other-private-thread"}`, map[string]string{"thread-id": "private-thread"}, []string{"header.thread-id", "body.threadId"}},
+		{"session alias conflict", `{"session_id":"private-session"}`, map[string]string{"X-DeepSeek-Harness-Session-ID": "other-private-session"}, []string{"body.session_id", "header.x-deepseek-harness-session-id"}},
+		{"alias conflict", `{"conversation":{"id":"other-private-session"}}`, map[string]string{"X-OpenCode-Session-ID": "private-session"}, []string{"header.x-opencode-session-id", "body.conversation.id"}},
+		{"aliases agree", `{"chatId":"private-session","conversation":{"id":" private-session "}}`, map[string]string{"X-DeepSeek-Harness-Session-ID": "private-session"}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -226,6 +284,40 @@ func TestDeepSeekResponsesIdentityPositionMigrationAndIsolation(t *testing.T) {
 	require.NotEqual(t, thread.executionScope, session.executionScope)
 	require.NotEqual(t, claude.executionScope, session.executionScope)
 	require.NotEqual(t, session.executionScope, resolveDeepSeekResponsesIdentity(c, []byte(`{"session_id":"other-id"}`), 11).executionScope)
+}
+
+func TestDeepSeekResponsesIdentityAliasMigrationAndIsolation(t *testing.T) {
+	for _, alias := range deepSeekResponsesIdentityAliasFixtures {
+		t.Run(alias.source, func(t *testing.T) {
+			c := newOpenAIWSExecutionScopeTestContext(nil)
+			body := []byte(`{"prompt_cache_key":"shared-cache"}`)
+			if alias.header != "" {
+				c.Request.Header.Set(alias.header, "stable-id")
+			}
+			if alias.path != "" {
+				var err error
+				body, err = sjson.SetBytes(body, alias.path, "stable-id")
+				require.NoError(t, err)
+			}
+			identity := resolveDeepSeekResponsesIdentity(c, body, 11)
+			want, _ := deriveOpenAISessionHashes(openAIWSExecutionScopeSeed(11, alias.namespace, "stable-id", ""))
+			require.Equal(t, want, identity.executionScope)
+			require.Equal(t, alias.source, identity.source)
+			require.NotEqual(t, want, resolveDeepSeekResponsesIdentity(c, body, 12).executionScope)
+			c.Request.Header.Set(openAISubagentHeader, "guardian")
+			require.NotEqual(t, want, resolveDeepSeekResponsesIdentity(c, body, 11).executionScope)
+			c.Request.Header.Del(openAISubagentHeader)
+			if alias.header != "" {
+				c.Request.Header.Set(alias.header, "other-id")
+			}
+			if alias.path != "" {
+				var err error
+				body, err = sjson.SetBytes(body, alias.path, "other-id")
+				require.NoError(t, err)
+			}
+			require.NotEqual(t, want, resolveDeepSeekResponsesIdentity(c, body, 11).executionScope)
+		})
+	}
 }
 
 func TestDeepSeekResponsesIdentityExecutionLanesAndRequestUnchanged(t *testing.T) {

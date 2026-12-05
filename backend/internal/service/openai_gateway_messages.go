@@ -50,6 +50,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	if account.IsCodexEngine() {
 		return s.forwardCodexEngine(ctx, c, account, body, "/v1/messages", defaultMappedModel)
 	}
+	originalMessagesBody := body
 	ctx = withOpenAIDaybreakHTTPInboundModel(ctx, c, gjson.GetBytes(body, "model").String())
 	clientAccessPrograms := json.RawMessage(gjson.GetBytes(body, "access_programs").Raw)
 	if account != nil && account.IsOpenAIOAuth() {
@@ -147,6 +148,16 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	}
 	promptCacheKey = strings.TrimSpace(promptCacheKey)
 	apiKeyID := getAPIKeyIDFromContext(c)
+	var deepSeekReplay *deepSeekResponsesReplayState
+	if deepSeekResponsesHTTPEnabled(c, account, upstreamModel, upstreamProtocol, isOpenAIResponsesCompactPath(c)) {
+		identity := resolveDeepSeekResponsesIdentity(c, originalMessagesBody, apiKeyID)
+		suppressReasoningReplay := anthropicReq.Thinking != nil && strings.EqualFold(anthropicReq.Thinking.Type, "disabled") ||
+			anthropicReq.OutputConfig != nil && strings.EqualFold(anthropicReq.OutputConfig.Effort, "none")
+		deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, upstreamModel, identity.executionScope, suppressReasoningReplay)
+		deepSeekReplay.identitySource = identity.source
+		deepSeekReplay.identityConflicts = identity.conflicts
+	}
+	originalMessagesBody = nil
 	anthropicDigestChain := ""
 	anthropicMatchedDigestChain := ""
 	compatPromptCacheInjected := false
@@ -199,7 +210,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 
 	// 3. Convert Anthropic → Responses after compatibility-only replay guard.
 	anthropicReq.Model = upstreamModel
-	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq)
+	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq, deepSeekReplay != nil)
 	if err != nil {
 		return nil, fmt.Errorf("convert anthropic to responses: %w", err)
 	}
@@ -434,6 +445,12 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		}
 	}
 	setOpenAIOAuthIdentityCaptureCallerSeed(c, promptCacheKey)
+	if deepSeekReplay != nil {
+		responsesBody, err = deepSeekReplay.prepare(ctx, responsesBody)
+		if err != nil {
+			return nil, fmt.Errorf("prepare DeepSeek Responses history: %w", err)
+		}
+	}
 
 	// 5. Get access token
 	token, _, err := s.getRequestCredential(ctx, c, account)
@@ -605,6 +622,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	// 8. Handle error response with failover
 	if resp.StatusCode >= 400 {
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
+		deepSeekReplay.logMissingReasoning(ctx, resp.StatusCode, upstreamMsg, upstreamReq, responsesBody)
 		if account != nil && account.IsGrok() && IsGrokSafetyRejectionJSON(respBody) {
 			return s.writeGrokSafetyErrorResponse(ctx, c, resp, respBody)
 		}
@@ -654,6 +672,30 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	compatResponseTurnState := ""
 	if usesOpenAICodexIdentityProtocol(account) && promptCacheKey != "" {
 		compatResponseTurnState = strings.TrimSpace(resp.Header.Get("x-codex-turn-state"))
+	}
+
+	deepSeekReplay.wrap(ctx, resp)
+	if deepSeekReplay != nil && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "application/json") {
+		// Some compatible servers return JSON despite stream=true. Reuse the
+		// terminal-event converter after the replay observer has read the raw body.
+		responseBody, readErr := ReadUpstreamResponseBody(resp.Body, s.cfg, c, anthropicTooLargeError)
+		if readErr != nil {
+			return nil, fmt.Errorf("read DeepSeek Responses JSON: %w", readErr)
+		}
+		_ = resp.Body.Close()
+		eventType := "response.completed"
+		if status := gjson.GetBytes(responseBody, "status").String(); status == "failed" || status == "incomplete" {
+			eventType = "response." + status
+		}
+		payload, marshalErr := json.Marshal(struct {
+			Type     string          `json:"type"`
+			Response json.RawMessage `json:"response"`
+		}{Type: eventType, Response: responseBody})
+		if marshalErr != nil {
+			return nil, fmt.Errorf("convert DeepSeek Responses JSON: %w", marshalErr)
+		}
+		resp.Body = io.NopCloser(io.MultiReader(strings.NewReader("data: "), bytes.NewReader(payload), strings.NewReader("\n\n")))
+		resp.Header.Set("Content-Type", "text/event-stream")
 	}
 
 	// 9. Handle normal response
@@ -848,7 +890,8 @@ func (s *OpenAIGatewayService) handleAnthropicBufferedStreamingResponse(
 	// accumulated delta events so the client receives the full content.
 	acc.SupplementResponseOutput(finalResponse)
 
-	anthropicResp := apicompat.ResponsesToAnthropic(finalResponse, compositeClientModel(c.Request.Context(), originalModel))
+	preserveProviderReplay := deepSeekResponsesHTTPEnabled(c, account, upstreamModel, APIProtocolResponses, isOpenAIResponsesCompactPath(c))
+	anthropicResp := apicompat.ResponsesToAnthropic(finalResponse, compositeClientModel(c.Request.Context(), originalModel), preserveProviderReplay)
 
 	if s.responseHeaderFilter != nil {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
@@ -1212,6 +1255,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 	state := apicompat.NewResponsesEventToAnthropicState()
 	state.Model = compositeClientModel(c.Request.Context(), originalModel)
 	state.XAIServerSideSearch = account != nil && account.IsGrok()
+	state.PreserveProviderReplay = deepSeekResponsesHTTPEnabled(c, account, upstreamModel, APIProtocolResponses, isOpenAIResponsesCompactPath(c))
 	var usage OpenAIUsage
 	responseID := ""
 	var firstTokenMs *int
