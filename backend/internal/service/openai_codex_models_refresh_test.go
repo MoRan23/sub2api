@@ -124,7 +124,7 @@ func TestExpireAPIKeyCodexSourcesKeepsRawAndOtherAccountsFresh(t *testing.T) {
 func TestRefreshAPIKeyCodexModelsSourceWaitsForVersionedResource(t *testing.T) {
 	var calls atomic.Int32
 	upstream := &codexModelsHTTPUpstreamStub{do: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
-		if req.URL.Path != "/v1/models" || req.URL.Query().Get("client_version") == "" {
+		if req.URL.Path != "/codex/models" || req.URL.Query().Get("client_version") == "" {
 			return nil, errors.New("expected versioned Codex catalog request")
 		}
 		body := fmt.Sprintf(`{"models":[{"slug":"custom-model","base_instructions":"source-%d","extension":null}]}`, calls.Add(1))

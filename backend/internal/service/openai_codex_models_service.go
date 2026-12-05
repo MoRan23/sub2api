@@ -117,6 +117,7 @@ type OpenAIModelsResponse struct {
 	Body                         []byte
 	ETag                         string
 	upstreamETag                 string
+	upstreamSourceURL            string
 	sourceETags                  []string
 	sourceScopes                 []codexModelsETagSource
 	upstreamSourceBody           []byte
@@ -1763,6 +1764,7 @@ func isRetryableCodexModelsManifestTransportError(err error) bool {
 
 type openAIModelsRequest struct {
 	url                 string
+	nativeCodexURL      string
 	headers             http.Header
 	requestPolicy       *openai.RequestPolicy
 	nativeScope         *codexnative.Scope
@@ -2087,6 +2089,9 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 		refreshDeadline:     officialCatalogRefreshDeadline(ctx),
 	}
 	request.forceRefresh, _ = ctx.Value(forceOpenAIModelsRefreshContextKey{}).(bool)
+	if useAPIKeyUpstream && !isOfficialOpenAIModelsBaseURL(request.url) {
+		request.nativeCodexURL = nativeAPIKeyCodexModelsURL(requestURL)
+	}
 	if key, ok := openAIServiceTierSnapshotIdentity(account, credAccount.OpenAIOAuthCredentialOS); ok {
 		request.serviceTierSnapshotKey = &key
 	}
@@ -2267,6 +2272,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 		ifNoneMatch := ""
 		if cached != nil {
 			ifNoneMatch = cached.upstreamETag
+			ctx = context.WithValue(ctx, openAIModelsSourceURLContextKey{}, cached.upstreamSourceURL)
 		}
 		manifest, err := fetch(ctx, ifNoneMatch)
 		if err != nil {
@@ -2279,7 +2285,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 			if cached.observedAt.IsZero() {
 				cached.observedAt = s.openAIModelsCache.nextObservationTime(time.Now())
 			}
-				s.openAIModelsCache.set(cacheKey, cached, time.Now(), request)
+			s.openAIModelsCache.set(cacheKey, cached, time.Now(), request)
 			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 			return cached, nil
 		}
@@ -2287,7 +2293,7 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 			manifest.sourceScopes = []codexModelsETagSource{{ETag: manifest.upstreamETag, Identity: codexModelsETagSourceIdentity(request.credentialAccount)}}
 			manifest.sourceIdentity = cacheKey
 			manifest.sourceContentVersion = codexModelsManifestBodyETag(manifest.upstreamSourceBody)
-				s.openAIModelsCache.set(cacheKey, manifest, time.Now(), request)
+			s.openAIModelsCache.set(cacheKey, manifest, time.Now(), request)
 			s.openAIModelsCache.rememberServiceTierSnapshot(request, cacheKey, time.Now())
 		}
 		return manifest, nil
@@ -2296,6 +2302,9 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 
 func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstreamForRequest(request openAIModelsRequest) func(ctx context.Context, ifNoneMatch string) (*OpenAIModelsResponse, error) {
 	return func(ctx context.Context, ifNoneMatch string) (*OpenAIModelsResponse, error) {
+		if request.nativeCodexURL != "" {
+			return s.fetchAPIKeyCodexModelsUpstream(ctx, request, ifNoneMatch)
+		}
 		return s.fetchCodexModelsManifestUpstream(ctx, request, ifNoneMatch)
 	}
 }
@@ -2428,6 +2437,7 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 		return response, err
 	}
 	if response.NotModified {
+		response.upstreamSourceURL = request.url
 		response.observedAt = s.openAIModelsCache.nextObservationTime(time.Now())
 		if !request.useAPIKeyUpstream && !isOpenAICandyTest(ctx) {
 			namespace := openAICodexModelCapabilitiesNamespace(request.credentialAccount)
@@ -2441,7 +2451,7 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 
 	upstreamBody := body
 	convertedFromOpenAIModelList := false
-	if request.useAPIKeyUpstream {
+	if request.useAPIKeyUpstream && request.url != request.nativeCodexURL {
 		convertedBody := convertOpenAIModelListToCodexManifestForAccount(body, request.credentialAccount)
 		convertedFromOpenAIModelList = !bytes.Equal(convertedBody, body)
 		body = convertedBody
@@ -2500,6 +2510,7 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 		Body:                         body,
 		ETag:                         etag,
 		upstreamETag:                 etag,
+		upstreamSourceURL:            request.url,
 		upstreamSourceBody:           append([]byte(nil), upstreamBody...),
 		convertedFromOpenAIModelList: convertedFromOpenAIModelList,
 		observedAt:                   observedAt,
@@ -3048,6 +3059,9 @@ func validateCodexModelsManifestEnvelope(body []byte) error {
 func buildOpenAIModelsCacheKey(request openAIModelsRequest) string {
 	hasher := sha256.New()
 	_, _ = fmt.Fprintf(hasher, "%d\n%d\n%t\n%s\n%s\n", request.accountID, request.credentialAccountID, request.standardModelsList, request.proxyURL, request.url)
+	if request.nativeCodexURL != "" {
+		_, _ = fmt.Fprintf(hasher, "native_codex_url=%s\n", request.nativeCodexURL)
+	}
 	if account := request.credentialAccount; account != nil {
 		_, _ = fmt.Fprintf(hasher, "credential_os=%s\nauthorization_generation=%s\n", account.OpenAIOAuthCredentialOS, account.OpenAIOAuthAuthorizationGeneration)
 	}

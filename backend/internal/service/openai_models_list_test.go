@@ -27,11 +27,12 @@ func TestFetchOpenAIModelsListUsesStandardRequestAndIsolatesCodexCache(t *testin
 		calls.Add(1)
 		assert.EqualValues(t, 2, accountID)
 		assert.EqualValues(t, 3, concurrency)
-		assert.Equal(t, "/v1/models", req.URL.Path)
 		assert.Equal(t, "value", getHeaderRaw(req.Header, "x-account-header"))
 		if req.URL.Query().Has("client_version") {
+			assert.Equal(t, "/codex/models", req.URL.Path)
 			return ordinaryModelsUpstreamResponse(`{"models":[{"slug":"codex-only"}]}`), nil
 		}
+		assert.Equal(t, "/v1/models", req.URL.Path)
 		assert.Empty(t, req.Header.Get("Originator"))
 		assert.Empty(t, req.Header.Get("Version"))
 		return ordinaryModelsUpstreamResponse(`{"object":"list","data":[{"id":"special-upstream-model","owned_by":"provider","created":1234,"custom":true},{"id":"gpt-image-1"},{"id":"text-embedding-3-large"}]}`), nil
