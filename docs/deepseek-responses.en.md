@@ -27,3 +27,5 @@ Response-local reasoning accumulation is limited to 2 MiB. A single JSON respons
 The cache supports history compatibility without changing authentication, billing, account selection or retries. No database migration or standalone adapter server is required.
 
 An upstream HTTP 400 reporting missing `reasoning_text` logs whether an execution scope exists, cache lookup status and hit counts, and reasoning/tool item counts in the final outgoing history. This distinguishes missing identity, cache misses and missing history content without logging text, session identifiers or tool call IDs.
+
+`deepseek.responses.replay_observed` records the observer's terminal state, cache store result, tool-reference count and reasoning byte count when the response ends or closes. It shares request IDs, an identity-source label and an anonymous `scope_fingerprint` with missing-reasoning and cache-failure logs, allowing requests to be correlated to distinguish changed scopes from missing cache writes. Read failures and early client closure do not drain the response.

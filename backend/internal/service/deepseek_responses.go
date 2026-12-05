@@ -21,6 +21,7 @@ type deepSeekResponsesReplayState struct {
 	cache                   DeepSeekResponsesReplayCache
 	scope                   string
 	accountID               int64
+	identitySource          string
 	suppressReasoningReplay bool
 	lookupStatus            string
 	requestedRefs           int
@@ -77,7 +78,7 @@ func (state *deepSeekResponsesReplayState) prepare(ctx context.Context, body []b
 			cancel()
 			if err != nil {
 				state.lookupStatus = "error"
-				state.logCacheFailure("load", err)
+				state.logCacheFailure(ctx, "load", err)
 			}
 			if err == nil {
 				replay = loaded
@@ -128,14 +129,7 @@ func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Conte
 		}
 		return true
 	})
-	logger.FromContext(ctx).Warn("deepseek.responses.missing_reasoning",
-		zap.Int64("account_id", state.accountID),
-		zap.Bool("scope_present", state.scope != ""),
-		zap.Bool("cache_enabled", state.cache != nil),
-		zap.String("lookup_status", state.lookupStatus),
-		zap.Int("cache_requested_refs", state.requestedRefs),
-		zap.Int("cache_matched_refs", state.matchedRefs),
-		zap.Int("cached_reasoning_refs", state.cachedReasoningRefs),
+	logger.FromContext(ctx).With(state.diagnosticFields()...).Warn("deepseek.responses.missing_reasoning",
 		zap.Bool("reasoning_replay_suppressed", state.suppressReasoningReplay),
 		zap.Int("wire_reasoning_items", reasoningItems),
 		zap.Int("wire_raw_reasoning_items", rawReasoningItems),
@@ -145,12 +139,33 @@ func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Conte
 	)
 }
 
-func (state *deepSeekResponsesReplayState) wrap(resp *http.Response) {
+func (state *deepSeekResponsesReplayState) diagnosticFields() []zap.Field {
+	return []zap.Field{
+		zap.Int64("account_id", state.accountID),
+		zap.String("scope_fingerprint", state.scope[:min(16, len(state.scope))]),
+		zap.String("identity_source", state.identitySource),
+		zap.Bool("scope_present", state.scope != ""),
+		zap.Bool("cache_enabled", state.cache != nil),
+		zap.String("lookup_status", state.lookupStatus),
+		zap.Int("cache_requested_refs", state.requestedRefs),
+		zap.Int("cache_matched_refs", state.matchedRefs),
+		zap.Int("cached_reasoning_refs", state.cachedReasoningRefs),
+	}
+}
+
+func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.Response) {
 	if state == nil {
 		return
 	}
+	requestLogger := logger.FromContext(ctx).With(state.diagnosticFields()...)
+	storeStatus := "no_terminal"
 	resp.Body = wrapDeepSeekResponsesBody(resp.Body, resp.Header.Get("Content-Type"), func(batchID string, calls []DeepSeekResponsesCall, reasoning json.RawMessage) {
+		storeStatus = "cache_unavailable"
 		if state.cache == nil {
+			return
+		}
+		storeStatus = "no_calls"
+		if len(calls) == 0 {
 			return
 		}
 		// The callback runs while the current response is consumed, before its
@@ -159,15 +174,31 @@ func (state *deepSeekResponsesReplayState) wrap(resp *http.Response) {
 		cacheCtx, cancel := context.WithTimeout(context.Background(), deepSeekResponsesCacheTimeout)
 		defer cancel()
 		if err := state.cache.StoreDeepSeekResponsesReplay(cacheCtx, state.scope, batchID, calls, reasoning); err != nil {
-			state.logCacheFailure("store", err)
+			storeStatus = "error"
+			requestLogger.Warn("deepseek responses replay cache failed", zap.String("operation", "store"), zap.String("error_type", fmt.Sprintf("%T", err)))
+			return
 		}
+		storeStatus = "stored"
 	})
+	wrapped, ok := resp.Body.(*deepSeekResponsesBody)
+	if !ok {
+		requestLogger.Info("deepseek.responses.replay_observed", zap.String("observation_status", "unsupported_content_type"), zap.String("store_status", "not_observed"))
+		return
+	}
+	wrapped.onObservation = func(observed deepSeekResponsesObservation) {
+		requestLogger.Info("deepseek.responses.replay_observed",
+			zap.String("observation_status", observed.Status),
+			zap.String("store_status", storeStatus),
+			zap.Int("observed_tool_calls", observed.ToolCalls),
+			zap.Int("observed_reasoning_items", observed.ReasoningItems),
+			zap.Int("observed_reasoning_bytes", observed.ReasoningBytes),
+		)
+	}
 }
 
-func (state *deepSeekResponsesReplayState) logCacheFailure(operation string, err error) {
-	logger.L().Warn("deepseek responses replay cache failed",
+func (state *deepSeekResponsesReplayState) logCacheFailure(ctx context.Context, operation string, err error) {
+	logger.FromContext(ctx).With(state.diagnosticFields()...).Warn("deepseek responses replay cache failed",
 		zap.String("operation", operation),
-		zap.Int64("account_id", state.accountID),
 		zap.String("error_type", fmt.Sprintf("%T", err)),
 	)
 }

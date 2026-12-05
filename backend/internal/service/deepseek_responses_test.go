@@ -92,7 +92,7 @@ func TestDeepSeekResponsesReplayCacheFailuresAreBoundedAndFailOpen(t *testing.T)
 	getAPIKeyFromContext(c).UserID++
 	account.ID++
 	resp := deepSeekForwardResponse(false)
-	state.wrap(resp)
+	state.wrap(context.Background(), resp)
 	output, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
@@ -116,7 +116,7 @@ func TestDeepSeekResponsesReplayWithoutIdentityStillPreparesCurrentHistory(t *te
 	require.Equal(t, expected, prepared)
 	require.Empty(t, state.scope)
 	resp := deepSeekForwardResponse(false)
-	state.wrap(resp)
+	state.wrap(context.Background(), resp)
 	_, err = io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())

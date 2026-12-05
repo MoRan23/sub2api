@@ -90,7 +90,7 @@ func TestDeepSeekResponsesMissingReasoningDiagnostics(t *testing.T) {
 			state.logMissingReasoning(ctx, http.StatusBadRequest, "reasoning_text has an invalid type", nil, prepared)
 			state.logMissingReasoning(ctx, http.StatusBadRequest, "model is missing", nil, prepared)
 			(*deepSeekResponsesReplayState)(nil).logMissingReasoning(ctx, http.StatusBadRequest, deepSeekMissingReasoningMessage, nil, prepared)
-			require.Equal(t, 1, logs.Len())
+			require.Equal(t, 1, logs.FilterMessage("deepseek.responses.missing_reasoning").Len())
 		})
 	}
 }
@@ -140,6 +140,8 @@ func TestDeepSeekResponsesMissingReasoningDiagnosticsForwardingPaths(t *testing.
 				require.Len(t, entries, 1)
 				fields := entries[0].ContextMap()
 				require.Equal(t, "forward-request", fields["request_id"])
+				require.Equal(t, "thread", fields["identity_source"])
+				require.Len(t, fields["scope_fingerprint"], 16)
 				require.Equal(t, "miss", fields["lookup_status"])
 				require.Equal(t, int64(0), fields["wire_reasoning_items"])
 				require.Equal(t, int64(1), fields["wire_tool_calls"])
@@ -148,4 +150,91 @@ func TestDeepSeekResponsesMissingReasoningDiagnosticsForwardingPaths(t *testing.
 			})
 		}
 	}
+}
+
+func TestDeepSeekResponsesObservationDiagnostics(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, platform := range []string{PlatformOpenAI, PlatformDeepseek} {
+		for _, source := range []string{"thread", "session", "prompt_cache_key", "claude_session", "none"} {
+			t.Run(platform+"/"+source, func(t *testing.T) {
+				core, logs := observer.New(zap.InfoLevel)
+				ctx := logger.IntoContext(context.Background(), zap.New(core).With(zap.String("request_id", "observed-request")))
+				upstream := &httpUpstreamRecorder{resp: deepSeekForwardResponse(true)}
+				svc := openAIClientToolsTestService(upstream)
+				svc.cache = &deepSeekForwardReplayCache{}
+				disableOpenAIForwardFixtureNormalization(svc)
+				body := []byte(`{"model":"deepseek-flash","stream":true,"input":[]}`)
+				if source == "prompt_cache_key" {
+					body = []byte(`{"model":"deepseek-flash","stream":true,"input":[],"prompt_cache_key":"private-session"}`)
+				}
+				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				c.Request.Header.Del("thread-id")
+				switch source {
+				case "thread":
+					c.Request.Header.Set("thread-id", "private-thread")
+				case "session":
+					c.Request.Header.Set("session-id", "private-session")
+				case "claude_session":
+					c.Request.Header.Set(claudeCodeSessionHeader, "private-claude-session")
+				}
+				c.Request = c.Request.WithContext(ctx)
+				_, err := svc.Forward(ctx, c, deepSeekForwardAccount(platform, APIProtocolResponses, platform == PlatformOpenAI, nil), body)
+				require.NoError(t, err)
+				entries := logs.FilterMessage("deepseek.responses.replay_observed").All()
+				require.Len(t, entries, 1)
+				fields := entries[0].ContextMap()
+				require.Equal(t, "observed-request", fields["request_id"])
+				require.Equal(t, source, fields["identity_source"])
+				require.Equal(t, "completed", fields["observation_status"])
+				require.Equal(t, int64(2), fields["observed_tool_calls"])
+				require.Equal(t, int64(1), fields["observed_reasoning_items"])
+				require.Positive(t, fields["observed_reasoning_bytes"])
+				if source == "none" {
+					require.Equal(t, "cache_unavailable", fields["store_status"])
+					require.Empty(t, fields["scope_fingerprint"])
+				}
+				if source != "none" {
+					require.Equal(t, "stored", fields["store_status"])
+					require.Len(t, fields["scope_fingerprint"], 16)
+				}
+				encoded, err := json.Marshal(fields)
+				require.NoError(t, err)
+				for _, secret := range []string{"private-", "call_native", "native reasoning", "signature", "encrypted", "rs_native_ds"} {
+					require.NotContains(t, string(encoded), secret)
+				}
+			})
+		}
+	}
+}
+
+func TestDeepSeekResponsesObservationDiagnosticsStoreFailure(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	ctx := logger.IntoContext(context.Background(), zap.New(core).With(zap.String("request_id", "failed-store-request")))
+	state := &deepSeekResponsesReplayState{scope: "0123456789abcdef0123456789abcdef", cache: &deepSeekFailingReplayCache{storeErr: errors.New("private-cache-error")}}
+	resp := deepSeekForwardResponse(false)
+	state.wrap(ctx, resp)
+	_, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	failure := logs.FilterMessage("deepseek responses replay cache failed").All()
+	require.Len(t, failure, 1)
+	require.Equal(t, "failed-store-request", failure[0].ContextMap()["request_id"])
+	observed := logs.FilterMessage("deepseek.responses.replay_observed").All()
+	require.Len(t, observed, 1)
+	require.Equal(t, "error", observed[0].ContextMap()["store_status"])
+	require.Equal(t, failure[0].ContextMap()["scope_fingerprint"], observed[0].ContextMap()["scope_fingerprint"])
+}
+
+func TestDeepSeekResponsesObservationUnsupportedContentType(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	ctx := logger.IntoContext(context.Background(), zap.New(core))
+	resp := deepSeekForwardHTTPResponse("private-response-body", "text/plain")
+	body := resp.Body
+	state := &deepSeekResponsesReplayState{}
+	state.wrap(ctx, resp)
+	require.Equal(t, body, resp.Body)
+	entries := logs.FilterMessage("deepseek.responses.replay_observed").All()
+	require.Len(t, entries, 1)
+	require.Equal(t, "unsupported_content_type", entries[0].ContextMap()["observation_status"])
+	require.Equal(t, "not_observed", entries[0].ContextMap()["store_status"])
 }

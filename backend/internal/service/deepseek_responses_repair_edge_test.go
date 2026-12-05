@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -260,4 +262,105 @@ func TestDeepSeekResponsesSSEHeartbeatImmediatelyUnchanged(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ": keepalive\n", string(out[:n]))
 	require.Equal(t, 1, reader.reads)
+}
+
+func TestDeepSeekResponsesObservationReportsOnceWithoutChangingWire(t *testing.T) {
+	output := `[` + deepSeekForwardReasoning + `,` + deepSeekForwardCallOne + `]`
+	for _, tc := range []struct {
+		name        string
+		contentType string
+		body        string
+		status      string
+		calls       int
+		reasoning   int
+	}{
+		{"json complete", "application/json", `{"status":"completed","output":` + output + `}`, "completed", 1, 1},
+		{"json failed", "application/json", `{"status":"failed","output":[]}`, "failed", 0, 0},
+		{"json no output", "application/json", `{"status":"completed"}`, "invalid_terminal", 0, 0},
+		{"stream complete", "text/event-stream", deepSeekTestFrame(`{"type":"response.completed","response":{"status":"completed","output":` + output + `}}`), "completed", 1, 1},
+		{"stream incomplete", "text/event-stream", deepSeekTestFrame(`{"type":"response.incomplete","response":{"status":"incomplete","output":[]}}`), "incomplete", 0, 0},
+		{"stream failed", "text/event-stream", deepSeekTestFrame(`{"type":"response.failed","response":{"status":"failed"}}`), "failed", 0, 0},
+		{"stream cancelled", "text/event-stream", deepSeekTestFrame(`{"type":"response.cancelled"}`), "cancelled", 0, 0},
+		{"stream no output", "text/event-stream", deepSeekTestFrame(`{"type":"response.completed","response":{"status":"completed"}}`), "invalid_terminal", 0, 0},
+		{"stream no terminal", "text/event-stream", deepSeekTestFrame(`{"type":"response.output_item.done","item":` + deepSeekForwardCallOne + `}`), "missing_terminal", 1, 0},
+		{"stream frame limit", "text/event-stream", "data: " + strings.Repeat("x", deepSeekResponsesObservationLimit+1) + "\n\n", "size_limit", 0, 0},
+		{"json body limit", "application/json", strings.Repeat("x", deepSeekResponsesObservationLimit+1), "size_limit", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wrapped := wrapDeepSeekResponsesBody(io.NopCloser(strings.NewReader(tc.body)), tc.contentType, nil).(*deepSeekResponsesBody)
+			var reports []deepSeekResponsesObservation
+			wrapped.onObservation = func(report deepSeekResponsesObservation) { reports = append(reports, report) }
+			out, err := io.ReadAll(wrapped)
+			require.NoError(t, err)
+			require.Equal(t, tc.body, string(out))
+			require.NoError(t, wrapped.Close())
+			require.NoError(t, wrapped.Close())
+			require.Len(t, reports, 1)
+			require.Equal(t, tc.status, reports[0].Status)
+			require.Equal(t, tc.calls, reports[0].ToolCalls)
+			require.Equal(t, tc.reasoning, reports[0].ReasoningItems)
+			if tc.reasoning > 0 {
+				require.Equal(t, len(deepSeekForwardReasoning), reports[0].ReasoningBytes)
+			}
+		})
+	}
+}
+
+func TestDeepSeekResponsesObservationCloseDoesNotDrain(t *testing.T) {
+	reader := &deepSeekResponsesCountingReader{reader: strings.NewReader("data: partial\n")}
+	wrapped := wrapDeepSeekResponsesBody(reader, "text/event-stream", nil).(*deepSeekResponsesBody)
+	var reports []deepSeekResponsesObservation
+	wrapped.onObservation = func(report deepSeekResponsesObservation) { reports = append(reports, report) }
+	require.NoError(t, wrapped.Close())
+	require.Len(t, reports, 1)
+	require.Equal(t, "closed_before_terminal", reports[0].Status)
+	require.Zero(t, reader.bytes)
+
+	wrapped = wrapDeepSeekResponsesBody(io.NopCloser(iotest.ErrReader(io.ErrUnexpectedEOF)), "text/event-stream", nil).(*deepSeekResponsesBody)
+	wrapped.onObservation = func(report deepSeekResponsesObservation) { reports = append(reports, report) }
+	_, err := io.ReadAll(wrapped)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	require.NoError(t, wrapped.Close())
+	require.Len(t, reports, 2)
+	require.Equal(t, "read_error", reports[1].Status)
+}
+
+type deepSeekResponsesBlockedReader struct {
+	*io.PipeReader
+	started chan struct{}
+}
+
+func (r *deepSeekResponsesBlockedReader) Read(p []byte) (int, error) {
+	close(r.started)
+	return r.PipeReader.Read(p)
+}
+
+func TestDeepSeekResponsesObservationConcurrentReadClose(t *testing.T) {
+	for _, contentType := range []string{"application/json", "text/event-stream"} {
+		t.Run(contentType, func(t *testing.T) {
+			reader, writer := io.Pipe()
+			defer writer.Close()
+			body := &deepSeekResponsesBlockedReader{PipeReader: reader, started: make(chan struct{})}
+			wrapped := wrapDeepSeekResponsesBody(body, contentType, nil).(*deepSeekResponsesBody)
+			var reports []deepSeekResponsesObservation
+			wrapped.onObservation = func(report deepSeekResponsesObservation) { reports = append(reports, report) }
+			readDone := make(chan error, 1)
+			go func() {
+				_, err := io.ReadAll(wrapped)
+				readDone <- err
+			}()
+			<-body.started
+			closeDone := make(chan error, 1)
+			go func() { closeDone <- wrapped.Close() }()
+			select {
+			case err := <-closeDone:
+				require.NoError(t, err)
+			case <-time.After(2 * time.Second):
+				t.Fatal("Close did not unblock the active Read")
+			}
+			require.ErrorIs(t, <-readDone, io.ErrClosedPipe)
+			require.Len(t, reports, 1)
+			require.Contains(t, []string{"closed_before_terminal", "read_error"}, reports[0].Status)
+		})
+	}
 }

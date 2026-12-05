@@ -1,12 +1,34 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"go.uber.org/zap"
 )
+
+func BenchmarkDeepSeekResponsesReplayObservation(b *testing.B) {
+	body := strings.Repeat("data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"hello world\"}\n\n", 512) + "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\n"
+	ctx := logger.IntoContext(context.Background(), zap.NewNop())
+	state := &deepSeekResponsesReplayState{}
+	b.ReportAllocs()
+	b.SetBytes(int64(len(body)))
+	for b.Loop() {
+		resp := deepSeekForwardHTTPResponse(body, "text/event-stream")
+		state.wrap(ctx, resp)
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+			b.Fatal(err)
+		}
+		if err := resp.Body.Close(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
 
 func BenchmarkDeepSeekResponsesHistoryUnchanged(b *testing.B) {
 	body := []byte(`{"model":"deepseek-flash","input":[{"role":"user","content":"` + strings.Repeat("plain input ", 4096) + `"}]}`)

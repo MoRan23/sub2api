@@ -100,7 +100,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	// 执行作用域必须取自客户端原始身份：后面的账号 namespace 改写与指纹收敛会改掉
 	// 请求体里的 client_metadata / prompt_cache_key，用改写后的值取键会让不同会话
 	// 落到同一个键，也会与 WS 接入路径按原始报文算出的键对不上。
-	wsExecutionScope, _ := resolveOpenAIWSExecutionScope(c, body, apiKeyID)
+	wsExecutionScope, wsExecutionThreadID := resolveOpenAIWSExecutionScope(c, body, apiKeyID)
 	logCodexCLIOnlyDetection(ctx, c, account, apiKeyID, restrictionResult, body)
 	if restrictionResult.Enabled && !restrictionResult.Matched {
 		MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
@@ -178,8 +178,19 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		if deepSeekResponsesHTTPEnabled(c, account, deepSeekModel, upstreamProtocol, compactPath) {
 			replayExecutionScope := wsExecutionScope
+			identitySource := "none"
+			if replayExecutionScope != "" && wsExecutionThreadID == "" {
+				identitySource = "session"
+				if explicitOpenAIHeaderSessionID(c) == "" && gjson.GetBytes(originalReasoningBody, "prompt_cache_key").String() != "" {
+					identitySource = "prompt_cache_key"
+				}
+			}
+			if wsExecutionThreadID != "" {
+				identitySource = "thread"
+			}
 			if replayExecutionScope == "" {
 				if sessionID := extractClaudeCodeSessionID(c, originalReasoningBody); sessionID != "" {
+					identitySource = "claude_session"
 					replayExecutionScope, _ = deriveOpenAISessionHashes(openAIWSExecutionScopeSeed(
 						apiKeyID, "claude-session", sessionID, resolveOpenAIWSExecutionLane(c, originalReasoningBody),
 					))
@@ -188,6 +199,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			suppressReasoningReplay := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning.effort").String()), "none") ||
 				strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning_effort").String()), "none")
 			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, replayExecutionScope, suppressReasoningReplay)
+			deepSeekReplay.identitySource = identitySource
 		}
 	}
 	if shouldFlattenOpenAIResponsesNamespaces(account, wsDecision.Transport, passthroughEnabled, compactPath) {
@@ -1344,7 +1356,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		defer func() { _ = resp.Body.Close() }()
 
-		deepSeekReplay.wrap(resp)
+		deepSeekReplay.wrap(ctx, resp)
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
 			maxLineSize := defaultMaxLineSize
 			if s.cfg != nil && s.cfg.Gateway.MaxLineSize > 0 {

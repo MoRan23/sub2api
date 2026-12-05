@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
@@ -379,16 +380,53 @@ func wrapDeepSeekResponsesBody(body io.ReadCloser, contentType string, onComplet
 }
 
 type deepSeekResponsesBody struct {
-	body        io.ReadCloser
-	reader      *bufio.Reader
-	stream      bool
-	pending     []byte
-	passthrough io.Reader
-	err         error
-	observer    deepSeekResponsesObserver
+	body          io.ReadCloser
+	reader        *bufio.Reader
+	stream        bool
+	pending       []byte
+	passthrough   io.Reader
+	err           error
+	observer      deepSeekResponsesObserver
+	onObservation func(deepSeekResponsesObservation)
 }
 
-func (r *deepSeekResponsesBody) Close() error { return r.body.Close() }
+type deepSeekResponsesObservation struct {
+	Status         string
+	ToolCalls      int
+	ReasoningItems int
+	ReasoningBytes int
+}
+
+func (r *deepSeekResponsesBody) reportObservation(closed bool, readErr error) {
+	r.observer.mu.Lock()
+	defer r.observer.mu.Unlock()
+	if r.onObservation == nil {
+		return
+	}
+	status := r.observer.status
+	if status == "" {
+		status = "missing_terminal"
+		if closed && readErr == nil {
+			status = "closed_before_terminal"
+		}
+		if readErr != nil && readErr != io.EOF {
+			status = "read_error"
+		}
+	}
+	report := deepSeekResponsesObservation{Status: status, ToolCalls: len(r.observer.calls), ReasoningItems: len(r.observer.reasoning)}
+	for _, item := range r.observer.reasoning {
+		report.ReasoningBytes += len(item)
+	}
+	callback := r.onObservation
+	r.onObservation = nil
+	callback(report)
+}
+
+func (r *deepSeekResponsesBody) Close() error {
+	err := r.body.Close()
+	r.reportObservation(true, nil)
+	return err
+}
 
 func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
 	if len(p) == 0 {
@@ -396,17 +434,23 @@ func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
 	}
 	for len(r.pending) == 0 && r.err == nil {
 		if r.passthrough != nil {
-			return r.passthrough.Read(p)
+			n, err := r.passthrough.Read(p)
+			if err != nil {
+				r.reportObservation(false, err)
+			}
+			return n, err
 		}
 		if !r.stream {
 			r.pending, r.err = io.ReadAll(io.LimitReader(r.body, deepSeekResponsesObservationLimit+1))
 			if len(r.pending) > deepSeekResponsesObservationLimit {
 				r.passthrough = r.body
-				r.observer = deepSeekResponsesObserver{}
+				r.observer.stopForSizeLimit()
 				break
 			}
 			if r.err == nil {
+				r.observer.mu.Lock()
 				r.pending = r.observer.response(r.pending, true)
+				r.observer.mu.Unlock()
 				r.err = io.EOF
 			}
 			break
@@ -416,7 +460,7 @@ func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
 		for {
 			line, err := r.reader.ReadSlice('\n')
 			if len(frame)+len(line) > deepSeekResponsesObservationLimit {
-				r.observer = deepSeekResponsesObserver{}
+				r.observer.stopForSizeLimit()
 				if err != nil && err != bufio.ErrBufferFull {
 					frame = append(frame, line...)
 					r.err = err
@@ -451,6 +495,7 @@ func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
 		r.pending = r.pending[n:]
 		return n, nil
 	}
+	r.reportObservation(false, r.err)
 	return 0, r.err
 }
 
@@ -460,6 +505,7 @@ type deepSeekResponsesText struct {
 }
 
 type deepSeekResponsesObserver struct {
+	mu         sync.Mutex
 	onComplete func(string, []DeepSeekResponsesCall, json.RawMessage)
 
 	calls          []DeepSeekResponsesCall
@@ -472,6 +518,22 @@ type deepSeekResponsesObserver struct {
 	retained       int
 	disabled       bool
 	finished       bool
+	status         string
+}
+
+func (o *deepSeekResponsesObserver) stopForSizeLimit() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.onComplete = nil
+	o.calls = nil
+	o.seenCalls = nil
+	o.parts = nil
+	o.identities = nil
+	o.itemIDs = nil
+	o.reasoning = nil
+	o.disabled = true
+	o.finished = true
+	o.status = "size_limit"
 }
 
 func (o *deepSeekResponsesObserver) retain(size int) bool {
@@ -481,6 +543,7 @@ func (o *deepSeekResponsesObserver) retain(size int) bool {
 	o.retained += size
 	if o.retained > deepSeekResponsesObservationLimit {
 		o.disabled = true
+		o.status = "size_limit"
 		o.parts = nil
 		o.reasoning = nil
 		return false
@@ -503,6 +566,7 @@ func (o *deepSeekResponsesObserver) itemKey(id string, index int) string {
 		if key != "" && key != known {
 			// Disjoint observations cannot be safely ordered after their identities merge.
 			o.disabled = true
+			o.status = "ambiguous_identity"
 			o.parts = nil
 			o.reasoning = nil
 		}
@@ -523,6 +587,7 @@ func (o *deepSeekResponsesObserver) itemKey(id string, index int) string {
 		}
 		if oldID := o.itemIDs[key]; oldID != "" && oldID != id {
 			o.disabled = true
+			o.status = "ambiguous_identity"
 			o.parts = nil
 			o.reasoning = nil
 		}
@@ -668,10 +733,19 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 	response := gjson.ParseBytes(raw)
 	status := response.Get("status").String()
 	if !response.IsObject() || response.Get("error").IsObject() || status == "failed" || status == "cancelled" {
+		if terminal {
+			o.status = "invalid_terminal"
+			if status == "failed" || status == "cancelled" {
+				o.status = status
+			}
+		}
 		return raw
 	}
 	output := response.Get("output")
 	if !output.IsArray() {
+		if terminal {
+			o.status = "invalid_terminal"
+		}
 		return raw
 	}
 
@@ -704,6 +778,12 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 		raw, _ = sjson.SetRawBytes(raw, "output", joinDeepSeekResponsesRaw(items))
 	}
 	if terminal && (status == "completed" || status == "incomplete" || status == "") {
+		if !o.disabled {
+			o.status = "completed"
+			if status == "incomplete" {
+				o.status = status
+			}
+		}
 		o.complete()
 	}
 	return raw
@@ -743,6 +823,12 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 	if !gjson.ValidBytes(payload) {
 		return frame
 	}
+	return o.observeFrame(frame, payload, kind)
+}
+
+func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind string) []byte {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	event := gjson.ParseBytes(payload)
 	original := payload
 	switch kind {
@@ -770,11 +856,18 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 			}
 			status := response.Get("status").String()
 			if response.Get("output").IsArray() && !response.Get("error").IsObject() && (status == "" || status == "completed" || status == "incomplete") {
+				if !o.disabled {
+					o.status = strings.TrimPrefix(kind, "response.")
+				}
 				o.complete()
 			}
 		}
+		if o.status == "" {
+			o.status = "invalid_terminal"
+		}
 	case "response.failed", "response.cancelled":
 		o.finished = true
+		o.status = strings.TrimPrefix(kind, "response.")
 		o.parts = nil
 		o.reasoning = nil
 
