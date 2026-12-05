@@ -12,6 +12,7 @@ import (
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/tidwall/gjson"
 )
 
 // FetchCandyTestModels reads the selected account's current upstream catalog.
@@ -36,7 +37,7 @@ func (s *OpenAIGatewayService) FetchCandyTestModels(ctx context.Context, account
 }
 
 // FetchOpenAIModelsList discovers a single account's raw public model catalog.
-// API keys use the standard endpoint; OAuth reuses the authenticated, cached
+// API keys use their configured catalog endpoint; OAuth reuses the authenticated, cached
 // Codex source. Account mappings and group policy are applied after this cache.
 func (s *OpenAIGatewayService) FetchOpenAIModelsList(ctx context.Context, account *Account) (*OpenAIModelsResponse, error) {
 	return s.fetchOpenAIModelsList(ctx, account, false)
@@ -102,7 +103,7 @@ func (s *OpenAIGatewayService) fetchOpenAIModelsList(ctx context.Context, accoun
 		if err != nil || response.NotModified {
 			return response, err
 		}
-		body, err := standardOpenAIModelsBody(response.Body, false)
+		body, err := standardOpenAIModelsBody(response.Body, gjson.GetBytes(response.Body, "models").IsArray())
 		if err != nil {
 			return nil, invalidOpenAIModelsList(err)
 		}

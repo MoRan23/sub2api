@@ -90,6 +90,18 @@
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
+        <div v-if="account.platform === 'openai'">
+          <label for="edit-model-catalog-url" class="input-label">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+          <input
+            id="edit-model-catalog-url"
+            v-model="editModelCatalogUrl"
+            type="text"
+            class="input"
+            placeholder="https://api.example.com/codex/models"
+          />
+          <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlHint') }}</p>
+          <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlSaveHint') }}</p>
+        </div>
         <!-- OpenCode Zen vs GO -->
         <div v-if="isCNApiKeyAccount && account.platform === 'opencode_go'">
           <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
@@ -3877,6 +3889,7 @@ interface TempUnschedRuleForm {
 // State
 const submitting = ref(false)
 const editBaseUrl = ref('https://api.anthropic.com')
+const editModelCatalogUrl = ref('')
 const editApiKey = ref('')
 
 // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
@@ -5182,6 +5195,10 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   }
 
   // Initialize API Key fields for apikey type
+  editModelCatalogUrl.value = newAccount.platform === 'openai' && newAccount.type === 'apikey' &&
+    typeof newAccount.credentials?.model_catalog_url === 'string'
+    ? newAccount.credentials.model_catalog_url
+    : ''
   if (newAccount.type === 'apikey' && newAccount.credentials) {
     const credentials = newAccount.credentials as Record<string, unknown>
     // 国产供应商：读取 account_mode 与 api_protocol 作为可编辑初始值
@@ -6105,6 +6122,12 @@ const handleSubmit = async () => {
       const newCredentials: Record<string, unknown> = {
         ...currentCredentials,
         base_url: newBaseUrl
+      }
+      if (props.account.platform === 'openai') {
+        delete newCredentials.model_catalog_url
+        if (editModelCatalogUrl.value.trim()) {
+          newCredentials.model_catalog_url = editModelCatalogUrl.value.trim()
+        }
       }
 
       // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。

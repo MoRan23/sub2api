@@ -117,7 +117,6 @@ type OpenAIModelsResponse struct {
 	Body                         []byte
 	ETag                         string
 	upstreamETag                 string
-	upstreamSourceURL            string
 	sourceETags                  []string
 	sourceScopes                 []codexModelsETagSource
 	upstreamSourceBody           []byte
@@ -1479,6 +1478,11 @@ func isOfficialOpenAICodexAccount(account *Account) bool {
 	if account.IsOpenAIOAuth() {
 		return true
 	}
+	if account.IsOpenAIApiKey() {
+		if catalogURL := strings.TrimSpace(account.GetCredential("model_catalog_url")); catalogURL != "" {
+			return isOfficialOpenAIModelsBaseURL(catalogURL)
+		}
+	}
 	return account.IsOpenAIApiKey() && isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL())
 }
 
@@ -1764,7 +1768,6 @@ func isRetryableCodexModelsManifestTransportError(err error) bool {
 
 type openAIModelsRequest struct {
 	url                 string
-	nativeCodexURL      string
 	headers             http.Header
 	requestPolicy       *openai.RequestPolicy
 	nativeScope         *codexnative.Scope
@@ -1989,7 +1992,6 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 	requestEndpoint := chatgptCodexModelsURL
 	authToken := ""
 	useAPIKeyUpstream := false
-	appendModelsPath := false
 	var clientIdentity CodexClientIdentityPlan
 	switch {
 	case credAccount.IsOpenAIOAuth(), isOpenAICandyTest(ctx) && credAccount.IsOpenAIOAuthLike():
@@ -2001,18 +2003,16 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 			return nil, infraerrors.New(http.StatusBadGateway, "OPENAI_CODEX_MODELS_TOKEN_MISSING", "account has no Codex backend access token")
 		}
 	case credAccount.IsOpenAIApiKey():
-		baseURL := strings.TrimSpace(credAccount.GetOpenAIBaseURL())
 		authToken = strings.TrimSpace(credAccount.GetOpenAIApiKey())
 		if authToken == "" {
 			return nil, infraerrors.New(http.StatusBadGateway, "OPENAI_CODEX_MODELS_API_KEY_MISSING", "account has no API key for the Codex models upstream")
 		}
-		normalizedBaseURL, validateErr := s.validateUpstreamBaseURL(baseURL)
+		catalogURL, validateErr := openAIAPIKeyModelCatalogURL(credAccount, credAccount.GetOpenAIBaseURL(), s.validateUpstreamBaseURL)
 		if validateErr != nil {
-			return nil, infraerrors.Newf(http.StatusBadGateway, "OPENAI_CODEX_MODELS_API_KEY_UPSTREAM_INVALID", "invalid Codex models upstream base URL: %v", validateErr)
+			return nil, infraerrors.Newf(http.StatusBadGateway, "OPENAI_CODEX_MODELS_API_KEY_UPSTREAM_INVALID", "invalid Codex models upstream URL: %v", validateErr)
 		}
-		requestEndpoint = normalizedBaseURL
+		requestEndpoint = catalogURL
 		useAPIKeyUpstream = true
-		appendModelsPath = true
 	default:
 		return nil, infraerrors.Newf(http.StatusBadGateway, "OPENAI_CODEX_MODELS_ACCOUNT_TYPE_UNSUPPORTED", "account type %q cannot fetch the Codex models manifest", credAccount.Type)
 	}
@@ -2036,7 +2036,7 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 		clientVersion = clientIdentity.Version
 	}
 
-	requestURL, err := buildCodexModelsManifestURL(requestEndpoint, appendModelsPath, clientVersion)
+	requestURL, err := buildCodexModelsManifestURL(requestEndpoint, false, clientVersion)
 	if err != nil {
 		if useAPIKeyUpstream {
 			return nil, infraerrors.Newf(http.StatusBadGateway, "OPENAI_CODEX_MODELS_API_KEY_UPSTREAM_INVALID", "invalid Codex models upstream base URL: %v", err)
@@ -2089,9 +2089,6 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestForPurpose(ctx context.Co
 		refreshDeadline:     officialCatalogRefreshDeadline(ctx),
 	}
 	request.forceRefresh, _ = ctx.Value(forceOpenAIModelsRefreshContextKey{}).(bool)
-	if useAPIKeyUpstream && !isOfficialOpenAIModelsBaseURL(request.url) {
-		request.nativeCodexURL = nativeAPIKeyCodexModelsURL(requestURL)
-	}
 	if key, ok := openAIServiceTierSnapshotIdentity(account, credAccount.OpenAIOAuthCredentialOS); ok {
 		request.serviceTierSnapshotKey = &key
 	}
@@ -2272,7 +2269,6 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 		ifNoneMatch := ""
 		if cached != nil {
 			ifNoneMatch = cached.upstreamETag
-			ctx = context.WithValue(ctx, openAIModelsSourceURLContextKey{}, cached.upstreamSourceURL)
 		}
 		manifest, err := fetch(ctx, ifNoneMatch)
 		if err != nil {
@@ -2302,9 +2298,6 @@ func (s *OpenAIGatewayService) refreshCachedOpenAIModels(cacheKey string, reques
 
 func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstreamForRequest(request openAIModelsRequest) func(ctx context.Context, ifNoneMatch string) (*OpenAIModelsResponse, error) {
 	return func(ctx context.Context, ifNoneMatch string) (*OpenAIModelsResponse, error) {
-		if request.nativeCodexURL != "" {
-			return s.fetchAPIKeyCodexModelsUpstream(ctx, request, ifNoneMatch)
-		}
 		return s.fetchCodexModelsManifestUpstream(ctx, request, ifNoneMatch)
 	}
 }
@@ -2437,7 +2430,6 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 		return response, err
 	}
 	if response.NotModified {
-		response.upstreamSourceURL = request.url
 		response.observedAt = s.openAIModelsCache.nextObservationTime(time.Now())
 		if !request.useAPIKeyUpstream && !isOpenAICandyTest(ctx) {
 			namespace := openAICodexModelCapabilitiesNamespace(request.credentialAccount)
@@ -2451,7 +2443,7 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 
 	upstreamBody := body
 	convertedFromOpenAIModelList := false
-	if request.useAPIKeyUpstream && request.url != request.nativeCodexURL {
+	if request.useAPIKeyUpstream {
 		convertedBody := convertOpenAIModelListToCodexManifestForAccount(body, request.credentialAccount)
 		convertedFromOpenAIModelList = !bytes.Equal(convertedBody, body)
 		body = convertedBody
@@ -2510,7 +2502,6 @@ func (s *OpenAIGatewayService) fetchCodexModelsManifestUpstream(ctx context.Cont
 		Body:                         body,
 		ETag:                         etag,
 		upstreamETag:                 etag,
-		upstreamSourceURL:            request.url,
 		upstreamSourceBody:           append([]byte(nil), upstreamBody...),
 		convertedFromOpenAIModelList: convertedFromOpenAIModelList,
 		observedAt:                   observedAt,
@@ -2862,7 +2853,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		return nil, fmt.Errorf("decode top-level models array: %w", err)
 	}
 
-	officialOpenAI := account != nil && isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL())
+	officialOpenAI := isOfficialOpenAICodexAccount(account)
 	changed := false
 	if officialOpenAI {
 		filtered := make([]json.RawMessage, 0, len(models))
@@ -3059,9 +3050,6 @@ func validateCodexModelsManifestEnvelope(body []byte) error {
 func buildOpenAIModelsCacheKey(request openAIModelsRequest) string {
 	hasher := sha256.New()
 	_, _ = fmt.Fprintf(hasher, "%d\n%d\n%t\n%s\n%s\n", request.accountID, request.credentialAccountID, request.standardModelsList, request.proxyURL, request.url)
-	if request.nativeCodexURL != "" {
-		_, _ = fmt.Fprintf(hasher, "native_codex_url=%s\n", request.nativeCodexURL)
-	}
 	if account := request.credentialAccount; account != nil {
 		_, _ = fmt.Fprintf(hasher, "credential_os=%s\nauthorization_generation=%s\n", account.OpenAIOAuthCredentialOS, account.OpenAIOAuthAuthorizationGeneration)
 	}

@@ -2772,7 +2772,7 @@ func TestFetchCodexModelsManifestAPIKeyDoesNotCacheInvalidEnvelope(t *testing.T)
 	var calls atomic.Int32
 	upstream := &codexModelsHTTPUpstreamStub{do: func(_ *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
 		body := `{"object":"list","data":null}`
-		if calls.Add(1) > 2 {
+		if calls.Add(1) > 1 {
 			body = `{"models":[{"slug":"gpt-5.6"}]}`
 		}
 		return &http.Response{
@@ -2794,8 +2794,8 @@ func TestFetchCodexModelsManifestAPIKeyDoesNotCacheInvalidEnvelope(t *testing.T)
 	if got, want := string(manifest.Body), `{"models":[{"slug":"gpt-5.6"}]}`; got != want {
 		t.Errorf("body: got %q, want %q", got, want)
 	}
-	if got := calls.Load(); got != 3 {
-		t.Errorf("upstream calls: got %d, want 3 (two invalid endpoints, then a fresh native response)", got)
+	if got := calls.Load(); got != 2 {
+		t.Errorf("upstream calls: got %d, want 2", got)
 	}
 }
 
@@ -2842,8 +2842,8 @@ func TestFetchCodexModelsManifestAPIKeySharedRefreshSurvivesCallerCancellation(t
 		t.Fatal("upstream body read did not start")
 	}
 	remaining := <-deadlineRemaining
-	if remaining < apiKeyCodexModelsProbeTimeout-time.Second || remaining > apiKeyCodexModelsProbeTimeout {
-		t.Errorf("detached probe deadline: got %s, want approximately %s", remaining, apiKeyCodexModelsProbeTimeout)
+	if remaining < 14*time.Second || remaining > codexModelsManifestRequestTimeout {
+		t.Errorf("detached refresh deadline: got %s, want approximately %s", remaining, codexModelsManifestRequestTimeout)
 	}
 	cancelFirst()
 	select {
@@ -3003,7 +3003,7 @@ func TestFetchCodexModelsManifestAPIKeyCacheSurvivesClientMutation(t *testing.T)
 	second, err := fetchAuthorizedCodexModelsFixture(t, s, context.Background(), account, "0.144.0", "")
 	require.NoError(t, err)
 	require.Equal(t, []string{"model-a", "model-b"}, codexManifestModelSlugs(t, second.Body))
-	require.Equal(t, int32(2), calls.Load(), "initial probe and standard fetch; repeated reads use the cache")
+	require.Equal(t, int32(1), calls.Load())
 
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
@@ -3033,7 +3033,7 @@ func TestFetchCodexModelsManifestAPIKeyCacheSurvivesClientMutation(t *testing.T)
 	third, err := fetchAuthorizedCodexModelsFixture(t, s, context.Background(), account, "0.144.0", "")
 	require.NoError(t, err)
 	require.Equal(t, []string{"model-a", "model-b"}, codexManifestModelSlugs(t, third.Body))
-	require.Equal(t, int32(2), calls.Load())
+	require.Equal(t, int32(1), calls.Load())
 }
 
 func TestFetchCodexModelsManifestAPIKeyCacheKeyIsolatesRequestIdentity(t *testing.T) {
@@ -3123,8 +3123,8 @@ func TestFetchCodexModelsManifestAPIKeyCacheBoundsEntriesAndBodySize(t *testing.
 	largeSource.ID = 4
 	fetch(largeSource)
 	fetch(largeSource)
-	if got := calls.Load(); got != 7 {
-		t.Fatalf("body-size bounded cache calls: got %d, want 7 (including two uncached native probes)", got)
+	if got := calls.Load(); got != 5 {
+		t.Fatalf("body-size bounded cache calls: got %d, want 5", got)
 	}
 
 	for i := int64(10); i < 523; i++ {
@@ -3135,14 +3135,14 @@ func TestFetchCodexModelsManifestAPIKeyCacheBoundsEntriesAndBodySize(t *testing.
 	last := newCodexModelsAPIKeyTestAccount("https://bounded.example")
 	last.ID = 522
 	fetch(last)
-	if got := calls.Load(); got != 520 {
-		t.Fatalf("most recent cache entry was not retained: calls=%d, want 520", got)
+	if got := calls.Load(); got != 518 {
+		t.Fatalf("most recent cache entry was not retained: calls=%d, want 518", got)
 	}
 	first := newCodexModelsAPIKeyTestAccount("https://bounded.example")
 	first.ID = 10
 	fetch(first)
-	if got := calls.Load(); got != 521 {
-		t.Errorf("oldest cache entry was not evicted: calls=%d, want 521", got)
+	if got := calls.Load(); got != 519 {
+		t.Errorf("oldest cache entry was not evicted: calls=%d, want 519", got)
 	}
 }
 
@@ -3359,12 +3359,15 @@ func TestFetchCodexModelsManifestAPIKeyDoesNotCacheUnexpectedColdNotModified(t *
 	account := newCodexModelsAPIKeyTestAccount("https://upstream.example")
 	for i := 0; i < 2; i++ {
 		manifest, err := fetchAuthorizedCodexModelsFixture(t, s, context.Background(), account, "0.144.0", "")
-		require.Error(t, err)
-		require.Equal(t, "OPENAI_CODEX_MODELS_UPSTREAM_INVALID_MANIFEST", infraerrors.Reason(err))
-		require.Nil(t, manifest)
+		if err != nil {
+			t.Fatalf("fetch %d returned error: %v", i, err)
+		}
+		if !manifest.NotModified {
+			t.Fatalf("fetch %d: expected upstream NotModified response", i)
+		}
 	}
-	if got := calls.Load(); got != 4 {
-		t.Errorf("unexpected cold 304 was cached: upstream calls=%d, want 4 (both endpoints per attempt)", got)
+	if got := calls.Load(); got != 2 {
+		t.Errorf("unexpected cold 304 was cached: upstream calls=%d, want 2", got)
 	}
 }
 
@@ -3623,7 +3626,7 @@ func TestFetchCodexModelsManifestAPIKeyUpstreamError(t *testing.T) {
 	}
 }
 
-func TestFetchCodexModelsManifestAPIKeyUsesOfficialOpenAIModelsEndpoint(t *testing.T) {
+func TestFetchCodexModelsManifestAPIKeyUsesCodexCatalogOnOfficialHost(t *testing.T) {
 	tests := []struct {
 		name    string
 		baseURL string
@@ -3655,7 +3658,7 @@ func TestFetchCodexModelsManifestAPIKeyUsesOfficialOpenAIModelsEndpoint(t *testi
 			parsedURL, parseErr := url.Parse(gotURL)
 			require.NoError(t, parseErr)
 			require.Equal(t, "api.openai.com", strings.ToLower(parsedURL.Hostname()))
-			require.Equal(t, "/v1/models", parsedURL.Path)
+			require.Equal(t, "/codex/models", parsedURL.Path)
 			require.Equal(t, "0.144.0", parsedURL.Query().Get("client_version"))
 			models := decodeCodexManifestModels(t, manifest.Body)
 			require.Len(t, models, 1)

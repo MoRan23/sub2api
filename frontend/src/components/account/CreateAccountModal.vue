@@ -1592,6 +1592,17 @@
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
+        <div v-if="form.platform === 'openai'">
+          <label for="create-model-catalog-url" class="input-label">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+          <input
+            id="create-model-catalog-url"
+            v-model="modelCatalogUrl"
+            type="text"
+            class="input"
+            placeholder="https://api.example.com/codex/models"
+          />
+          <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlHint') }}</p>
+        </div>
         <OpenCodeGoProtocolRulesEditor
           v-if="routesByModel && apiProtocol === 'adaptive'"
           v-model:rows="openCodeGoProtocolRules"
@@ -4602,6 +4613,7 @@ const submitting = ref(false)
 const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for account category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
+const modelCatalogUrl = ref('')
 const apiKeyValue = ref('')
 const upstreamGroupSyncEnabled = ref(false)
 function setUpstreamGroupSync(enabled: boolean) {
@@ -4863,6 +4875,9 @@ const syncPreviewCredentials = computed(() => {
     platform: form.platform,
     type: form.type,
     base_url: previewBaseUrl.value || undefined,
+    ...(form.platform === 'openai' && modelCatalogUrl.value.trim()
+      ? { model_catalog_url: modelCatalogUrl.value.trim() }
+      : {}),
     api_key: apiKeyValue.value,
     ...(modelMapping ? { model_mapping: modelMapping } : {})
   }
@@ -5897,6 +5912,7 @@ const resetForm = () => {
   openCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules('zen'))
   adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
   apiKeyBaseUrl.value = 'https://api.anthropic.com'
+  modelCatalogUrl.value = ''
   apiKeyValue.value = ''
   upstreamRequestIdHeader.value = ''
   upstreamBillingAutoProbeEnabled.value = true
@@ -6434,6 +6450,9 @@ const handleSubmit = async () => {
   const credentials: Record<string, unknown> = {
     base_url: apiKeyBaseUrl.value.trim() || defaultBaseUrl,
     api_key: apiKeyValue.value.trim()
+  }
+  if (form.platform === 'openai' && modelCatalogUrl.value.trim()) {
+    credentials.model_catalog_url = modelCatalogUrl.value.trim()
   }
   if (form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl.value)) {
     credentials.tier_id = geminiTierAIStudio.value

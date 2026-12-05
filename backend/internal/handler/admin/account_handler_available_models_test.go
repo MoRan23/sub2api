@@ -42,9 +42,11 @@ type syncUpstreamHTTPUpstream struct {
 	resp      *http.Response
 	responses []*http.Response
 	err       error
+	lastReq   *http.Request
 }
 
 func (u *syncUpstreamHTTPUpstream) Do(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
+	u.lastReq = req
 	if u.err != nil {
 		return nil, u.err
 	}
@@ -438,6 +440,34 @@ func TestAccountHandlerSyncUpstreamModelsReturnsCapabilityMetadata(t *testing.T)
 	require.True(t, *metadata.Reasoning)
 	require.Equal(t, []string{"low", "high"}, metadata.SupportedReasoningLevels)
 	require.Equal(t, []string{"text", "image"}, metadata.InputModalities)
+}
+
+func TestAccountHandlerSyncUpstreamModelsPreviewUsesCustomCatalogURL(t *testing.T) {
+	upstream := &syncUpstreamHTTPUpstream{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body: io.NopCloser(strings.NewReader(`{"models":[{
+			"slug":"custom-model","reasoning":true,"context_window":256000,
+			"supported_reasoning_levels":["low","high"],"input_modalities":["text"]
+		}]}`)),
+	}}
+	router := setupSyncUpstreamModelsRouter(newStubAdminService(), upstream)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/accounts/models/sync-upstream-preview", strings.NewReader(`{
+		"platform":"openai","type":"apikey","api_key":"key",
+		"base_url":"https://provider.example/v1",
+		"model_catalog_url":"https://provider.example/custom/catalog?region=cn"
+	}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.NotNil(t, upstream.lastReq)
+	require.Equal(t, "https://provider.example/custom/catalog?region=cn", upstream.lastReq.URL.String())
+	var result struct {
+		Data service.UpstreamModelCatalog `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+	require.Equal(t, []string{"custom-model"}, result.Data.Models)
 }
 
 // Scenario: 创建账号 preview 将具体 mapping 传给 404/405 配置回退。

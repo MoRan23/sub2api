@@ -751,6 +751,7 @@ export interface SyncUpstreamPreviewParams {
   platform: string
   type: string
   base_url?: string
+  model_catalog_url?: string
   api_key: string
   model_mapping?: Record<string, string>
 }

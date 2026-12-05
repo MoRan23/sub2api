@@ -382,6 +382,43 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
+  it.each(['', ' https://catalog.example.com/codex/models?client_version=1 '])(
+    'loads and saves the optional model catalog URL: %s',
+    async (catalogUrl) => {
+      const account = buildAccount()
+      account.credentials.model_catalog_url = 'https://old.example.com/codex/models'
+      updateAccountMock.mockReset().mockResolvedValue(account)
+      checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+      const wrapper = mountModal(account)
+      expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value)
+        .toBe('https://old.example.com/codex/models')
+      await wrapper.get('#edit-model-catalog-url').setValue(catalogUrl)
+      await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(updateAccountMock).toHaveBeenCalledOnce()
+      const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
+      expect(credentials.base_url).toBe('https://api.openai.com')
+      expect(credentials.model_catalog_url).toBe(catalogUrl.trim() || undefined)
+      if (!catalogUrl.trim()) {
+        expect(credentials).not.toHaveProperty('model_catalog_url')
+      }
+      wrapper.unmount()
+    }
+  )
+
+  it('hides the custom model catalog URL for OAuth and other platforms', async () => {
+    const account = buildAccount()
+    account.type = 'oauth'
+    const wrapper = mountModal(account)
+    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    await wrapper.setProps({ account: { ...buildAccount(), platform: 'anthropic' } })
+    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    await wrapper.setProps({ account: buildAccount() })
+    expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+  })
+
   it('limits the OpenAI web search emulation setting to ordinary API key mode', async () => {
     getWebSearchEmulationConfigMock.mockResolvedValue({ enabled: true, providers: [{ id: 'test-provider' }] })
     const account = buildAccount()

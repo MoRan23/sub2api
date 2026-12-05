@@ -213,6 +213,45 @@ async function openCodexImportStep(toggleClicks = 0) {
 }
 
 describe('CreateAccountModal OpenAI long-context billing', () => {
+  it.each(['', ' https://catalog.example.com/codex/models?client_version=1 '])(
+    'uses the optional model catalog URL for account creation and preview: %s',
+    async (catalogUrl) => {
+      const wrapper = mountModal()
+      await selectButtonByText(wrapper, 'OpenAI')
+      await selectButtonByText(wrapper, 'API Key')
+      await wrapper.get('form#create-account-form input[type="text"]').setValue('OpenAI account')
+      await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
+      await wrapper.get('#create-model-catalog-url').setValue(catalogUrl)
+
+      const expectedCatalogUrl = catalogUrl.trim() || undefined
+      expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials')).toMatchObject({
+        base_url: 'https://api.openai.com'
+      })
+      expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials').model_catalog_url)
+        .toBe(expectedCatalogUrl)
+      await wrapper.get('form#create-account-form').trigger('submit.prevent')
+      await flushPromises()
+
+      expect(createAccountMock).toHaveBeenCalledOnce()
+      expect(createAccountMock.mock.calls[0]?.[0]?.credentials.base_url).toBe('https://api.openai.com')
+      expect(createAccountMock.mock.calls[0]?.[0]?.credentials.model_catalog_url).toBe(expectedCatalogUrl)
+      wrapper.unmount()
+    }
+  )
+
+  it('offers the custom model catalog URL only for OpenAI API keys', async () => {
+    const wrapper = mountModal()
+    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    await selectButtonByText(wrapper, 'OpenAI')
+    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    await selectButtonByText(wrapper, 'API Key')
+    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(true)
+    wrapper.unmount()
+    const anthropicWrapper = await submitApiKeyAccount('anthropic')
+    expect(anthropicWrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    anthropicWrapper.unmount()
+  })
+
   it('offers short-term settings only for OpenAI OAuth and defaults to long-term', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

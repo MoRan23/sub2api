@@ -192,7 +192,7 @@ func TestGroupAPIKeyCatalogPartialFailureKeepsSuccessfulSourcesInOrder(t *testin
 	results, err := svc.fetchGroupAPIKeyCodexModels(context.Background(), &Group{ID: 1, Platform: PlatformOpenAI}, visible, "0.144.0", "projection-1")
 	require.NoError(t, err)
 	require.Equal(t, []int64{1, 3}, groupAPIKeyCatalogResultIDs(results))
-	require.EqualValues(t, 4, calls.Load(), "one failing source must try both endpoints without stopping discovery of the others")
+	require.EqualValues(t, 3, calls.Load(), "one failing source must not stop discovery of the others")
 }
 
 func TestGroupAPIKeyCatalogCanceledCallerKeepsCompletedSourceCache(t *testing.T) {

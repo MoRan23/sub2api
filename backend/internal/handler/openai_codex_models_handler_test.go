@@ -338,7 +338,7 @@ func TestCodexModelsSupplementsConfiguredModelsWithUnmappedAccountDefaults(t *te
 		Platform: service.PlatformOpenAI,
 	}, "")
 
-	require.Equal(t, []int64{1, 1}, upstream.calls(), "check native and standard endpoints before synthesizing missing metadata")
+	require.Equal(t, []int64{1}, upstream.calls())
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want %d; body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
 	}
@@ -408,8 +408,7 @@ func TestCompositeCodexModelsReusesExistingManifestSelection(t *testing.T) {
 
 	recorder := performCodexModelsRequestForPlatform(t, handler, groupID, service.PlatformComposite)
 
-	// Native discovery and the standard endpoint both fail before switching accounts.
-	if got, want := upstream.calls(), []int64{1, 1, 2}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusOK {
@@ -430,7 +429,7 @@ func TestCodexModelsFailsOverFromRetryableUpstreamStatus(t *testing.T) {
 			handler, upstream, groupID := newCodexModelsFailoverTestHandler(status)
 			recorder := performCodexModelsRequest(t, handler, groupID)
 
-			if got, want := upstream.calls(), []int64{1, 1, 2}; !equalInt64Slices(got, want) {
+			if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 				t.Fatalf("upstream account calls: got %v, want %v", got, want)
 			}
 			if recorder.Code != http.StatusOK {
@@ -448,7 +447,7 @@ func TestCodexModelsFailsOverWhenAPIKeyModelsEndpointIsUnavailable(t *testing.T)
 			handler, upstream, groupID := newCodexModelsFailoverTestHandler(status)
 			recorder := performCodexModelsRequest(t, handler, groupID)
 
-			if got, want := upstream.calls(), []int64{1, 1, 2}; !equalInt64Slices(got, want) {
+			if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 				t.Fatalf("upstream account calls: got %v, want %v", got, want)
 			}
 			if recorder.Code != http.StatusOK {
@@ -467,7 +466,7 @@ func TestCodexModelsFailsOverFromUpstreamTransportError(t *testing.T) {
 	}
 	recorder := performCodexModelsRequest(t, handler, groupID)
 
-	if got, want := upstream.calls(), []int64{1, 1, 2}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusOK {
@@ -480,7 +479,7 @@ func TestCodexModelsFailsOverFromInvalidManifestEnvelope(t *testing.T) {
 	upstream.firstBody = `{"object":"list","data":null}`
 	recorder := performCodexModelsRequest(t, handler, groupID)
 
-	if got, want := upstream.calls(), []int64{1, 1, 2}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusOK {
@@ -501,7 +500,7 @@ func TestCodexModelsDoesNotFailOverFromPermanentUpstreamStatus(t *testing.T) {
 			handler, upstream, groupID := newCodexModelsFailoverTestHandler(status)
 			recorder := performCodexModelsRequest(t, handler, groupID)
 
-			if got, want := upstream.calls(), []int64{1, 1}; !equalInt64Slices(got, want) {
+			if got, want := upstream.calls(), []int64{1}; !equalInt64Slices(got, want) {
 				t.Fatalf("upstream account calls: got %v, want %v", got, want)
 			}
 			if recorder.Code != http.StatusBadGateway {
@@ -516,7 +515,7 @@ func TestCodexModelsDoesNotFailOverFromUpstreamConfigurationError(t *testing.T) 
 	upstream.firstErr = errors.New("invalid proxy URL")
 	recorder := performCodexModelsRequest(t, handler, groupID)
 
-	if got, want := upstream.calls(), []int64{1, 1}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusBadGateway {
@@ -532,7 +531,7 @@ func TestCodexModelsReturnsLastUpstreamErrorWhenAccountsAreExhausted(t *testing.
 	}
 	recorder := performCodexModelsRequest(t, handler, groupID)
 
-	if got, want := upstream.calls(), []int64{1, 1, 2, 2}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1, 2}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusBadGateway {
@@ -553,7 +552,7 @@ func TestCodexModelsHonorsAccountSwitchLimit(t *testing.T) {
 	}
 	recorder := performCodexModelsRequest(t, handler, groupID)
 
-	if got, want := upstream.calls(), []int64{1, 1, 2, 2, 3, 3}; !equalInt64Slices(got, want) {
+	if got, want := upstream.calls(), []int64{1, 2, 3}; !equalInt64Slices(got, want) {
 		t.Fatalf("upstream account calls: got %v, want %v", got, want)
 	}
 	if recorder.Code != http.StatusBadGateway {
