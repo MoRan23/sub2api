@@ -2194,7 +2194,7 @@ func TestFetchCodexModelsManifestAPIKeyCustomUpstream(t *testing.T) {
 	if gotRequest.Method != http.MethodGet {
 		t.Errorf("method: got %q", gotRequest.Method)
 	}
-	if gotRequest.URL.String() != "https://upstream.example/codex/models?client_version=0.144.0" {
+	if gotRequest.URL.String() != "https://upstream.example/v1/models?client_version=0.144.0" {
 		t.Errorf("request URL: got %q", gotRequest.URL.String())
 	}
 	if gotRequest.Header.Get("Authorization") != "Bearer sk-upstream" {
@@ -3392,7 +3392,7 @@ func TestFetchCodexModelsManifestAPIKeyPreservesBaseURLQuery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchCodexModelsManifest returned error: %v", err)
 	}
-	if gotURL != "https://upstream.example/codex/models?client_version=0.144.0&tenant=acme" {
+	if gotURL != "https://upstream.example/v1/models?client_version=0.144.0&tenant=acme" {
 		t.Errorf("request URL: got %q", gotURL)
 	}
 }
@@ -3626,7 +3626,7 @@ func TestFetchCodexModelsManifestAPIKeyUpstreamError(t *testing.T) {
 	}
 }
 
-func TestFetchCodexModelsManifestAPIKeyUsesCodexCatalogOnOfficialHost(t *testing.T) {
+func TestFetchCodexModelsManifestAPIKeyUsesOfficialOpenAIModelsEndpoint(t *testing.T) {
 	tests := []struct {
 		name    string
 		baseURL string
@@ -3658,7 +3658,7 @@ func TestFetchCodexModelsManifestAPIKeyUsesCodexCatalogOnOfficialHost(t *testing
 			parsedURL, parseErr := url.Parse(gotURL)
 			require.NoError(t, parseErr)
 			require.Equal(t, "api.openai.com", strings.ToLower(parsedURL.Hostname()))
-			require.Equal(t, "/codex/models", parsedURL.Path)
+			require.Equal(t, "/v1/models", parsedURL.Path)
 			require.Equal(t, "0.144.0", parsedURL.Query().Get("client_version"))
 			models := decodeCodexManifestModels(t, manifest.Body)
 			require.Len(t, models, 1)

@@ -173,6 +173,7 @@ const props = withDefaults(defineProps<{
     type: string
     base_url?: string
     model_catalog_url?: string
+    model_catalog_url_enabled?: boolean
     api_key: string
   }
   showSyncButton?: boolean

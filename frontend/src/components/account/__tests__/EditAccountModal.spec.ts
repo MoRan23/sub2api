@@ -382,40 +382,68 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
-  it.each(['', ' https://catalog.example.com/codex/models?client_version=1 '])(
-    'loads and saves the optional model catalog URL: %s',
-    async (catalogUrl) => {
+  it.each([
+    { enabled: true, catalogUrl: '' },
+    { enabled: true, catalogUrl: ' /custom/models ' },
+    { enabled: true, catalogUrl: ' https://catalog.example.com/codex/models?client_version=1 ' },
+    { enabled: false, catalogUrl: ' /saved/models ' }
+  ])(
+    'loads legacy URLs and saves catalog preferences: $enabled, $catalogUrl',
+    async ({ enabled, catalogUrl }) => {
       const account = buildAccount()
       account.credentials.model_catalog_url = 'https://old.example.com/codex/models'
       updateAccountMock.mockReset().mockResolvedValue(account)
       checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
       const wrapper = mountModal(account)
+      const toggle = wrapper.get('[data-testid="model-catalog-url-toggle"]')
+      expect(toggle.attributes('aria-checked')).toBe('true')
       expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value)
         .toBe('https://old.example.com/codex/models')
       await wrapper.get('#edit-model-catalog-url').setValue(catalogUrl)
+      if (!enabled) {
+        await toggle.trigger('click')
+        expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+      }
       await wrapper.get('form#edit-account-form').trigger('submit.prevent')
       await flushPromises()
 
       expect(updateAccountMock).toHaveBeenCalledOnce()
       const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
       expect(credentials.base_url).toBe('https://api.openai.com')
-      expect(credentials.model_catalog_url).toBe(catalogUrl.trim() || undefined)
-      if (!catalogUrl.trim()) {
-        expect(credentials).not.toHaveProperty('model_catalog_url')
-      }
+      expect(credentials.model_catalog_url_enabled).toBe(enabled)
+      expect(credentials.model_catalog_url).toBe(catalogUrl.trim() || '/codex/models')
       wrapper.unmount()
     }
   )
+
+  it('honors an explicit disabled catalog URL and preserves it when toggled', async () => {
+    const account = buildAccount()
+    account.credentials.model_catalog_url_enabled = false
+    account.credentials.model_catalog_url = '/saved/models'
+    const wrapper = mountModal(account)
+    const toggle = wrapper.get('[data-testid="model-catalog-url-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    await toggle.trigger('click')
+    expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value).toBe('/saved/models')
+    await toggle.trigger('click')
+    await toggle.trigger('click')
+    expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value).toBe('/saved/models')
+    wrapper.unmount()
+  })
 
   it('hides the custom model catalog URL for OAuth and other platforms', async () => {
     const account = buildAccount()
     account.type = 'oauth'
     const wrapper = mountModal(account)
-    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(false)
     await wrapper.setProps({ account: { ...buildAccount(), platform: 'anthropic' } })
-    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(false)
     await wrapper.setProps({ account: buildAccount() })
-    expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-testid="model-catalog-url-toggle"]').attributes('aria-checked')).toBe('false')
+    expect(wrapper.find('#edit-model-catalog-url').exists()).toBe(false)
+    await wrapper.get('[data-testid="model-catalog-url-toggle"]').trigger('click')
+    expect((wrapper.get('#edit-model-catalog-url').element as HTMLInputElement).value).toBe('/codex/models')
     wrapper.unmount()
   })
 

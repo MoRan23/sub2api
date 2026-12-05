@@ -391,7 +391,7 @@ func TestBuildUpstreamModelsRequestsForAPIKeyAccounts(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	require.Equal(t, "https://openai.example.com/codex/models", openAIReq.URL.String())
+	require.Equal(t, "https://openai.example.com/v1/models", openAIReq.URL.String())
 	require.Equal(t, "Bearer openai-key", openAIReq.Header.Get("Authorization"))
 
 	grokReq, err := svc.buildUpstreamModelsRequest(ctx, &Account{
@@ -502,8 +502,9 @@ func TestBuildOpenAIUpstreamModelsRequestCustomCatalogURL(t *testing.T) {
 	for _, tc := range []struct {
 		name, catalogURL, wantURL string
 	}{
-		{"default", "", "https://provider.example/codex/models"},
-		{"blank", " \t ", "https://provider.example/codex/models"},
+		{"default", "", "https://provider.example/v1/models"},
+		{"blank", " \t ", "https://provider.example/v1/models"},
+		{"relative", "/codex/models", "https://provider.example/codex/models"},
 		{"custom", " https://catalog.example/tenant/codex/models?region=cn ", "https://catalog.example/tenant/codex/models?region=cn"},
 		{"trailing slash", "https://catalog.example/directory/", "https://catalog.example/directory/"},
 		{"escaped path and query", "https://catalog.example/tenant%2Fone/models?prefix=a/", "https://catalog.example/tenant%2Fone/models?prefix=a/"},
@@ -520,7 +521,7 @@ func TestBuildOpenAIUpstreamModelsRequestCustomCatalogURL(t *testing.T) {
 			require.Equal(t, "https://provider.example/v1/responses", buildOpenAIResponsesURL(account.GetOpenAIBaseURL()))
 		})
 	}
-	for _, invalid := range []string{"/codex/models", "http://catalog.example/models", "https://catalog.example/models#fragment"} {
+	for _, invalid := range []string{"codex/models", "//catalog.example/models", "http://catalog.example/models", "https://catalog.example/models#fragment"} {
 		t.Run(invalid, func(t *testing.T) {
 			account := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
 			require.NoError(t, json.Unmarshal([]byte(`{"base_url":"https://provider.example/v1","api_key":"key"}`), &account.Credentials))
@@ -556,7 +557,7 @@ func TestFetchUpstreamSupportedModelsParsesOpenAIResponse(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, []string{"gpt-5", "o3"}, models)
-	require.Equal(t, "https://openai.example.com/codex/models", upstream.lastReq.URL.String())
+	require.Equal(t, "https://openai.example.com/v1/models", upstream.lastReq.URL.String())
 	require.Equal(t, "Bearer openai-key", upstream.lastReq.Header.Get("Authorization"))
 }
 
@@ -615,7 +616,7 @@ func TestSyncUpstreamModelCatalogEnrichesOpenCodeIDOnlyListAndPersistsSnapshot(t
 	require.NoError(t, err)
 	require.Equal(t, []string{"x-preview-f-free"}, catalog.Models)
 	require.Len(t, upstream.requests, 2)
-	require.Equal(t, "https://opencode.ai/zen/codex/models", upstream.requests[0].URL.String())
+	require.Equal(t, "https://opencode.ai/zen/v1/models", upstream.requests[0].URL.String())
 	require.Equal(t, []string{"account-secret"}, headerValuesEqualFold(upstream.requests[0].Header, "X-Custom-Account-Header"))
 	require.Equal(t, modelsDevRegistryURL, upstream.requests[1].URL.String())
 	require.Empty(t, upstream.requests[1].Header.Get("Authorization"))
@@ -697,7 +698,7 @@ func TestSyncUpstreamModelCatalogUsesConfiguredModelsWhenListEndpointUnsupported
 	require.Equal(t, []string{"glm-5.3"}, catalog.Models)
 	require.Empty(t, catalog.Warnings)
 	require.Len(t, upstream.requests, 2)
-	require.Equal(t, "https://provider.example/codex/models", upstream.requests[0].URL.String())
+	require.Equal(t, "https://provider.example/v1/models", upstream.requests[0].URL.String())
 	require.Equal(t, modelsDevRegistryURL, upstream.requests[1].URL.String())
 	metadata := catalog.Metadata["glm-5.3"]
 	require.Equal(t, []string{"low", "medium", "high"}, metadata.SupportedReasoningLevels)

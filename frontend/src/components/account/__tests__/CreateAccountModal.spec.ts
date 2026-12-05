@@ -213,27 +213,45 @@ async function openCodexImportStep(toggleClicks = 0) {
 }
 
 describe('CreateAccountModal OpenAI long-context billing', () => {
-  it.each(['', ' https://catalog.example.com/codex/models?client_version=1 '])(
-    'uses the optional model catalog URL for account creation and preview: %s',
-    async (catalogUrl) => {
+  it.each([
+    { enabled: false, catalogUrl: undefined },
+    { enabled: true, catalogUrl: '' },
+    { enabled: true, catalogUrl: ' /custom/models ' },
+    { enabled: true, catalogUrl: ' https://catalog.example.com/codex/models?client_version=1 ' },
+    { enabled: false, catalogUrl: ' /saved/models ' }
+  ])(
+    'saves and previews catalog preferences: $enabled, $catalogUrl',
+    async ({ enabled, catalogUrl }) => {
       const wrapper = mountModal()
       await selectButtonByText(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
       await wrapper.get('form#create-account-form input[type="text"]').setValue('OpenAI account')
       await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
-      await wrapper.get('#create-model-catalog-url').setValue(catalogUrl)
+      const toggle = wrapper.get('[data-testid="model-catalog-url-toggle"]')
+      expect(toggle.attributes('aria-checked')).toBe('false')
+      expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+      if (catalogUrl !== undefined) {
+        await toggle.trigger('click')
+        expect((wrapper.get('#create-model-catalog-url').element as HTMLInputElement).value).toBe('/codex/models')
+        await wrapper.get('#create-model-catalog-url').setValue(catalogUrl)
+        if (!enabled) {
+          await toggle.trigger('click')
+          expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+        }
+      }
 
-      const expectedCatalogUrl = catalogUrl.trim() || undefined
+      const expectedCatalogUrl = catalogUrl?.trim() || '/codex/models'
       expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials')).toMatchObject({
-        base_url: 'https://api.openai.com'
+        base_url: 'https://api.openai.com',
+        model_catalog_url_enabled: enabled,
+        model_catalog_url: expectedCatalogUrl
       })
-      expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials').model_catalog_url)
-        .toBe(expectedCatalogUrl)
       await wrapper.get('form#create-account-form').trigger('submit.prevent')
       await flushPromises()
 
       expect(createAccountMock).toHaveBeenCalledOnce()
       expect(createAccountMock.mock.calls[0]?.[0]?.credentials.base_url).toBe('https://api.openai.com')
+      expect(createAccountMock.mock.calls[0]?.[0]?.credentials.model_catalog_url_enabled).toBe(enabled)
       expect(createAccountMock.mock.calls[0]?.[0]?.credentials.model_catalog_url).toBe(expectedCatalogUrl)
       wrapper.unmount()
     }
@@ -241,14 +259,14 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('offers the custom model catalog URL only for OpenAI API keys', async () => {
     const wrapper = mountModal()
-    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(false)
     await selectButtonByText(wrapper, 'OpenAI')
-    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(false)
     await selectButtonByText(wrapper, 'API Key')
-    expect(wrapper.find('#create-model-catalog-url').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(true)
     wrapper.unmount()
     const anthropicWrapper = await submitApiKeyAccount('anthropic')
-    expect(anthropicWrapper.find('#create-model-catalog-url').exists()).toBe(false)
+    expect(anthropicWrapper.find('[data-testid="model-catalog-url-toggle"]').exists()).toBe(false)
     anthropicWrapper.unmount()
   })
 

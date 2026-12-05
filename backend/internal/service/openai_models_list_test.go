@@ -27,7 +27,7 @@ func TestFetchOpenAIModelsListUsesStandardRequestAndIsolatesCodexCache(t *testin
 		calls.Add(1)
 		assert.EqualValues(t, 2, accountID)
 		assert.EqualValues(t, 3, concurrency)
-		assert.Equal(t, "/codex/models", req.URL.Path)
+		assert.Equal(t, "/v1/models", req.URL.Path)
 		assert.Equal(t, "value", getHeaderRaw(req.Header, "x-account-header"))
 		if req.URL.Query().Has("client_version") {
 			return ordinaryModelsUpstreamResponse(`{"models":[{"slug":"codex-only"}]}`), nil

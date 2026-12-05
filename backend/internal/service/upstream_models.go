@@ -1276,13 +1276,48 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 	return req, nil
 }
 
+func openAIAPIKeyCustomModelCatalogURL(account *Account) string {
+	if !account.IsOpenAIApiKey() {
+		return ""
+	}
+	catalogURL := strings.TrimSpace(account.GetCredential("model_catalog_url"))
+	setting, configured := account.Credentials["model_catalog_url_enabled"]
+	enabled, _ := setting.(bool)
+	if configured && !enabled {
+		return ""
+	}
+	if enabled && catalogURL == "" {
+		return "/codex/models"
+	}
+	return catalogURL
+}
+
 // openAIAPIKeyModelCatalogURL keeps catalog discovery independent from inference routing.
 func openAIAPIKeyModelCatalogURL(account *Account, baseURL string, validateURL func(string) (string, error)) (string, error) {
-	catalogURL := strings.TrimSpace(account.GetCredential("model_catalog_url"))
-	customCatalog := account.IsOpenAIApiKey() && catalogURL != ""
+	catalogURL := openAIAPIKeyCustomModelCatalogURL(account)
 	endpoint := baseURL
-	if customCatalog {
+	if catalogURL != "" {
 		endpoint = catalogURL
+		catalog, err := url.Parse(catalogURL)
+		if err != nil {
+			return "", err
+		}
+		if !catalog.IsAbs() {
+			if catalog.Host != "" || !strings.HasPrefix(catalog.Path, "/") {
+				return "", fmt.Errorf("model catalog must be an absolute URL or a path starting with /")
+			}
+			base, err := url.Parse(baseURL)
+			if err != nil {
+				return "", err
+			}
+			query := base.Query()
+			for key, values := range catalog.Query() {
+				query[key] = values
+			}
+			resolved := base.ResolveReference(catalog)
+			resolved.RawQuery = query.Encode()
+			endpoint = resolved.String()
+		}
 	}
 	normalizedURL, err := validateURL(endpoint)
 	if err != nil {
@@ -1291,26 +1326,10 @@ func openAIAPIKeyModelCatalogURL(account *Account, baseURL string, validateURL f
 	if strings.Contains(endpoint, "#") {
 		return "", fmt.Errorf("URL fragments are not supported")
 	}
-	if customCatalog {
-		return catalogURL, nil
+	if catalogURL != "" {
+		return endpoint, nil
 	}
-	if !account.IsOpenAIApiKey() {
-		return buildOpenAIModelsURL(normalizedURL), nil
-	}
-	requestURL, err := url.Parse(normalizedURL)
-	if err != nil {
-		return "", err
-	}
-	basePath := strings.TrimSuffix(strings.TrimRight(requestURL.Path, "/"), "/models")
-	if openAIBaseURLHasVersionSuffix(basePath) {
-		basePath = basePath[:strings.LastIndexByte(basePath, '/')]
-	}
-	if !strings.HasSuffix(basePath, "/codex") {
-		basePath += "/codex"
-	}
-	requestURL.Path = basePath + "/models"
-	requestURL.RawPath = ""
-	return requestURL.String(), nil
+	return buildOpenAIModelsURL(normalizedURL), nil
 }
 
 // buildOpenAIOAuthUpstreamModelsRequest uses ChatGPT's Codex model manifest.

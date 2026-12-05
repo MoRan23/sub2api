@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -22,17 +23,16 @@ func modelCatalogResponse(status int, body, etag string) *http.Response {
 	return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body))}
 }
 
-func TestAPIKeyModelCatalogDefaultUsesOneCodexRequest(t *testing.T) {
+func TestAPIKeyModelCatalogDefaultUsesOneStandardRequest(t *testing.T) {
 	for _, scenario := range []struct {
 		baseURL string
 		wantURL string
 	}{
-		{baseURL: "", wantURL: "https://api.openai.com/codex/models?client_version=0.174.0"},
-		{baseURL: "https://api.openai.com/v1", wantURL: "https://api.openai.com/codex/models?client_version=0.174.0"},
-		{baseURL: "https://provider.example", wantURL: "https://provider.example/codex/models?client_version=0.174.0"},
-		{baseURL: "https://provider.example/tenant/v1?tenant=acme", wantURL: "https://provider.example/tenant/codex/models?client_version=0.174.0&tenant=acme"},
-		{baseURL: "https://provider.example/v4", wantURL: "https://provider.example/codex/models?client_version=0.174.0"},
-		{baseURL: "https://provider.example/tenant/codex/models?tenant=acme", wantURL: "https://provider.example/tenant/codex/models?client_version=0.174.0&tenant=acme"},
+		{baseURL: "", wantURL: "https://api.openai.com/v1/models?client_version=0.174.0"},
+		{baseURL: "https://api.openai.com/v1", wantURL: "https://api.openai.com/v1/models?client_version=0.174.0"},
+		{baseURL: "https://provider.example", wantURL: "https://provider.example/v1/models?client_version=0.174.0"},
+		{baseURL: "https://provider.example/tenant/v1?tenant=acme", wantURL: "https://provider.example/tenant/v1/models?client_version=0.174.0&tenant=acme"},
+		{baseURL: "https://provider.example/v4", wantURL: "https://provider.example/v4/models?client_version=0.174.0"},
 	} {
 		t.Run(scenario.baseURL, func(t *testing.T) {
 			var urls []string
@@ -52,7 +52,7 @@ func TestAPIKeyModelCatalogDefaultUsesOneCodexRequest(t *testing.T) {
 	}
 }
 
-func TestAPIKeyModelCatalogUsesCompleteCustomURL(t *testing.T) {
+func TestAPIKeyModelCatalogLegacyCompleteURLRemainsEnabled(t *testing.T) {
 	var urls, authorization []string
 	svc := newCodexModelsAPIKeyTestService(&codexModelsHTTPUpstreamStub{do: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
 		urls = append(urls, req.URL.String())
@@ -73,6 +73,72 @@ func TestAPIKeyModelCatalogUsesCompleteCustomURL(t *testing.T) {
 	require.Equal(t, []string{"Bearer sk-upstream", "Bearer sk-upstream"}, authorization)
 }
 
+func TestAPIKeyModelCatalogToggleAndRelativeURLResolution(t *testing.T) {
+	for _, scenario := range []struct {
+		name       string
+		enabled    bool
+		catalogURL string
+		wantURL    string
+	}{
+		{name: "disabled with retained URL", catalogURL: "https://catalog.example/custom?tenant=ignored", wantURL: "https://inference.example/tenant/v1/models?keep=1&tenant=base"},
+		{name: "enabled empty URL", enabled: true, wantURL: "https://inference.example/codex/models?keep=1&tenant=base"},
+		{name: "enabled relative path", enabled: true, catalogURL: "/codex/models", wantURL: "https://inference.example/codex/models?keep=1&tenant=base"},
+		{name: "relative query overrides base query", enabled: true, catalogURL: "/catalog/models?tenant=custom&client_version=old&filter=a%2Fb", wantURL: "https://inference.example/catalog/models?client_version=old&filter=a%2Fb&keep=1&tenant=custom"},
+		{name: "relative escaped path", enabled: true, catalogURL: "/catalog/a%2Fb/", wantURL: "https://inference.example/catalog/a%2Fb/?keep=1&tenant=base"},
+		{name: "absolute URL keeps its own query", enabled: true, catalogURL: "https://catalog.example/v1/models?tenant=custom", wantURL: "https://catalog.example/v1/models?tenant=custom"},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			var urls []string
+			svc := newCodexModelsAPIKeyTestService(&codexModelsHTTPUpstreamStub{do: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+				urls = append(urls, req.URL.String())
+				return modelCatalogResponse(http.StatusOK, `{"models":[{"slug":"custom-model"}]}`, `"catalog-v1"`), nil
+			}})
+			account := newCodexModelsAPIKeyTestAccount("https://inference.example/tenant/v1?tenant=base&keep=1")
+			account.Credentials["model_catalog_url_enabled"] = scenario.enabled
+			account.Credentials["model_catalog_url"] = scenario.catalogURL
+			_, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
+			require.NoError(t, err)
+			_, err = svc.FetchOpenAIModelsList(context.Background(), account)
+			require.NoError(t, err)
+			require.Len(t, urls, 2)
+			for i, observed := range urls {
+				actual, err := url.Parse(observed)
+				require.NoError(t, err)
+				expected, err := url.Parse(scenario.wantURL)
+				require.NoError(t, err)
+				query := expected.Query()
+				if i == 0 {
+					query.Set("client_version", "0.174.0")
+				}
+				require.Equal(t, expected.Scheme, actual.Scheme)
+				require.Equal(t, expected.Host, actual.Host)
+				require.Equal(t, expected.EscapedPath(), actual.EscapedPath())
+				require.Equal(t, query, actual.Query())
+			}
+		})
+	}
+}
+
+func TestAPIKeyModelCatalogRejectsAmbiguousRelativeURLs(t *testing.T) {
+	for _, catalogURL := range []string{"//other.example/codex/models", "codex/models"} {
+		t.Run(catalogURL, func(t *testing.T) {
+			var calls atomic.Int32
+			svc := newCodexModelsAPIKeyTestService(&codexModelsHTTPUpstreamStub{do: func(*http.Request, string, int64, int) (*http.Response, error) {
+				calls.Add(1)
+				return modelCatalogResponse(http.StatusOK, `{"models":[]}`, ""), nil
+			}})
+			account := newCodexModelsAPIKeyTestAccount("https://inference.example/v1")
+			account.Credentials["model_catalog_url_enabled"] = true
+			account.Credentials["model_catalog_url"] = catalogURL
+			_, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
+			require.Error(t, err)
+			_, err = svc.FetchOpenAIModelsList(context.Background(), account)
+			require.Error(t, err)
+			require.Zero(t, calls.Load())
+		})
+	}
+}
+
 func TestAPIKeyModelCatalogFailureDoesNotFallback(t *testing.T) {
 	for _, scenario := range []struct {
 		name       string
@@ -80,7 +146,7 @@ func TestAPIKeyModelCatalogFailureDoesNotFallback(t *testing.T) {
 		wantPath   string
 		status     int
 	}{
-		{name: "default not found", wantPath: "/codex/models", status: http.StatusNotFound},
+		{name: "default not found", wantPath: "/v1/models", status: http.StatusNotFound},
 		{name: "custom not found", catalogURL: "https://provider.example/catalog/custom", wantPath: "/catalog/custom", status: http.StatusNotFound},
 		{name: "custom unauthorized", catalogURL: "https://provider.example/catalog/custom", wantPath: "/catalog/custom", status: http.StatusUnauthorized},
 		{name: "custom unavailable", catalogURL: "https://provider.example/catalog/custom", wantPath: "/catalog/custom", status: http.StatusServiceUnavailable},
@@ -114,6 +180,7 @@ func TestAPIKeyModelCatalogCustomURLOverridesOfficialBaseURL(t *testing.T) {
 		return modelCatalogResponse(http.StatusOK, catalog, `"provider-v1"`), nil
 	}})
 	account := newCodexModelsAPIKeyTestAccount("https://api.openai.com/v1")
+	account.Credentials["model_catalog_url_enabled"] = true
 	account.Credentials["model_catalog_url"] = "https://catalog.example/codex/models"
 	response, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
 	require.NoError(t, err)
@@ -152,6 +219,7 @@ func TestAPIKeyModelCatalogPreservesNativeProviderCatalogThroughGroup(t *testing
 	}
 	_, repo := groupAPIKeyCatalogTestAccounts(1)
 	account := repo.accounts[1]
+	account.Credentials["model_catalog_url_enabled"] = true
 	account.Credentials["model_catalog_url"] = "https://catalog.example/codex/models?tenant=acme"
 	repo.accounts[1] = account
 	var paths []string
@@ -195,6 +263,7 @@ func TestAPIKeyModelCatalogPreservesStandardProviderMetadataThroughGroup(t *test
 	const original = `{"data":[{"id":"provider-model","display_name":"Provider model","base_instructions":"  Original provider prompt\n","model_messages":null,"context_window":1048576,"max_context_window":1048576,"input_modalities":["text","image"],"provider_extension":{"precise":9007199254740993,"values":[null,false]}}]}`
 	_, repo := groupAPIKeyCatalogTestAccounts(1)
 	account := repo.accounts[1]
+	account.Credentials["model_catalog_url_enabled"] = true
 	account.Credentials["model_catalog_url"] = "https://catalog.example/standard/catalog"
 	repo.accounts[1] = account
 	svc := newCodexModelsAPIKeyTestService(&codexModelsHTTPUpstreamStub{do: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
@@ -231,7 +300,7 @@ func TestAPIKeyModelCatalogPreservesStandardProviderMetadataThroughGroup(t *test
 	}
 }
 
-func TestAPIKeyModelCatalogURLChangesIsolateCacheAndETags(t *testing.T) {
+func TestAPIKeyModelCatalogURLAndToggleChangesIsolateCacheAndETags(t *testing.T) {
 	const firstCatalog = `{"models":[{"slug":"custom-model","base_instructions":"first provider prompt"}]}`
 	const secondCatalog = `{"models":[{"slug":"custom-model","base_instructions":"second provider prompt"}]}`
 	const standardCatalog = `{"data":[{"id":"custom-model","base_instructions":"standard provider prompt"}]}`
@@ -251,6 +320,7 @@ func TestAPIKeyModelCatalogURLChangesIsolateCacheAndETags(t *testing.T) {
 		return modelCatalogResponse(http.StatusOK, standardCatalog, `"shared-tag"`), nil
 	}})
 	account := newCodexModelsAPIKeyTestAccount("https://provider.example")
+	account.Credentials["model_catalog_url_enabled"] = true
 	account.Credentials["model_catalog_url"] = "https://provider.example/first/catalog"
 	first, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
 	require.NoError(t, err)
@@ -264,7 +334,7 @@ func TestAPIKeyModelCatalogURLChangesIsolateCacheAndETags(t *testing.T) {
 	refreshed, err := svc.FetchCodexModelsManifest(refreshCtx, account, "0.174.0", "")
 	require.NoError(t, err)
 	require.JSONEq(t, secondCatalog, string(refreshed.upstreamSourceBody))
-	account.Credentials["model_catalog_url"] = ""
+	account.Credentials["model_catalog_url_enabled"] = false
 	standard, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
 	require.NoError(t, err)
 	require.False(t, standard.NotModified)
@@ -272,14 +342,15 @@ func TestAPIKeyModelCatalogURLChangesIsolateCacheAndETags(t *testing.T) {
 	refreshed, err = svc.FetchCodexModelsManifest(refreshCtx, account, "0.174.0", "")
 	require.NoError(t, err)
 	require.JSONEq(t, standardCatalog, string(refreshed.upstreamSourceBody))
+	account.Credentials["model_catalog_url_enabled"] = true
 	account.Credentials["model_catalog_url"] = "https://provider.example/first/catalog"
 	restored, err := svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
 	require.NoError(t, err)
 	require.Equal(t, first.Body, restored.Body)
-	account.Credentials["model_catalog_url"] = " "
+	account.Credentials["model_catalog_url_enabled"] = false
 	restored, err = svc.FetchCodexModelsManifest(context.Background(), account, "0.174.0", "")
 	require.NoError(t, err)
 	require.Equal(t, standard.Body, restored.Body)
-	require.Equal(t, []string{"/first/catalog", "/second/catalog", "/second/catalog", "/codex/models", "/codex/models"}, paths)
+	require.Equal(t, []string{"/first/catalog", "/second/catalog", "/second/catalog", "/v1/models", "/v1/models"}, paths)
 	require.Equal(t, []string{"", "", `"shared-tag"`, "", `"shared-tag"`}, validators)
 }

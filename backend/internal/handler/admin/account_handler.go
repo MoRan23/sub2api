@@ -3293,12 +3293,13 @@ func (h *AccountHandler) SyncUpstreamModels(c *gin.Context) {
 // POST /api/v1/admin/accounts/models/sync-upstream-preview
 func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 	var req struct {
-		Platform        string            `json:"platform" binding:"required"`
-		Type            string            `json:"type" binding:"required"`
-		BaseURL         string            `json:"base_url"`
-		ModelCatalogURL string            `json:"model_catalog_url"`
-		APIKey          string            `json:"api_key" binding:"required"`
-		ModelMapping    map[string]string `json:"model_mapping"`
+		Platform               string            `json:"platform" binding:"required"`
+		Type                   string            `json:"type" binding:"required"`
+		BaseURL                string            `json:"base_url"`
+		ModelCatalogURL        string            `json:"model_catalog_url"`
+		ModelCatalogURLEnabled *bool             `json:"model_catalog_url_enabled"`
+		APIKey                 string            `json:"api_key" binding:"required"`
+		ModelMapping           map[string]string `json:"model_mapping"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
@@ -3318,6 +3319,9 @@ func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 			"model_mapping":     modelMapping,
 			"model_catalog_url": req.ModelCatalogURL,
 		},
+	}
+	if req.ModelCatalogURLEnabled != nil {
+		tempAccount.Credentials["model_catalog_url_enabled"] = *req.ModelCatalogURLEnabled
 	}
 
 	if h.accountTestService == nil {

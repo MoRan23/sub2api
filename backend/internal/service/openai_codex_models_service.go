@@ -1478,10 +1478,8 @@ func isOfficialOpenAICodexAccount(account *Account) bool {
 	if account.IsOpenAIOAuth() {
 		return true
 	}
-	if account.IsOpenAIApiKey() {
-		if catalogURL := strings.TrimSpace(account.GetCredential("model_catalog_url")); catalogURL != "" {
-			return isOfficialOpenAIModelsBaseURL(catalogURL)
-		}
+	if catalogURL := openAIAPIKeyCustomModelCatalogURL(account); catalogURL != "" && !strings.HasPrefix(catalogURL, "/") {
+		return isOfficialOpenAIModelsBaseURL(catalogURL)
 	}
 	return account.IsOpenAIApiKey() && isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL())
 }

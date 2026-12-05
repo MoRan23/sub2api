@@ -91,13 +91,33 @@
           </p>
         </div>
         <div v-if="account.platform === 'openai'">
-          <label for="edit-model-catalog-url" class="input-label">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+          <div class="flex items-center justify-between gap-4">
+            <label for="edit-model-catalog-url" class="input-label mb-0">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+            <button
+              type="button"
+              role="switch"
+              data-testid="model-catalog-url-toggle"
+              :aria-label="t('admin.accounts.openai.modelCatalogUrl')"
+              :aria-checked="editModelCatalogUrlEnabled"
+              @click="editModelCatalogUrlEnabled = !editModelCatalogUrlEnabled"
+              :class="[
+                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+                editModelCatalogUrlEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              ]"
+            >
+              <span :class="[
+                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                editModelCatalogUrlEnabled ? 'translate-x-5' : 'translate-x-0'
+              ]" />
+            </button>
+          </div>
           <input
+            v-if="editModelCatalogUrlEnabled"
             id="edit-model-catalog-url"
             v-model="editModelCatalogUrl"
             type="text"
-            class="input"
-            placeholder="https://api.example.com/codex/models"
+            class="input mt-2"
+            placeholder="/codex/models"
           />
           <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlHint') }}</p>
           <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlSaveHint') }}</p>
@@ -3889,7 +3909,8 @@ interface TempUnschedRuleForm {
 // State
 const submitting = ref(false)
 const editBaseUrl = ref('https://api.anthropic.com')
-const editModelCatalogUrl = ref('')
+const editModelCatalogUrlEnabled = ref(false)
+const editModelCatalogUrl = ref('/codex/models')
 const editApiKey = ref('')
 
 // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
@@ -5195,10 +5216,15 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   }
 
   // Initialize API Key fields for apikey type
-  editModelCatalogUrl.value = newAccount.platform === 'openai' && newAccount.type === 'apikey' &&
+  const configuredModelCatalogUrl = newAccount.platform === 'openai' && newAccount.type === 'apikey' &&
     typeof newAccount.credentials?.model_catalog_url === 'string'
-    ? newAccount.credentials.model_catalog_url
+    ? newAccount.credentials.model_catalog_url.trim()
     : ''
+  editModelCatalogUrl.value = configuredModelCatalogUrl || '/codex/models'
+  editModelCatalogUrlEnabled.value = newAccount.platform === 'openai' && newAccount.type === 'apikey' && (
+    newAccount.credentials?.model_catalog_url_enabled === true ||
+    (newAccount.credentials?.model_catalog_url_enabled === undefined && configuredModelCatalogUrl !== '')
+  )
   if (newAccount.type === 'apikey' && newAccount.credentials) {
     const credentials = newAccount.credentials as Record<string, unknown>
     // 国产供应商：读取 account_mode 与 api_protocol 作为可编辑初始值
@@ -6124,10 +6150,8 @@ const handleSubmit = async () => {
         base_url: newBaseUrl
       }
       if (props.account.platform === 'openai') {
-        delete newCredentials.model_catalog_url
-        if (editModelCatalogUrl.value.trim()) {
-          newCredentials.model_catalog_url = editModelCatalogUrl.value.trim()
-        }
+        newCredentials.model_catalog_url_enabled = editModelCatalogUrlEnabled.value
+        newCredentials.model_catalog_url = editModelCatalogUrl.value.trim() || '/codex/models'
       }
 
       // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。

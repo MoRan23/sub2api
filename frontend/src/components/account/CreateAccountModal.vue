@@ -1593,13 +1593,33 @@
           </p>
         </div>
         <div v-if="form.platform === 'openai'">
-          <label for="create-model-catalog-url" class="input-label">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+          <div class="flex items-center justify-between gap-4">
+            <label for="create-model-catalog-url" class="input-label mb-0">{{ t('admin.accounts.openai.modelCatalogUrl') }}</label>
+            <button
+              type="button"
+              role="switch"
+              data-testid="model-catalog-url-toggle"
+              :aria-label="t('admin.accounts.openai.modelCatalogUrl')"
+              :aria-checked="modelCatalogUrlEnabled"
+              @click="modelCatalogUrlEnabled = !modelCatalogUrlEnabled"
+              :class="[
+                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+                modelCatalogUrlEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              ]"
+            >
+              <span :class="[
+                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                modelCatalogUrlEnabled ? 'translate-x-5' : 'translate-x-0'
+              ]" />
+            </button>
+          </div>
           <input
+            v-if="modelCatalogUrlEnabled"
             id="create-model-catalog-url"
             v-model="modelCatalogUrl"
             type="text"
-            class="input"
-            placeholder="https://api.example.com/codex/models"
+            class="input mt-2"
+            placeholder="/codex/models"
           />
           <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlHint') }}</p>
         </div>
@@ -4613,7 +4633,8 @@ const submitting = ref(false)
 const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for account category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
-const modelCatalogUrl = ref('')
+const modelCatalogUrlEnabled = ref(false)
+const modelCatalogUrl = ref('/codex/models')
 const apiKeyValue = ref('')
 const upstreamGroupSyncEnabled = ref(false)
 function setUpstreamGroupSync(enabled: boolean) {
@@ -4875,8 +4896,11 @@ const syncPreviewCredentials = computed(() => {
     platform: form.platform,
     type: form.type,
     base_url: previewBaseUrl.value || undefined,
-    ...(form.platform === 'openai' && modelCatalogUrl.value.trim()
-      ? { model_catalog_url: modelCatalogUrl.value.trim() }
+    ...(form.platform === 'openai'
+      ? {
+          model_catalog_url_enabled: modelCatalogUrlEnabled.value,
+          model_catalog_url: modelCatalogUrl.value.trim() || '/codex/models'
+        }
       : {}),
     api_key: apiKeyValue.value,
     ...(modelMapping ? { model_mapping: modelMapping } : {})
@@ -5912,7 +5936,8 @@ const resetForm = () => {
   openCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultOpenCodeProtocolRules('zen'))
   adaptiveBaseUrls.value = { chat_completions: '', anthropic: '', responses: '' }
   apiKeyBaseUrl.value = 'https://api.anthropic.com'
-  modelCatalogUrl.value = ''
+  modelCatalogUrlEnabled.value = false
+  modelCatalogUrl.value = '/codex/models'
   apiKeyValue.value = ''
   upstreamRequestIdHeader.value = ''
   upstreamBillingAutoProbeEnabled.value = true
@@ -6451,8 +6476,9 @@ const handleSubmit = async () => {
     base_url: apiKeyBaseUrl.value.trim() || defaultBaseUrl,
     api_key: apiKeyValue.value.trim()
   }
-  if (form.platform === 'openai' && modelCatalogUrl.value.trim()) {
-    credentials.model_catalog_url = modelCatalogUrl.value.trim()
+  if (form.platform === 'openai') {
+    credentials.model_catalog_url_enabled = modelCatalogUrlEnabled.value
+    credentials.model_catalog_url = modelCatalogUrl.value.trim() || '/codex/models'
   }
   if (form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl.value)) {
     credentials.tier_id = geminiTierAIStudio.value
