@@ -19,11 +19,11 @@ import type { AccountListItem } from '@/types'
 
 const api = vi.hoisted(() => ({ config: vi.fn(), save: vi.fn(), models: vi.fn(), probeModels: vi.fn(), connection: vi.fn(), create: vi.fn(), history: vi.fn(), job: vi.fn(), cancel: vi.fn() }))
 vi.mock('@/api/admin/modelAttribution', () => ({ attributionAPI: api }))
-vi.mock('@/api/admin/groups', async () => ({ ...await vi.importActual<typeof import('@/api/admin/groups')>('@/api/admin/groups'), getAllIncludingInactive: vi.fn().mockResolvedValue([{ id: 10, name: 'Pro group' }, { id: 20, name: 'Other group' }]) }))
+vi.mock('@/api/admin/groups', async () => ({ ...await vi.importActual<typeof import('@/api/admin/groups')>('@/api/admin/groups'), getAllIncludingInactive: vi.fn().mockResolvedValue([{ id: 10, name: 'Pro group', platform: 'openai' }, { id: 20, name: 'Other group', platform: 'openai' }]) }))
 vi.mock('vue-i18n', async () => ({ ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key, te: () => true }) }))
 const policy = { model: 'gpt-6-astra', high_models: ['gpt-6-astra'], low_models: ['gpt-6-luna'] }
 const detector = { provider: 'lm_fingerprint_detector', protocol: 1, revision: 'd53d3f5b158249a87a895e4fc7aaa8a940dfd6d6', algorithm: 'shared-detector-v1', bank_built_at: '2026-10-03T00:00:00Z', reference_sha256: 'b'.repeat(64), ranker_sha256: 'c'.repeat(64), calibration_sha256: 'd'.repeat(64) }
-function config(): AttributionConfig { return { version: 1, enabled: false, base_url: '', default: structuredClone(policy), groups: [], group_priority: [], new_account_tests: { attribution: true, pelican: true, attribution_model: 'gpt-6-astra', pelican_model: 'gpt-6.1-sol' } } }
+function config(): AttributionConfig { return { version: 1, enabled: false, base_url: '', default: structuredClone(policy), groups: [], group_priority: [], excluded_group_ids: [], new_account_tests: { attribution: true, pelican: true, attribution_model: 'gpt-6-astra', pelican_model: 'gpt-6.1-sol' } } }
 function job(id = 1, status: AttributionJob['status'] = 'passed'): AttributionJob {
   return { id, status, account_id: 42, account_name: 'Synthetic account', source: 'manual', snapshot: { config_version: 2, group_id: 0, policy: structuredClone(policy) }, result: { duration_ms: 1200, action: 'high', analysis: { prediction: 'gpt-6-astra', probability: 0.8, used_outputs: 3, results: [{ model: 'gpt-6-astra', probability: 0.8 }, { model: 'gpt-6-luna', probability: 0.2 }] } }, created_at: '2026-10-01T00:00:00Z', ...(status === 'running' ? {} : { finished_at: '2026-10-01T00:00:01Z' }) }
 }
@@ -35,6 +35,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 const stubs = {
+  GroupSelector: true,
   AppLayout: defineComponent({ template: '<main><slot /></main>' }),
   ModelWhitelistSelector: defineComponent({ props: ['modelValue'], template: '<div data-testid="whitelist">{{ modelValue }}</div>' }),
   BaseDialog: defineComponent({ props: ['show'], template: '<div v-if="show"><slot /></div>' }),
@@ -103,6 +104,17 @@ describe('attribution account UI', () => {
     expect(wrapper.text()).not.toContain('attribution.actions.high')
     expect(wrapper.text()).not.toContain('attribution.actions.low')
     expect(wrapper.text()).not.toContain('attribution.actions.schedule_paused')
+    expect(wrapper.find('[data-testid="attribution-scheduling-change"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+  it.each(['passed', 'mismatch'] as const)('explains why a protected group only records the %s verdict', status => {
+    const current = job(9, status)
+    current.reason = 'automatic_changes_excluded'
+    current.result.action = 'record_only'
+    const wrapper = mount(AttributionResult, { props: { job: current } })
+    expect(wrapper.text()).toContain(`attribution.status.${status}`)
+    expect(wrapper.text()).toContain('attribution.reasons.automatic_changes_excluded')
+    expect(wrapper.get('[data-testid="attribution-result-action"]').text()).toBe('attribution.actions.record_only')
     expect(wrapper.find('[data-testid="attribution-scheduling-change"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -556,6 +568,37 @@ describe('attribution account UI', () => {
 })
 
 describe('attribution configuration', () => {
+  it('defaults legacy configurations to no excluded groups and saves selected groups without changing detection', async () => {
+    const legacy: Partial<AttributionConfig> = config()
+    delete legacy.excluded_group_ids
+    api.config.mockResolvedValue(legacy)
+    api.save.mockImplementation(async (value: AttributionConfig) => ({ ...value, version: value.version + 1 }))
+    const wrapper = mount(ModelAttributionView, { global: { plugins: [createPinia()], stubs: { ...stubs, GroupSelector: false } } })
+    await flushPromises()
+    const excluded = wrapper.get('[role="group"][aria-label="attribution.excludedGroups"]')
+    expect(excluded.text()).toContain('attribution.excludedGroupsHelp')
+    expect(excluded.findAll('input[type="checkbox"]').every(input => !(input.element as HTMLInputElement).checked)).toBe(true)
+    await excluded.get('input[value="10"]').setValue(true)
+    await excluded.get('input[value="20"]').setValue(true)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ excluded_group_ids: [10, 20], enabled: false, default: policy, groups: [], group_priority: [] }))
+    wrapper.unmount()
+  })
+  it('loads saved excluded groups and permits clearing the protection list', async () => {
+    api.config.mockResolvedValue({ ...config(), excluded_group_ids: [20] })
+    api.save.mockImplementation(async (value: AttributionConfig) => ({ ...value, version: value.version + 1 }))
+    const wrapper = mount(ModelAttributionView, { global: { plugins: [createPinia()], stubs: { ...stubs, GroupSelector: false } } })
+    await flushPromises()
+    const excluded = wrapper.get('[role="group"][aria-label="attribution.excludedGroups"]')
+    expect((excluded.get('input[value="20"]').element as HTMLInputElement).checked).toBe(true)
+    expect((excluded.get('input[value="10"]').element as HTMLInputElement).checked).toBe(false)
+    await excluded.get('input[value="20"]').setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.save).toHaveBeenLastCalledWith(expect.objectContaining({ excluded_group_ids: [] }))
+    wrapper.unmount()
+  })
   it('defaults the cluster concurrency to eight and saves an explicit bounded limit', async () => {
     api.save.mockImplementation(async (value: AttributionConfig) => ({ ...value, version: value.version + 1 }))
     const wrapper = mount(ModelAttributionView, { global: { stubs } }); await flushPromises()
@@ -647,7 +690,7 @@ describe('attribution configuration', () => {
     await wrapper.get('[data-testid="low-groups-toggle"]').setValue(true)
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(api.save).not.toHaveBeenCalled()
-    const selector = wrapper.findComponent(GroupSelector)
+    const selector = wrapper.get('[data-testid="attribution-low-fields"]').findComponent(GroupSelector)
     expect(selector.props('platform')).toBe('openai')
     selector.vm.$emit('update:modelValue', [10, 20]); await flushPromises()
     await wrapper.findAll('[data-testid="low-group-up"]')[1].trigger('click')

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -188,11 +189,21 @@ type AttributionConfig struct {
 	Default           AttributionPolicy        `json:"default"`
 	Groups            []AttributionGroupPolicy `json:"groups"`
 	GroupPriority     []int64                  `json:"group_priority"`
+	ExcludedGroupIDs  []int64                  `json:"excluded_group_ids"`
 	NewAccountTests   NewAccountTestConfig     `json:"new_account_tests"`
 }
 
 func DefaultAttributionConfig() AttributionConfig {
-	return AttributionConfig{MaxConcurrentJobs: 8, Version: 1, Default: AttributionPolicy{Model: AttributionDefaultModel, HighModels: []string{}, LowModels: []string{}}, Groups: []AttributionGroupPolicy{}, GroupPriority: []int64{}, NewAccountTests: NewAccountTestConfig{Attribution: true, Pelican: true, AttributionModel: AttributionDefaultModel, PelicanModel: InitialPelicanDefaultModel}}
+	return AttributionConfig{MaxConcurrentJobs: 8, Version: 1, Default: AttributionPolicy{Model: AttributionDefaultModel, HighModels: []string{}, LowModels: []string{}}, Groups: []AttributionGroupPolicy{}, GroupPriority: []int64{}, ExcludedGroupIDs: []int64{}, NewAccountTests: NewAccountTestConfig{Attribution: true, Pelican: true, AttributionModel: AttributionDefaultModel, PelicanModel: InitialPelicanDefaultModel}}
+}
+
+func (c AttributionConfig) ExcludesAutomaticChanges(groups []AccountGroup) bool {
+	for _, group := range groups {
+		if slices.Contains(c.ExcludedGroupIDs, group.GroupID) {
+			return true
+		}
+	}
+	return false
 }
 
 func AttributionBaseURL(raw string) (string, error) {
@@ -213,18 +224,20 @@ func NormalizeAttributionConfig(c AttributionConfig) (AttributionConfig, error) 
 	if c.Version < 1 || len(c.Groups) > 1000 {
 		return c, ErrAttributionInvalid
 	}
-	if len(c.GroupPriority) > 1000 {
-		return c, ErrAttributionInvalid
-	}
-	prioritySeen := map[int64]bool{}
-	if c.GroupPriority == nil {
-		c.GroupPriority = []int64{}
-	}
-	for _, id := range c.GroupPriority {
-		if id < 1 || prioritySeen[id] {
+	for _, ids := range []*[]int64{&c.GroupPriority, &c.ExcludedGroupIDs} {
+		if len(*ids) > 1000 {
 			return c, ErrAttributionInvalid
 		}
-		prioritySeen[id] = true
+		if *ids == nil {
+			*ids = []int64{}
+		}
+		seen := make(map[int64]bool, len(*ids))
+		for _, id := range *ids {
+			if id < 1 || seen[id] {
+				return c, ErrAttributionInvalid
+			}
+			seen[id] = true
+		}
 	}
 	var err error
 	if c.NewAccountTests.AttributionExpectedModels != nil {
@@ -482,6 +495,7 @@ type AttributionSnapshot struct {
 	// Only manual API-key diagnostics freeze this permission. Missing evidence
 	// on a legacy manual job must not grant permission to change routing state.
 	ManualResultUpdatesAllowed *bool                          `json:"manual_result_updates_allowed,omitempty"`
+	AutomaticChangesExcluded   bool                           `json:"automatic_changes_excluded,omitempty"`
 	ResultMode                 string                         `json:"result_mode,omitempty"`
 	SchedulingRevision         int64                          `json:"scheduling_revision,omitempty"`
 	Daybreak                   *DiagnosticDaybreakPreferences `json:"daybreak,omitempty"`

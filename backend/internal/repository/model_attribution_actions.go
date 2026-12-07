@@ -50,7 +50,7 @@ func (r *attributionRepository) Finish(ctx context.Context, j *service.Attributi
 }
 
 func (r *attributionRepository) validateAttributionConfigGroups(ctx context.Context, tx *sql.Tx, c service.AttributionConfig) error {
-	ids := c.Default.ActionGroups()
+	ids := append(c.Default.ActionGroups(), c.ExcludedGroupIDs...)
 	for _, p := range c.Groups {
 		ids = append(ids, p.ActionGroups()...)
 	}

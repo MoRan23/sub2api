@@ -1,5 +1,6 @@
 export const attributionZh = {
   maxConcurrentJobs: '集群检测并发账号数', maxConcurrentJobsHelp: '默认同时检测 8 个账号，可设为 1–64；每个账号保留 3 个并行探针。',
+  excludedGroups: '不参与自动修改的分组', excludedGroupsHelp: '账号属于任一所选分组时，仍按原计划检测并保存结果，但不修改所属分组、模型白名单、模型映射或调度状态。留空则不排除任何分组。',
   title: '降智检测', column: '归因测试', description: '定期核对模型归因，按账号设置替换模型白名单或控制调度。白名单首次按有效判定立即应用，后续升级需连续通过两次；恢复归因暂停的调度仍需连续通过两次。',
   global: '全局配置', enabled: '启用自动检测', service: 'LM Fingerpoint Detector 服务地址', model: '探针模型', high: '高级模型白名单', low: '低级模型白名单',
   expectedModels: '期望模型列表', expectedInherit: '继承账号配置', expectedCustom: '单独设置', expectedFollowProbe: '当前为空：跟随本轮实际使用的探针模型。',
@@ -62,6 +63,7 @@ export const attributionZh = {
     account_groups_changed: '检测期间账号所属分组或绑定优先级已被修改；本轮只保存判定，不覆盖该调整',
     target_groups_unavailable: '目标分组已删除或不可用；本轮只保存判定，不修改模型配置和所属分组',
     target_groups_incompatible: '目标分组与当前账号或运行模式不兼容；本轮只保存判定，不修改模型配置和所属分组',
+    automatic_changes_excluded: '账号所属分组不参与自动修改；本轮仅记录判定，分组、模型配置和调度保持不变',
     manual_auto_attribution_disabled: '创建手动任务时或应用结果前，账号未开启自动归因；本轮仅记录判定',
     manual_auto_attribution_unrecorded: '旧手动任务未记录账号自动归因设置；本轮仅记录判定',
     result_mode_changed: '账号结果处理模式已变化，本轮仅保存实际判定', scheduling_changed: '调度设置已被修改，本轮仅保存实际判定',
@@ -80,6 +82,7 @@ export const attributionZh = {
 }
 export const attributionEn = {
   maxConcurrentJobs: 'Cluster concurrent account tests', maxConcurrentJobsHelp: 'Defaults to 8 accounts, configurable from 1–64. Each account keeps 3 parallel probes.',
+  excludedGroups: 'Groups excluded from automatic changes', excludedGroupsHelp: 'Accounts belonging to any selected group continue scheduled checks and save results without changing group membership, model allowlists, model mappings or scheduling. Leave empty to exclude no groups.',
   title: 'Model attribution', column: 'Attribution', description: 'Verify model attribution and apply each account’s allowlist or scheduling policy. The first applicable valid verdict applies allowlists immediately; later upgrades require two consecutive passes. Resuming attribution-paused scheduling still requires two consecutive passes.',
   global: 'Global configuration', enabled: 'Enable automatic detection', service: 'LM Fingerpoint Detector service URL', model: 'Probe model', high: 'High-tier model allowlist', low: 'Low-tier model allowlist',
   expectedModels: 'Expected models', expectedInherit: 'Inherit account configuration', expectedCustom: 'Set separately', expectedFollowProbe: 'Empty list: use the actual probe model for this round.',
@@ -142,6 +145,7 @@ export const attributionEn = {
     account_groups_changed: 'Account groups or binding priorities changed during the test; verdict recorded without overwriting those changes',
     target_groups_unavailable: 'A target group was deleted or is unavailable; verdict recorded without changing model configuration or groups',
     target_groups_incompatible: 'Target groups are incompatible with the account or run mode; verdict recorded without changing model configuration or groups',
+    automatic_changes_excluded: 'An account group is excluded from automatic changes; verdict recorded with groups, model configuration and scheduling unchanged',
     manual_auto_attribution_disabled: 'Account automatic attribution was off when this manual task was created or before its result was applied; verdict recorded only',
     manual_auto_attribution_unrecorded: 'This older manual task did not record account automatic attribution settings; verdict recorded only',
     result_mode_changed: 'Account result mode changed; this round’s verdict was recorded only', scheduling_changed: 'Scheduling settings changed; this round’s verdict was recorded only',

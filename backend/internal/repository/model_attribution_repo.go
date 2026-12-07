@@ -180,7 +180,7 @@ func attributionSnapshot(ctx context.Context, tx *sql.Tx, id int64, c service.At
 	if err != nil {
 		return nil, service.AttributionSnapshot{}, "", err
 	}
-	s := service.AttributionSnapshot{ConfigVersion: c.Version, Detector: c.Detector, SchedulingRevision: a.SchedulingRevision, ResultMode: service.AttributionResultModeReplace}
+	s := service.AttributionSnapshot{ConfigVersion: c.Version, Detector: c.Detector, SchedulingRevision: a.SchedulingRevision, ResultMode: service.AttributionResultModeReplace, AutomaticChangesExcluded: c.ExcludesAutomaticChanges(a.AccountGroups)}
 	if !a.OpenAIAttributionReplacesWhitelist() {
 		s.ResultMode = service.AttributionResultModeSchedule
 	}
@@ -765,7 +765,12 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 		if valid {
 			qqAccount = a
 		}
-		if !valid {
+		// Exclusions restrict writeback only: a running diagnostic retains its
+		// verdict even when protection was added after it started.
+		if authorizationValid && (j.Snapshot.AutomaticChangesExcluded || s.AutomaticChangesExcluded) {
+			qqAccount = a
+			j.Result.Action, j.Reason = "record_only", "automatic_changes_excluded"
+		} else if !valid {
 			j.Result.Action = "stale"
 			j.Reason = "configuration_or_authorization_changed"
 			if j.Snapshot.Version >= 2 && authorizationValid {

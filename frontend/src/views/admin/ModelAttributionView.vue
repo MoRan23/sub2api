@@ -11,6 +11,11 @@
             <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('attribution.notice') }}</p>
             <label class="block text-sm font-medium">{{ t('attribution.maxConcurrentJobs') }}<input v-model.number="config.max_concurrent_jobs" type="number" min="1" max="64" step="1" class="input mt-2 w-32" data-testid="attribution-concurrency" /></label>
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('attribution.maxConcurrentJobsHelp') }}</p>
+            <div class="space-y-2" data-testid="attribution-excluded-groups" role="group" :aria-label="t('attribution.excludedGroups')">
+              <h3 class="text-sm font-medium">{{ t('attribution.excludedGroups') }}</h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('attribution.excludedGroupsHelp') }}</p>
+              <GroupSelector v-model="config.excluded_group_ids" :groups="groups" platform="openai" />
+            </div>
             <label class="block text-sm font-medium">{{ t('attribution.service') }}<input v-model="config.base_url" type="url" class="input mt-2 w-full" placeholder="http://lm-detector:8080" data-testid="attribution-url" /></label>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="connecting || !validConnectionURL" data-testid="attribution-connect" @click="connect">{{ connecting ? t('attribution.loading') : t('attribution.connect') }}</button>
             <p v-if="candidates.length" class="break-all text-xs text-gray-500">{{ t('attribution.candidates') }}: {{ candidates.join(', ') }}</p>
@@ -63,6 +68,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import GroupSelector from '@/components/common/GroupSelector.vue'
 import AttributionPolicyFields from '@/components/admin/account/AttributionPolicyFields.vue'
 import AttributionExpectedModels from '@/components/admin/account/AttributionExpectedModels.vue'
 import AttributionProbeModelField from '@/components/admin/account/AttributionProbeModelField.vue'
@@ -132,7 +138,7 @@ async function load() {
   try {
     const [c, g] = await Promise.all([attributionAPI.config(controller.signal), getAllIncludingInactive()])
     if (disposed || request !== loadGeneration) return
-    config.value = { ...c, max_concurrent_jobs: c.max_concurrent_jobs ?? 8, group_priority: c.group_priority || [] }
+    config.value = { ...c, max_concurrent_jobs: c.max_concurrent_jobs ?? 8, group_priority: c.group_priority || [], excluded_group_ids: c.excluded_group_ids ?? [] }
     // Keep saved metadata available even if the optional live check fails.
     config.value.detector = c.detector
     groups.value = g
