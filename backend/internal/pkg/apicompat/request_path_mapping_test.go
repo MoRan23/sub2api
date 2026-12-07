@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestChatCompletionsToResponsesPathMappingDeletedSearchAndParts(t *testing.T) {
+func TestChatCompletionsToResponsesPathMappingSearchAliasesAndDeletedParts(t *testing.T) {
 	var request ChatCompletionsRequest
 	require.NoError(t, json.Unmarshal([]byte(`{
 		"model":"gpt-5","messages":[
@@ -30,8 +30,11 @@ func TestChatCompletionsToResponsesPathMappingDeletedSearchAndParts(t *testing.T
 	plain, err := ChatCompletionsToResponses(&request)
 	require.NoError(t, err)
 	require.Equal(t, plain, out)
-	require.Equal(t, "", paths["tools.0.user_location.timezone"])
-	require.Equal(t, "tools.0.user_location.timezone", paths["tools.2.user_location.timezone"])
+	require.Equal(t, "tools.0.user_location.timezone", paths["tools.0.user_location.timezone"])
+	require.Equal(t, "tools.1.user_location.timezone", paths["tools.2.user_location.timezone"])
+	require.Len(t, out.Tools, 2)
+	require.Equal(t, "web_search", out.Tools[0].Type)
+	require.JSONEq(t, `{"timezone":"Asia/Shanghai"}`, string(out.Tools[0].UserLocation))
 	require.Equal(t, "input.0.content.0.text", paths["messages.0.content"])
 	require.Equal(t, "", paths["messages.1.content.0.text"])
 	require.Equal(t, "input.2.content.0.text", paths["messages.1.content.2.text"])
@@ -82,8 +85,8 @@ func TestRequestPathMappingComposesProtocolConversions(t *testing.T) {
 	_, third, err := AnthropicToResponsesWithPathMapping(anthropic)
 	require.NoError(t, err)
 	composed := ComposeRequestPathMappings(ComposeRequestPathMappings(first, second), third)
-	require.Equal(t, "", composed["tools.0.user_location.timezone"])
-	require.Equal(t, "tools.0.user_location.timezone", composed["tools.1.user_location.timezone"])
+	require.Equal(t, "tools.0.user_location.timezone", composed["tools.0.user_location.timezone"])
+	require.Equal(t, "tools.1.user_location.timezone", composed["tools.1.user_location.timezone"])
 	require.Equal(t, "input.0.content.0.text", composed["messages.0.content"])
 	require.Equal(t, "input.0.content.1.text", composed["messages.1.content"])
 }

@@ -66,6 +66,7 @@ type engineHandlerBillingUpstream struct {
 	t        *testing.T
 	store    *engineHandlerBillingStore
 	accounts service.AccountRepository
+	inspect  func(*service.CodexEngineBillingJob)
 }
 
 func (u *engineHandlerBillingUpstream) Do(req *http.Request, proxyURL string, accountID int64, concurrency int) (*http.Response, error) {
@@ -84,14 +85,20 @@ func (u *engineHandlerBillingUpstream) Do(req *http.Request, proxyURL string, ac
 		require.Equal(u.t, int64(100), job.UserID)
 		require.Equal(u.t, engineHandlerBillingInstance, job.InstanceID)
 		require.NotEmpty(u.t, job.Snapshot)
+		if u.inspect != nil {
+			u.inspect(job)
+		}
 	}
 	return u.HTTPUpstream.Do(req, proxyURL, accountID, concurrency)
 }
 
-func newEngineBillingHandlerGateway(t *testing.T, accounts service.AccountRepository, usageRepo service.UsageLogRepository, cfg *config.Config, upstream service.HTTPUpstream) *service.OpenAIGatewayService {
+func newEngineBillingHandlerGateway(t *testing.T, accounts service.AccountRepository, usageRepo service.UsageLogRepository, cfg *config.Config, upstream service.HTTPUpstream, inspect ...func(*service.CodexEngineBillingJob)) *service.OpenAIGatewayService {
 	t.Helper()
 	store := &engineHandlerBillingStore{}
 	transport := &engineHandlerBillingUpstream{HTTPUpstream: upstream, t: t, store: store, accounts: accounts}
+	if len(inspect) > 0 {
+		transport.inspect = inspect[0]
+	}
 	billing := service.NewCodexEngineBillingService(store, accounts, transport, cfg)
 	t.Cleanup(billing.Stop)
 	return service.ProvideOpenAIGatewayService(

@@ -11,8 +11,8 @@ import (
 var catalogBenchmarkOwnership CompositeModelOwnership
 var catalogBenchmarkResponse *OpenAIModelsResponse
 
-// baseline reproduces e6de1c8eb's per-model scan after the repository load;
-// indexed additionally includes the bounded store lookup (no database needed).
+// Historical comparison of the pre-composite scan and exact-mapping index.
+// Production claim tiers use BenchmarkCompositeOwnershipProductionHotPath.
 func BenchmarkCompositeOwnershipComparison(b *testing.B) {
 	accounts := make([]Account, 2000)
 	for i := range accounts {

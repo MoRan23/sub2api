@@ -3,8 +3,10 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -19,6 +21,8 @@ import (
 // here. OpenAI groups share one routing-name projection with /v1/models and use
 // complete official descriptions; pinned discovery still controls visible names.
 // Composite keeps its existing platform capability projection.
+// When all available discovery sources fail, an eligible local model list can
+// supply a fallback without replacing a successfully returned upstream catalog.
 func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 	service.CaptureOpenAIRequestOS(c, nil)
 	if c.Request.Context().Err() != nil {
@@ -33,12 +37,21 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		h.errorResponse(c, http.StatusNotFound, "not_found_error", "Codex models manifest is only available for OpenAI and Composite groups")
 		return
 	}
+	clientVersion := strings.TrimSpace(c.Query("client_version"))
+	if clientVersion == "" {
+		clientVersion = service.CodexCanonicalClientVersion()
+	}
 	if apiKey.Group.Platform == service.PlatformOpenAI {
-		manifest, account, err := h.gatewayService.BuildOpenAIGroupModelsCatalog(c.Request.Context(), apiKey.Group, c.Query("client_version"), c.GetHeader("If-None-Match"), true, h.maxAccountSwitches)
+		manifest, account, err := h.gatewayService.BuildOpenAIGroupModelsCatalog(c.Request.Context(), apiKey.Group, clientVersion, c.GetHeader("If-None-Match"), true, h.maxAccountSwitches)
 		if c.Request.Context().Err() != nil {
 			return
 		}
 		if err != nil {
+			if service.IsRetryableCodexModelsManifestError(err) &&
+				(!apiKey.Group.CodexModelsManifestConfig.Enabled || apiKey.Group.CodexModelsManifestConfig.FallbackToScheduler) &&
+				h.writeLocalCodexModelsFallback(c, apiKey.Group, err) {
+				return
+			}
 			if errors.Is(err, service.ErrNoPinnedCodexModelsAccounts) {
 				h.errorResponse(c, http.StatusServiceUnavailable, "upstream_error", "No available OpenAI model discovery accounts")
 				return
@@ -61,7 +74,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		pinnedManifest, pinnedAccount, pinnedErr := h.gatewayService.FetchPinnedCodexModelsManifest(
 			c.Request.Context(),
 			apiKey.Group,
-			c.Query("client_version"),
+			clientVersion,
 		)
 		if pinnedErr != nil {
 			if c.Request.Context().Err() != nil {
@@ -125,6 +138,9 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 				return
 			}
 			if lastUpstreamErr != nil {
+				if h.writeLocalCodexModelsFallback(c, apiKey.Group, lastUpstreamErr) {
+					return
+				}
 				h.errorResponse(c, infraerrors.Code(lastUpstreamErr), "upstream_error", infraerrors.Message(lastUpstreamErr))
 				return
 			}
@@ -136,18 +152,32 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 
 		// The client ETag represents the final group-specific body, so fetch the
 		// source manifest before applying local filtering and alias metadata.
-		manifest, err := h.gatewayService.FetchCodexModelsManifest(c.Request.Context(), account, c.Query("client_version"), "")
+		manifest, err := h.gatewayService.FetchCodexModelsManifest(c.Request.Context(), account, clientVersion, "")
 		if err != nil {
 			if c.Request.Context().Err() != nil {
 				return
 			}
-			if service.IsRetryableCodexModelsManifestError(err) && switchCount < maxAccountSwitches {
-				failedAccountIDs[account.ID] = struct{}{}
-				switchCount++
-				lastUpstreamErr = err
-				continue
+			if service.IsRetryableCodexModelsManifestError(err) {
+				if switchCount < maxAccountSwitches {
+					failedAccountIDs[account.ID] = struct{}{}
+					switchCount++
+					lastUpstreamErr = err
+					continue
+				}
+				// All candidates failed (or the switch budget is exhausted): an
+				// upstream without a usable /models endpoint must not break the
+				// client model picker while the group can describe its models
+				// locally (#5252).
+				if h.writeLocalCodexModelsFallback(c, apiKey.Group, err) {
+					return
+				}
 			}
 			h.errorResponse(c, infraerrors.Code(err), "upstream_error", infraerrors.Message(err))
+			return
+		}
+		// A 2xx manifest with no models is as unusable as a failed request for
+		// Codex clients. Prefer the local catalog when one exists.
+		if service.CodexModelsManifestIsEmpty(manifest.Body) && h.writeLocalCodexModelsFallback(c, apiKey.Group, errors.New("upstream returned an empty models manifest")) {
 			return
 		}
 		if err := h.gatewayService.CompleteAPIKeyCodexModelsManifestForClient(manifest, account); err != nil {
@@ -169,6 +199,37 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		h.writeCodexModelsResponse(c, apiKey.Group, manifest)
 		return
 	}
+}
+
+// writeLocalCodexModelsFallback writes a locally generated Codex manifest when
+// the selected upstreams cannot serve /models. It reports false when the local
+// model list is empty so the caller can preserve the original upstream error.
+func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, group *service.Group, upstreamErr error) bool {
+	if h == nil || h.gatewayService == nil {
+		return false
+	}
+	var groupID int64
+	if group != nil {
+		groupID = group.ID
+	}
+	reqLog := requestLogger(c, "handler.openai_gateway.codex_models", zap.Int64("group_id", groupID))
+	manifest, configured, err := h.gatewayService.BuildLocalCodexModelsFallbackManifest(
+		c.Request.Context(),
+		group,
+		c.GetHeader("If-None-Match"),
+	)
+	if err != nil {
+		reqLog.Warn("openai.codex_models_local_fallback_failed", zap.Error(err), zap.NamedError("upstream_error", upstreamErr))
+		return false
+	}
+	if !configured || manifest == nil {
+		return false
+	}
+	// The client gets a 200, so this is the only signal that the upstream
+	// /models endpoint is unusable for the group.
+	reqLog.Warn("openai.codex_models_local_fallback_served", zap.NamedError("upstream_error", upstreamErr))
+	h.writeCodexModelsResponse(c, group, manifest)
+	return true
 }
 
 // writeCodexModelsResponse records the ETag the group's manifest is served with,

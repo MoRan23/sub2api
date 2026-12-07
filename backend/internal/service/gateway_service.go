@@ -21,6 +21,7 @@ import (
 	"unsafe"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
@@ -646,6 +647,9 @@ type AccountSelectionResult struct {
 	// 局部 ctx 上，handler 必须经 ContextWithSelectionProfitGate 重放后才能在
 	// 调度栈之外做抢槽后终检与准入后粘性绑定。
 	profitGate *openAIProfitControlGate
+	// EffectiveGroup 与 SelectionCtx 携带 ClaudeCodeOnly 降级切换后实际生效的分组与选号上下文。
+	EffectiveGroup *Group
+	SelectionCtx   context.Context
 }
 
 // ProfitGateActive 报告本次选号是否处于利润门之下。
@@ -782,6 +786,7 @@ type UpstreamFailoverError struct {
 	ForceCacheBilling        bool          // Antigravity 粘性会话切换时设为 true
 	RetryableOnSameAccount   bool          // 临时性错误（如 Google 间歇性 400、空响应），应在同一账号上重试 N 次再切换
 	SameAccountRetryDelay    time.Duration // 同账号重试的最小间隔；零值使用 handler 默认值
+	UpstreamRetryAfter       time.Duration // 上游原始 Retry-After 建议时长（未截断），用于决策与可观测日志
 	SameAccountRetryDeadline time.Time     // 同账号重试截止时间；零值表示仅受 retryLimit 限制
 	SameAccountRetryMax      int           // 可选的错误级同账号重试上限，低于 handler 默认预算时优先采用
 	RequestScopedTransient   bool          // 故障因素与账号无关（如上游按客户端身份/模型容量降载）：可同账号重试，但不得据此对账号做临时封禁
@@ -869,46 +874,47 @@ func (s *GatewayService) TempUnscheduleRetryableError(ctx context.Context, accou
 
 // GatewayService handles API gateway operations
 type GatewayService struct {
-	localCatalogStore       modelCatalogStoreHolder
-	accountRepo             AccountRepository
-	groupRepo               GroupRepository
-	usageLogRepo            UsageLogRepository
-	usageBillingRepo        UsageBillingRepository
-	userRepo                UserRepository
-	userSubRepo             UserSubscriptionRepository
-	userGroupRateRepo       UserGroupRateRepository
-	cache                   GatewayCache
-	digestStore             *DigestSessionStore
-	cfg                     *config.Config
-	schedulerSnapshot       *SchedulerSnapshotService
-	billingService          *BillingService
-	rateLimitService        *RateLimitService
-	billingCacheService     *BillingCacheService
-	identityService         *IdentityService
-	httpUpstream            HTTPUpstream
-	deferredService         *DeferredService
-	concurrencyService      *ConcurrencyService
-	claudeTokenProvider     *ClaudeTokenProvider
-	sessionLimitCache       SessionLimitCache // 会话数量限制缓存（仅 Anthropic OAuth/SetupToken）
-	rpmCache                RPMCache          // RPM 计数缓存（仅 Anthropic OAuth/SetupToken）
-	userGroupRateResolver   *userGroupRateResolver
-	userGroupRateCache      *gocache.Cache
-	userGroupRateSF         singleflight.Group
-	modelsListCache         *gocache.Cache
-	modelsListCacheTTL      time.Duration
-	modelsListCacheMu       sync.Mutex
-	modelsListCacheRevision uint64
-	settingService          *SettingService
-	responseHeaderFilter    *responseheaders.CompiledHeaderFilter
-	debugModelRouting       atomic.Bool
-	debugClaudeMimic        atomic.Bool
-	channelService          *ChannelService
-	resolver                *ModelPricingResolver
-	compositeResolver       *CompositeRouteResolver
-	debugGatewayBodyFile    atomic.Pointer[os.File] // non-nil when SUB2API_DEBUG_GATEWAY_BODY is set
-	tlsFPProfileService     *TLSFingerprintProfileService
-	balanceNotifyService    *BalanceNotifyService
-	userPlatformQuotaRepo   UserPlatformQuotaRepository
+	localCatalogStore          modelCatalogStoreHolder
+	accountRepo                AccountRepository
+	groupRepo                  GroupRepository
+	usageLogRepo               UsageLogRepository
+	usageBillingRepo           UsageBillingRepository
+	userRepo                   UserRepository
+	userSubRepo                UserSubscriptionRepository
+	userGroupRateRepo          UserGroupRateRepository
+	cache                      GatewayCache
+	digestStore                *DigestSessionStore
+	cfg                        *config.Config
+	schedulerSnapshot          *SchedulerSnapshotService
+	billingService             *BillingService
+	rateLimitService           *RateLimitService
+	billingCacheService        *BillingCacheService
+	identityService            *IdentityService
+	httpUpstream               HTTPUpstream
+	deferredService            *DeferredService
+	concurrencyService         *ConcurrencyService
+	claudeTokenProvider        *ClaudeTokenProvider
+	sessionLimitCache          SessionLimitCache // 会话数量限制缓存（仅 Anthropic OAuth/SetupToken）
+	rpmCache                   RPMCache          // RPM 计数缓存（仅 Anthropic OAuth/SetupToken）
+	userGroupRateResolver      *userGroupRateResolver
+	userGroupRateCache         *gocache.Cache
+	userGroupRateSF            singleflight.Group
+	modelsListCache            *gocache.Cache
+	modelsListCacheTTL         time.Duration
+	modelsListCacheMu          sync.Mutex
+	modelsListCacheRevision    uint64
+	settingService             *SettingService
+	responseHeaderFilter       *responseheaders.CompiledHeaderFilter
+	debugModelRouting          atomic.Bool
+	debugClaudeMimic           atomic.Bool
+	channelService             *ChannelService
+	resolver                   *ModelPricingResolver
+	compositeResolver          *CompositeRouteResolver
+	debugGatewayBodyFile       atomic.Pointer[os.File] // non-nil when SUB2API_DEBUG_GATEWAY_BODY is set
+	tlsFPProfileService        *TLSFingerprintProfileService
+	balanceNotifyService       *BalanceNotifyService
+	userPlatformQuotaRepo      UserPlatformQuotaRepository
+	modelAvailabilityDiagCache modelAvailabilityDiagnosisCache
 }
 
 // NewGatewayService creates a new GatewayService
@@ -1527,6 +1533,16 @@ func mixedListingModelAllowed(groupPlatform, model string) bool {
 	return groupPlatform == PlatformGemini && isAntigravityGeminiModel(model)
 }
 
+func (s *GatewayService) listModelCatalogAccounts(ctx context.Context, groupID *int64) ([]Account, error) {
+	if groupID != nil {
+		return s.accountRepo.ListSchedulableByGroupID(ctx, *groupID)
+	}
+	if s.cfg.SimpleModeGroupIsolationEnabled() {
+		return s.accountRepo.ListSchedulableUngroupedByPlatforms(ctx, domain.ConcretePlatformIDs())
+	}
+	return s.accountRepo.ListSchedulable(ctx)
+}
+
 func (s *GatewayService) GetAvailableModels(ctx context.Context, groupID *int64, platform string) []string {
 	revision := s.modelCatalogRevision()
 	cacheKey := modelsListCacheKey(groupID, platform)
@@ -1543,14 +1559,7 @@ func (s *GatewayService) GetAvailableModels(ctx context.Context, groupID *int64,
 	}
 	modelsListCacheMissTotal.Add(1)
 
-	var accounts []Account
-	var err error
-
-	if groupID != nil {
-		accounts, err = s.accountRepo.ListSchedulableByGroupID(ctx, *groupID)
-	} else {
-		accounts, err = s.accountRepo.ListSchedulable(ctx)
-	}
+	accounts, err := s.listModelCatalogAccounts(ctx, groupID)
 
 	if err != nil || len(accounts) == 0 {
 		return nil
@@ -1589,15 +1598,27 @@ func (s *GatewayService) GetAvailableModels(ctx context.Context, groupID *int64,
 		}
 
 		mapping := acc.GetModelMapping()
-		for model := range mapping {
-			// Accounts pulled in through mixed scheduling only contribute the
-			// models that belong to the listing platform (e.g. an antigravity
-			// account's claude-* mappings must not surface on a gemini group).
-			if platform != "" && acc.Platform != platform && !mixedListingModelAllowed(platform, model) {
-				continue
+		if len(mapping) > 0 {
+			for model := range mapping {
+				// Accounts pulled in through mixed scheduling only contribute the
+				// models that belong to the listing platform (e.g. an antigravity
+				// account's claude-* mappings must not surface on a gemini group).
+				if platform != "" && acc.Platform != platform && !mixedListingModelAllowed(platform, model) {
+					continue
+				}
+				modelSet[model] = struct{}{}
+				hasAnyMapping = true
 			}
-			modelSet[model] = struct{}{}
-			hasAnyMapping = true
+		} else if acc.IsOllamaCloud() {
+			// ollama_cloud 空 mapping：extra.allowed_models 清单即公开模型
+			// 列表（空映射下公开名=出站名）；无清单（deny-all）账号不贡献
+			// 任何模型名，与 IsModelSupported 的运行时白名单语义一致。
+			if allowed := ollamaCloudOutboundModelNames(&acc); len(allowed) > 0 {
+				hasAnyMapping = true
+				for _, model := range allowed {
+					modelSet[model] = struct{}{}
+				}
+			}
 		}
 	}
 
@@ -1645,17 +1666,105 @@ func (s *GatewayService) GetAvailableModels(ctx context.Context, groupID *int64,
 	return cloneStringSlice(models)
 }
 
+// compositeOwnershipQueryPlatforms 返回 ownership 候选扫描的平台全集。
+// ListModelAvailabilityCandidates 要求显式传入平台列表（空列表返回空结果），
+// 这里传入全部可承接请求的具体平台（平台清单），与旧 ListSchedulableByGroupID 的
+// 扫描范围保持一致，组隔离由该查询的 groupID 维度保证。
+func compositeOwnershipQueryPlatforms() []string {
+	return domain.ConcretePlatformIDs()
+}
+
+// resolveCompositeModelOwnership 基于持久化配置判断一个公开模型由组内哪些平台
+// 提供。数据源是 ListModelAvailabilityCandidates（active + schedulable，显式
+// 忽略限流/过载/临时不可调度等瞬态状态），能力谓词是统一共享的
+// CompositeAccountClaimStrength。结果只取决于持久化配置（不含限流等瞬态状态），
+// 按 modelsListCache 的短 TTL 缓存：每个 composite 请求都会解析归属，不能每次查库；
+// 配置变更（含 mapping 移除）最多一个 TTL 后生效，与 /v1/models 列表缓存同口径。
+//
+// 声明强度分层：精确 mapping 命中与受控 native 空映射同为强声明；通配命中仅
+// 为弱声明（fallback）。存在强声明平台时仅强声明平台构成池/单平台，完全无强
+// 声明才回退通配命中平台集合，避免通配 catch-all 账号与显式声明平台混池。
+//
+// 返回：0 候选 → 零值（调用方回退 detector / unknown）；1 候选 → 单平台
+// （既有语义）；>1 → Matched=true + CandidatePlatforms（去重升序）的池。
 func (s *GatewayService) resolveCompositeModelOwnership(ctx context.Context, groupID int64, model string) (CompositeModelOwnership, error) {
 	model = strings.TrimSpace(model)
 	if s == nil || s.accountRepo == nil || groupID <= 0 || model == "" {
 		return CompositeModelOwnership{}, nil
 	}
 
-	index, err := s.compositeOwnershipIndex(ctx, groupID)
+	store := s.catalogStore()
+	cacheKey := "ownership-model:" + strconv.FormatInt(groupID, 10) + ":" + model
+	if cached, ok := store.Get(cacheKey); ok {
+		return cloneCompositeModelOwnership(cached.(CompositeModelOwnership)), nil
+	}
+	value, err := store.Load(ctx, cacheKey, func(ctx context.Context) (any, int64, error) {
+		projection, err := loadCatalogProjection(ctx, s.accountRepo, store, groupID)
+		if err != nil {
+			return nil, 0, err
+		}
+		var accounts []Account
+		if projection != nil {
+			accounts = projection.accounts
+		}
+		if projection == nil {
+			accounts, err = s.accountRepo.ListModelAvailabilityCandidates(ctx, &groupID, compositeOwnershipQueryPlatforms(), false)
+			if err != nil {
+				return nil, 0, err
+			}
+		}
+		strongPlatforms := make(map[string]struct{})
+		wildcardPlatforms := make(map[string]struct{})
+		ownership := CompositeModelOwnership{}
+		for i := range accounts {
+			account := &accounts[i]
+			platform := strings.TrimSpace(account.Platform)
+			if !isConcreteRequestPlatform(platform) || hasEmptyEngineModelCatalog(account) {
+				continue
+			}
+			switch CompositeAccountClaimStrength(account, model) {
+			case CompositeClaimExplicit:
+				strongPlatforms[platform] = struct{}{}
+				ownership.OpenAIGatewayOAuthClaimed = ownership.OpenAIGatewayOAuthClaimed ||
+					(account.IsOAuth() && domain.UsesOpenAIGateway(platform))
+			case CompositeClaimWildcard:
+				wildcardPlatforms[platform] = struct{}{}
+			}
+		}
+		claimedPlatforms := strongPlatforms
+		ownership.RequiredClaimStrength = CompositeClaimExplicit
+		if len(claimedPlatforms) == 0 {
+			claimedPlatforms = wildcardPlatforms
+			ownership.RequiredClaimStrength = CompositeClaimWildcard
+		}
+		if len(claimedPlatforms) == 0 {
+			ownership.RequiredClaimStrength = CompositeClaimNone
+		}
+		ownership.Matched = len(claimedPlatforms) > 0
+		if len(claimedPlatforms) == 1 {
+			for platform := range claimedPlatforms {
+				ownership.TargetPlatform = platform
+			}
+		}
+		if len(claimedPlatforms) > 1 {
+			platforms := make([]string, 0, len(claimedPlatforms))
+			for platform := range claimedPlatforms {
+				platforms = append(platforms, platform)
+			}
+			ownership.CandidatePlatforms = normalizeCompositeCandidatePlatforms(platforms)
+		}
+		return ownership, int64(160 + len(model) + len(ownership.CandidatePlatforms)*32), nil
+	})
 	if err != nil {
 		return CompositeModelOwnership{}, err
 	}
-	return index[model], nil
+	return cloneCompositeModelOwnership(value.(CompositeModelOwnership)), nil
+}
+
+// cloneCompositeModelOwnership 复制候选平台切片：缓存值与调用方互不共享底层数组。
+func cloneCompositeModelOwnership(ownership CompositeModelOwnership) CompositeModelOwnership {
+	ownership.CandidatePlatforms = cloneStringSlice(ownership.CandidatePlatforms)
+	return ownership
 }
 
 func explicitModelMappingClaims(account Account, model string) bool {
@@ -1689,13 +1798,7 @@ func (s *GatewayService) GetSchedulablePlatforms(ctx context.Context, groupID *i
 		return platforms
 	}
 
-	var accounts []Account
-	var err error
-	if groupID != nil {
-		accounts, err = s.accountRepo.ListSchedulableByGroupID(ctx, *groupID)
-	} else {
-		accounts, err = s.accountRepo.ListSchedulable(ctx)
-	}
+	accounts, err := s.listModelCatalogAccounts(ctx, groupID)
 	if err != nil {
 		return platforms
 	}
@@ -1763,6 +1866,8 @@ func (s *GatewayService) InvalidateAvailableModelsCache(groupID *int64, platform
 	}
 }
 
+// invalidateCompositeModelOwnershipCache 删除 composite 归属缓存条目（键形如
+// "composite-owner|<groupID>|<model>"）；groupID 为 nil 时清空全部分组。
 func (s *GatewayService) invalidateCompositeModelOwnershipCache(groupID *int64) {
 	for key := range s.modelsListCache.Items() {
 		if !strings.HasPrefix(key, compositeModelOwnershipCachePrefix) {

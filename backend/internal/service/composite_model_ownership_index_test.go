@@ -1,8 +1,6 @@
 package service
 
 import (
-	"context"
-	"fmt"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
@@ -36,28 +34,4 @@ func buildCompositeOwnershipIndex(accounts []Account) (compositeOwnershipIndex, 
 		}
 	}
 	return index, size
-}
-func (s *GatewayService) compositeOwnershipIndex(ctx context.Context, groupID int64) (compositeOwnershipIndex, error) {
-	store := s.catalogStore()
-	value, err := store.Load(ctx, fmt.Sprintf("ownership:%d", groupID), func(ctx context.Context) (any, int64, error) {
-		var accounts []Account
-		projection, err := loadCatalogProjection(ctx, s.accountRepo, store, groupID)
-		if err != nil {
-			return nil, 0, err
-		}
-		if projection != nil {
-			accounts = projection.accounts
-		} else {
-			accounts, err = s.accountRepo.ListModelAvailabilityCandidates(ctx, &groupID, domain.ConcretePlatformIDs(), false)
-		}
-		if err != nil {
-			return nil, 0, err
-		}
-		index, size := buildCompositeOwnershipIndex(accounts)
-		return index, size, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return value.(compositeOwnershipIndex), nil
 }

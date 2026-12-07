@@ -1,0 +1,50 @@
+2026/12/07 12:28:10 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkDeepSeekResponsesNonDeepSeekCompatibility/1KiB-2         	  186949	      6484 ns/op	 169.35 MB/s	      21 B/op	       2 allocs/op
+BenchmarkDeepSeekResponsesNonDeepSeekCompatibility/64KiB-2        	    3711	    295060 ns/op	 222.36 MB/s	      21 B/op	       2 allocs/op
+BenchmarkDeepSeekResponsesNonDeepSeekCompatibility/1024KiB-2      	     267	   4792193 ns/op	 218.82 MB/s	      21 B/op	       2 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/small/legacy-2   	 1000000	      1076 ns/op	     344 B/op	      11 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/small/expanded-2 	  494235	      2339 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/large_2MiB/legacy-2         	     696	   1656555 ns/op	     344 B/op	      11 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/large_2MiB/expanded-2       	    1524	    822588 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/large_escaped_2MiB/legacy-2 	    1006	   1139135 ns/op	     344 B/op	      11 allocs/op
+BenchmarkDeepSeekResponsesIdentity/thread_header/large_escaped_2MiB/expanded-2         	    1953	    577557 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/small/legacy-2                       	 1000000	      1252 ns/op	     408 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/small/expanded-2                     	  543442	      2524 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/large_2MiB/legacy-2                  	     303	   3926794 ns/op	     408 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/large_2MiB/expanded-2                	    1443	   1045557 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/large_escaped_2MiB/legacy-2          	     386	   3091199 ns/op	     408 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/session_header/large_escaped_2MiB/expanded-2        	    1882	    643351 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/small/legacy-2                         	  615271	      2086 ns/op	     488 B/op	      18 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/small/expanded-2                       	  602220	      2317 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/large_2MiB/legacy-2                    	     204	   5927540 ns/op	     489 B/op	      18 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/large_2MiB/expanded-2                  	    1491	    978760 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/large_escaped_2MiB/legacy-2            	     267	   4610019 ns/op	     489 B/op	      18 allocs/op
+BenchmarkDeepSeekResponsesIdentity/prompt_cache/large_escaped_2MiB/expanded-2          	    1555	    760277 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/small/legacy-2                      	  328261	      3107 ns/op	     592 B/op	      22 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/small/expanded-2                    	  448896	      2838 ns/op	     424 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/large_2MiB/legacy-2                 	     144	   8369553 ns/op	     595 B/op	      22 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/large_2MiB/expanded-2               	    1506	    788756 ns/op	     424 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/large_escaped_2MiB/legacy-2         	     230	   5219740 ns/op	     594 B/op	      22 allocs/op
+BenchmarkDeepSeekResponsesIdentity/claude_metadata/large_escaped_2MiB/expanded-2       	    2137	    560166 ns/op	     424 B/op	      14 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/small/legacy-2                         	  706297	      1579 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/small/expanded-2                       	  570970	      2258 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/large_2MiB/legacy-2                    	     186	   6354563 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/large_2MiB/expanded-2                  	    1504	    825110 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/large_escaped_2MiB/legacy-2            	     278	   4299977 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/body_session/large_escaped_2MiB/expanded-2          	    2094	    581702 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/small/legacy-2              	  746433	      1416 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/small/expanded-2            	  477574	      2474 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/large_2MiB/legacy-2         	     195	   6048038 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/large_2MiB/expanded-2       	    1430	    822872 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/large_escaped_2MiB/legacy-2 	     243	   4621167 ns/op	     208 B/op	      10 allocs/op
+BenchmarkDeepSeekResponsesIdentity/client_metadata_session/large_escaped_2MiB/expanded-2         	    1958	    603473 ns/op	     392 B/op	      13 allocs/op
+BenchmarkDeepSeekResponsesHistoryUnchanged-2                                                     	   25200	     45240 ns/op	1087.91 MB/s	     516 B/op	       3 allocs/op
+BenchmarkDeepSeekResponsesSSETextPassThrough-2                                                   	   10000	    130650 ns/op	 329.18 MB/s	   98774 B/op	    1030 allocs/op
+BenchmarkDeepSeekResponsesHistoryReplay256Calls-2                                                	     330	   3679754 ns/op	 150.77 MB/s	 3572769 B/op	    4711 allocs/op
+BenchmarkDeepSeekResponsesSSEToolDelta-2                                                         	   10000	    118210 ns/op	 454.79 MB/s	  115160 B/op	    1030 allocs/op
+BenchmarkDeepSeekResponsesSSEReasoning-2                                                         	    2053	    512218 ns/op	 105.31 MB/s	  200291 B/op	    2135 allocs/op
+PASS

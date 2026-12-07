@@ -1,0 +1,736 @@
+2026/12/07 11:28:12 Timezone initialized: UTC (UTC offset: +00:00)
+2026/12/07 11:28:12 github.com/testcontainers/testcontainers-go - Connected to docker: 
+  Server Version: 29.4.0
+  API Version: 1.51
+  Operating System: Ubuntu 24.04.3 LTS
+  Total Memory: 32099 MB
+  Testcontainers for Go Version: v0.40.0
+  Resolved Docker Host: unix:///var/run/docker.sock
+  Resolved Docker Socket Path: /var/run/docker.sock
+  Test SessionID: f33e96f16c263131de9fa96a3c958aa32b743f3dec815681fad8494acf9540ce
+  Test ProcessID: 08175d75-478e-4100-95e9-98bc87e87af5
+2026/12/07 11:28:12 🐳 Creating container for image postgres:18.1-alpine3.23
+2026/12/07 11:28:12 🐳 Creating container for image testcontainers/ryuk:0.13.0
+2026/12/07 11:28:12 ✅ Container created: 741f1e350fc1
+2026/12/07 11:28:12 🐳 Starting container: 741f1e350fc1
+2026/12/07 11:28:13 ✅ Container started: 741f1e350fc1
+2026/12/07 11:28:13 ⏳ Waiting for container id 741f1e350fc1 image: testcontainers/ryuk:0.13.0. Waiting for: port 8080/tcp to be listening
+2026/12/07 11:28:13 Shell not found in container
+2026/12/07 11:28:13 🔔 Container is ready: 741f1e350fc1
+2026/12/07 11:28:13 ✅ Container created: ca261ea758cf
+2026/12/07 11:28:13 🐳 Starting container: ca261ea758cf
+2026/12/07 11:28:13 ✅ Container started: ca261ea758cf
+2026/12/07 11:28:13 ⏳ Waiting for container id ca261ea758cf image: postgres:18.1-alpine3.23. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2), port 5432/tcp to be listening]
+2026/12/07 11:28:15 🔔 Container is ready: ca261ea758cf
+2026/12/07 11:28:15 🐳 Creating container for image redis:8.4-alpine
+2026/12/07 11:28:15 ✅ Container created: e3da621d08bc
+2026/12/07 11:28:15 🐳 Starting container: e3da621d08bc
+2026/12/07 11:28:15 ✅ Container started: e3da621d08bc
+2026/12/07 11:28:15 ⏳ Waiting for container id e3da621d08bc image: redis:8.4-alpine. Waiting for: all of: [port 6379/tcp to be listening, log message "* Ready to accept connections"]
+2026/12/07 11:28:16 🔔 Container is ready: e3da621d08bc
+=== RUN   TestCodexEngineModelsIntegrationCredentialPatchGuards
+=== RUN   TestCodexEngineModelsIntegrationCredentialPatchGuards/credentials
+=== RUN   TestCodexEngineModelsIntegrationCredentialPatchGuards/bulk
+--- PASS: TestCodexEngineModelsIntegrationCredentialPatchGuards (13.05s)
+    --- PASS: TestCodexEngineModelsIntegrationCredentialPatchGuards/credentials (0.11s)
+    --- PASS: TestCodexEngineModelsIntegrationCredentialPatchGuards/bulk (12.94s)
+=== RUN   TestBulkUpdateOllamaCloudProtocolBasesAndNullIdentity
+--- PASS: TestBulkUpdateOllamaCloudProtocolBasesAndNullIdentity (4.49s)
+=== RUN   TestListDueOllamaCloudUsageAccountsOrderingLimitAndProxyHydration
+--- PASS: TestListDueOllamaCloudUsageAccountsOrderingLimitAndProxyHydration (0.04s)
+=== RUN   TestListDueOllamaCloudUsageAccountsParsesAllRFC3339Precisions
+--- PASS: TestListDueOllamaCloudUsageAccountsParsesAllRFC3339Precisions (0.02s)
+=== RUN   TestListDueOllamaCloudUsageAccountsUsesGroupMaxLastUsedAndFailsOpen
+--- PASS: TestListDueOllamaCloudUsageAccountsUsesGroupMaxLastUsedAndFailsOpen (0.01s)
+=== RUN   TestOllamaCloudUsageGroupWritesAreAtomicAcrossPlatformsAndURLVariants
+--- PASS: TestOllamaCloudUsageGroupWritesAreAtomicAcrossPlatformsAndURLVariants (0.08s)
+=== RUN   TestUpdateOllamaCloudUsageSnapshotSyncsGroupMembersToSchedulerCache
+--- PASS: TestUpdateOllamaCloudUsageSnapshotSyncsGroupMembersToSchedulerCache (0.02s)
+=== RUN   TestConcurrentOllamaCloudUsageSaveAndDeleteSerializeGroupState
+--- PASS: TestConcurrentOllamaCloudUsageSaveAndDeleteSerializeGroupState (0.07s)
+=== RUN   TestOllamaCloudUsageEligibilityExtendsToCNOpenAICompatPlatforms
+--- PASS: TestOllamaCloudUsageEligibilityExtendsToCNOpenAICompatPlatforms (0.07s)
+=== RUN   TestUpdateCredentialsPlainCNAPIKeyAccountCleanupIsSemanticallyEquivalent
+--- PASS: TestUpdateCredentialsPlainCNAPIKeyAccountCleanupIsSemanticallyEquivalent (0.02s)
+=== RUN   TestOllamaCloudUsageCredentialAndBulkUpdatesPreserveManagedStateOnlyWhenSafe
+--- PASS: TestOllamaCloudUsageCredentialAndBulkUpdatesPreserveManagedStateOnlyWhenSafe (5.17s)
+=== RUN   TestProxyIdentityUpdateInvalidatesOllamaSnapshotAndRejectsInFlightCAS
+--- PASS: TestProxyIdentityUpdateInvalidatesOllamaSnapshotAndRejectsInFlightCAS (0.04s)
+=== RUN   TestUpdateCredentialsUnchangedCredentialsPreserveManagedExtra
+--- PASS: TestUpdateCredentialsUnchangedCredentialsPreserveManagedExtra (0.06s)
+=== RUN   TestListDueOllamaCloudUsageAccountsSQLDueRulesMatchService
+--- PASS: TestListDueOllamaCloudUsageAccountsSQLDueRulesMatchService (0.05s)
+=== RUN   TestUpdateOllamaCloudUsageSnapshotRowsAffectedZeroIsIdentityConflict
+--- PASS: TestUpdateOllamaCloudUsageSnapshotRowsAffectedZeroIsIdentityConflict (0.00s)
+=== RUN   TestOllamaCloudUsageManagedWriteRejectsChangedProxyIdentity
+--- PASS: TestOllamaCloudUsageManagedWriteRejectsChangedProxyIdentity (0.00s)
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/HTTPS://WWW.OLLAMA.COM:443/v1
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com/V1
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com/v1/
+=== RUN   TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com.evil.test/v1
+--- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics (0.00s)
+    --- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com (0.00s)
+    --- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/HTTPS://WWW.OLLAMA.COM:443/v1 (0.00s)
+    --- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com/V1 (0.00s)
+    --- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com/v1/ (0.00s)
+    --- PASS: TestOllamaCloudBaseURLSQLRegexMatchesServiceSemantics/https://ollama.com.evil.test/v1 (0.00s)
+=== RUN   TestListOllamaCloudUsageGroupAccountsUsesOneStrictBatchQuery
+--- PASS: TestListOllamaCloudUsageGroupAccountsUsesOneStrictBatchQuery (0.00s)
+=== RUN   TestListDueOllamaCloudUsageAccountsFiltersOrdersAndLimits
+--- PASS: TestListDueOllamaCloudUsageAccountsFiltersOrdersAndLimits (0.00s)
+=== RUN   TestBulkUpdateOllamaIdentityCleanupIsValueConditional
+--- PASS: TestBulkUpdateOllamaIdentityCleanupIsValueConditional (0.48s)
+=== RUN   TestUpdateCredentialsIdentityChangeClearsAllOllamaManagedExtra
+--- PASS: TestUpdateCredentialsIdentityChangeClearsAllOllamaManagedExtra (0.01s)
+=== RUN   TestUpdateCredentialsCleanupBranchRequiresChangedCredentials
+--- PASS: TestUpdateCredentialsCleanupBranchRequiresChangedCredentials (0.00s)
+=== RUN   TestOllamaCloudUsagePlatformWhitelistMatchesServicePredicate
+--- PASS: TestOllamaCloudUsagePlatformWhitelistMatchesServicePredicate (0.00s)
+=== RUN   TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs
+=== RUN   TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs/null_base_url_uses_coalesce_null_safe_cleanup
+=== RUN   TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs/non_empty_base_url_syncs_existing_ollama_cloud_api_base_urls_per_row
+--- PASS: TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs (0.88s)
+    --- PASS: TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs/null_base_url_uses_coalesce_null_safe_cleanup (0.46s)
+    --- PASS: TestBulkUpdateOllamaBaseURLNullSafeAndSyncsAPIBaseURLs/non_empty_base_url_syncs_existing_ollama_cloud_api_base_urls_per_row (0.42s)
+=== RUN   TestOllamaCloudUsagePlatformsMirror
+--- PASS: TestOllamaCloudUsagePlatformsMirror (0.00s)
+=== RUN   TestUpdateCredentialsPlainCNAPIKeyAccountCleanupStaysSemanticallyEquivalent
+--- PASS: TestUpdateCredentialsPlainCNAPIKeyAccountCleanupStaysSemanticallyEquivalent (0.00s)
+=== RUN   TestUpdateOllamaCloudUsageRollsBackWhenOutboxFails
+--- PASS: TestUpdateOllamaCloudUsageRollsBackWhenOutboxFails (0.00s)
+=== RUN   TestUpdateCredentialsOpenCodeGoClearsAllManagedStateOnIdentityChange
+--- PASS: TestUpdateCredentialsOpenCodeGoClearsAllManagedStateOnIdentityChange (0.02s)
+=== RUN   TestUpdateCredentialsOpenCodeGoMissingBaseURLClearsManagedState
+--- PASS: TestUpdateCredentialsOpenCodeGoMissingBaseURLClearsManagedState (0.02s)
+=== RUN   TestUpdateCredentialsOpenCodeGoUnrelatedCredentialChangeKeepsManagedState
+--- PASS: TestUpdateCredentialsOpenCodeGoUnrelatedCredentialChangeKeepsManagedState (0.04s)
+=== RUN   TestUpdateCredentialsOpenCodeGoIdentityChangeClearsManagedExtra
+--- PASS: TestUpdateCredentialsOpenCodeGoIdentityChangeClearsManagedExtra (0.02s)
+=== RUN   TestUpdateCredentialsOpenCodeGoToOllamaCrossOverClearsManagedExtra
+--- PASS: TestUpdateCredentialsOpenCodeGoToOllamaCrossOverClearsManagedExtra (0.00s)
+=== RUN   TestUpdateCredentialsOpenCodeGoCleanupRequiresChangedCredentials
+--- PASS: TestUpdateCredentialsOpenCodeGoCleanupRequiresChangedCredentials (0.00s)
+=== RUN   TestUpdateCredentialsOpenCodeBranchPrecedesOllamaBranch
+--- PASS: TestUpdateCredentialsOpenCodeBranchPrecedesOllamaBranch (0.00s)
+=== RUN   TestUpdateCredentialsAtomicallyClearsProbeForOpenAIAPIKeyIdentityChange
+--- PASS: TestUpdateCredentialsAtomicallyClearsProbeForOpenAIAPIKeyIdentityChange (0.00s)
+=== RUN   TestUpdateCredentialsRollsBackWhenOutboxFails
+--- PASS: TestUpdateCredentialsRollsBackWhenOutboxFails (0.00s)
+=== RUN   TestUserRepository_RemoveGroupFromAllowedGroups_RemovesAllOccurrences
+--- PASS: TestUserRepository_RemoveGroupFromAllowedGroups_RemovesAllOccurrences (0.11s)
+=== RUN   TestGatewayCacheGeminiResponsesState
+--- PASS: TestGatewayCacheGeminiResponsesState (0.04s)
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/missing_key_is_written
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/account_itself_only_refreshes
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/replaceable_account_is_replaced
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/third_account_is_left_alone
+=== RUN   TestGatewayCacheCompareAndBindSessionAccountID/third_account_without_replaceables_is_left_alone
+--- PASS: TestGatewayCacheCompareAndBindSessionAccountID (0.03s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/missing_key_is_written (0.02s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/account_itself_only_refreshes (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/replaceable_account_is_replaced (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/third_account_is_left_alone (0.00s)
+    --- PASS: TestGatewayCacheCompareAndBindSessionAccountID/third_account_without_replaceables_is_left_alone (0.00s)
+=== RUN   TestGzipUpstreamRequestBodyCompresses
+2026/12/07 11:28:44 INFO upstream_request_gzip_compressed host=opencode.ai raw_bytes=57664 wire_bytes=332
+--- PASS: TestGzipUpstreamRequestBodyCompresses (0.02s)
+=== RUN   TestGzipUpstreamRequestBodySkips
+=== RUN   TestGzipUpstreamRequestBodySkips/small_body
+=== RUN   TestGzipUpstreamRequestBodySkips/host_not_allowlisted
+=== RUN   TestGzipUpstreamRequestBodySkips/non_json_content_type
+=== RUN   TestGzipUpstreamRequestBodySkips/already_encoded
+=== RUN   TestGzipUpstreamRequestBodySkips/signed_body
+=== RUN   TestGzipUpstreamRequestBodySkips/incompressible
+=== RUN   TestGzipUpstreamRequestBodySkips/stale_content_length
+--- PASS: TestGzipUpstreamRequestBodySkips (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/small_body (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/host_not_allowlisted (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/non_json_content_type (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/already_encoded (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/signed_body (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/incompressible (0.00s)
+    --- PASS: TestGzipUpstreamRequestBodySkips/stale_content_length (0.00s)
+=== RUN   TestUpstreamGzipHostAllowed
+--- PASS: TestUpstreamGzipHostAllowed (0.00s)
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/http://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/socks5://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/ss://aes-128-gcm:test@127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/http://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/socks5://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/ss://aes-128-gcm:test@127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/http://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/socks5://127.0.0.1:12345
+=== RUN   TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/ss://aes-128-gcm:test@127.0.0.1:12345
+--- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient (0.01s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/http://127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/socks5://127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/ordinary/ss://aes-128-gcm:test@127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/http://127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/socks5://127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/tls/ss://aes-128-gcm:test@127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/http://127.0.0.1:12345 (0.01s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/socks5://127.0.0.1:12345 (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSFailureStopsRequestAndReleasesClient/native/ss://aes-128-gcm:test@127.0.0.1:12345 (0.00s)
+=== RUN   TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy
+=== RUN   TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/ordinary
+=== RUN   TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/tls
+=== RUN   TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/native
+--- PASS: TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/ordinary (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/tls (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSValidatesRedirectWithSameProxy/native (0.00s)
+=== RUN   TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle
+=== RUN   TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/ordinary
+=== RUN   TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/tls
+=== RUN   TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/native
+--- PASS: TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/ordinary (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/tls (0.00s)
+    --- PASS: TestHTTPUpstreamProxyDNSCancellationAndPoolLifecycle/native (0.00s)
+=== RUN   TestHTTPUpstreamProxyDNSValidatorsFollowClientIsolation
+--- PASS: TestHTTPUpstreamProxyDNSValidatorsFollowClientIsolation (0.00s)
+=== RUN   TestHTTPUpstreamResidencyRedirectGuardIsRequestScoped
+--- PASS: TestHTTPUpstreamResidencyRedirectGuardIsRequestScoped (0.00s)
+=== RUN   TestHTTPUpstreamResidencyRedirectGuardKeepsTransportConstraints
+--- PASS: TestHTTPUpstreamResidencyRedirectGuardKeepsTransportConstraints (0.00s)
+=== RUN   TestHTTPUpstreamDoCanDisableRedirectsPerRequest
+--- PASS: TestHTTPUpstreamDoCanDisableRedirectsPerRequest (0.02s)
+=== RUN   TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredHTTPProxy
+--- PASS: TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredHTTPProxy (0.00s)
+=== RUN   TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredSOCKSProxy
+--- PASS: TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredSOCKSProxy (0.01s)
+=== RUN   TestTLSFingerprintHTTPSProxyFallsBackWithoutBypassingProxy
+--- PASS: TestTLSFingerprintHTTPSProxyFallsBackWithoutBypassingProxy (0.00s)
+=== RUN   TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip
+=== RUN   TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip/responses
+=== RUN   TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip/chat/completions
+--- PASS: TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip (0.00s)
+    --- PASS: TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip/responses (0.00s)
+    --- PASS: TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip/chat/completions (0.00s)
+=== RUN   TestHTTPUpstreamDoFallsBackToOfficialGrokAPIOnCLIAccessDenied
+2026/12/07 11:28:44 WARN grok_cli_access_denied_api_fallback_succeeded method=POST path=/v1/responses
+--- PASS: TestHTTPUpstreamDoFallsBackToOfficialGrokAPIOnCLIAccessDenied (0.00s)
+=== RUN   TestHTTPUpstreamDoDoesNotFallbackForGrokEntitlementDenial
+--- PASS: TestHTTPUpstreamDoDoesNotFallbackForGrokEntitlementDenial (0.00s)
+=== RUN   TestHTTPUpstreamDoPublicHostsOnlyRejectsPrivateDestinationBeforeConnecting
+--- PASS: TestHTTPUpstreamDoPublicHostsOnlyRejectsPrivateDestinationBeforeConnecting (0.00s)
+=== RUN   TestHTTPUpstreamPublicHostsOnlyValidatesEveryRedirectHop
+--- PASS: TestHTTPUpstreamPublicHostsOnlyValidatesEveryRedirectHop (0.00s)
+=== RUN   TestTLSFingerprintClientsIsolateEveryIdentityDimension
+=== RUN   TestTLSFingerprintClientsIsolateEveryIdentityDimension/account
+=== RUN   TestTLSFingerprintClientsIsolateEveryIdentityDimension/account_proxy
+=== RUN   TestTLSFingerprintClientsIsolateEveryIdentityDimension/proxy
+--- PASS: TestTLSFingerprintClientsIsolateEveryIdentityDimension (0.00s)
+    --- PASS: TestTLSFingerprintClientsIsolateEveryIdentityDimension/account (0.00s)
+    --- PASS: TestTLSFingerprintClientsIsolateEveryIdentityDimension/account_proxy (0.00s)
+    --- PASS: TestTLSFingerprintClientsIsolateEveryIdentityDimension/proxy (0.00s)
+=== RUN   TestTLSFingerprintChangedProfileRespectsInflightCacheLimit
+--- PASS: TestTLSFingerprintChangedProfileRespectsInflightCacheLimit (0.00s)
+=== RUN   TestTLSFingerprintPoolSettingsStillInvalidateClient
+--- PASS: TestTLSFingerprintPoolSettingsStillInvalidateClient (0.00s)
+=== RUN   TestTLSFingerprintProfileChangeKeepsActiveResponseAlive
+--- PASS: TestTLSFingerprintProfileChangeKeepsActiveResponseAlive (0.00s)
+=== RUN   TestTLSFingerprintTransportUsesFrozenClientHello
+--- PASS: TestTLSFingerprintTransportUsesFrozenClientHello (0.02s)
+=== RUN   TestTLSFingerprintProxyLogsOmitUserinfo
+--- PASS: TestTLSFingerprintProxyLogsOmitUserinfo (0.00s)
+=== RUN   TestMergeV027StickyCASCompetitionAndTTL
+--- PASS: TestMergeV027StickyCASCompetitionAndTTL (0.02s)
+=== RUN   TestMergeV027SchedulerCacheUnchangedPayloads
+--- PASS: TestMergeV027SchedulerCacheUnchangedPayloads (0.01s)
+=== RUN   TestMergeV027SchedulerCacheConcurrentPlatformReplacement
+--- PASS: TestMergeV027SchedulerCacheConcurrentPlatformReplacement (0.01s)
+=== RUN   TestMergeV027SchedulerCachePlatformChangeBetweenPayloadReads
+--- PASS: TestMergeV027SchedulerCachePlatformChangeBetweenPayloadReads (0.01s)
+=== RUN   TestSchedulerCandidatePoolShares2000AccountsAcross100Groups
+--- PASS: TestSchedulerCandidatePoolShares2000AccountsAcross100Groups (1.97s)
+=== RUN   TestSchedulerCandidatePoolBudgetEvictionKeepsInFlightViews
+--- PASS: TestSchedulerCandidatePoolBudgetEvictionKeepsInFlightViews (0.02s)
+=== RUN   TestSchedulerCandidatePoolMetadataVersionsAndHotSidecar
+--- PASS: TestSchedulerCandidatePoolMetadataVersionsAndHotSidecar (0.01s)
+=== RUN   TestSchedulerCandidatePoolBudgetBypassAndIdleEviction
+--- PASS: TestSchedulerCandidatePoolBudgetBypassAndIdleEviction (0.00s)
+=== RUN   TestSchedulerCandidatePoolConcurrentReadersAndDeletion
+--- PASS: TestSchedulerCandidatePoolConcurrentReadersAndDeletion (0.01s)
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official_explicit_url
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/declared_upstream
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/undeclared_upstream
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/oauth
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_service_account
+=== RUN   TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_api_key
+--- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip (0.01s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/official_explicit_url (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/declared_upstream (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/undeclared_upstream (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/oauth (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_service_account (0.00s)
+    --- PASS: TestSchedulerCacheGeminiExplicitCacheCandidatesRoundTrip/vertex_api_key (0.00s)
+=== RUN   TestSchedulerCacheSnapshotUsesSlimMetadataButKeepsFullAccount
+--- PASS: TestSchedulerCacheSnapshotUsesSlimMetadataButKeepsFullAccount (0.01s)
+=== RUN   TestSchedulerCacheRetireAndReopenFencesOldEpochIntegration
+--- PASS: TestSchedulerCacheRetireAndReopenFencesOldEpochIntegration (0.01s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseOwnerAndTTLIntegration
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseOwnerAndTTLIntegration (0.51s)
+=== RUN   TestSchedulerCacheUpdateLastUsedUsesSideKeyWithoutRewritingPayloads
+--- PASS: TestSchedulerCacheUpdateLastUsedUsesSideKeyWithoutRewritingPayloads (0.01s)
+=== RUN   TestSchedulerCacheLastUsedSideKeyIsMonotonicAndRequiresAccount
+--- PASS: TestSchedulerCacheLastUsedSideKeyIsMonotonicAndRequiresAccount (0.00s)
+=== RUN   TestSchedulerCacheLastUsedSideKeyFallsBackToNewerEmbeddedValue
+--- PASS: TestSchedulerCacheLastUsedSideKeyFallsBackToNewerEmbeddedValue (0.00s)
+=== RUN   TestSchedulerCacheLastUsedSideKeySurvivesStaleAccountAndSnapshotWrites
+--- PASS: TestSchedulerCacheLastUsedSideKeySurvivesStaleAccountAndSnapshotWrites (0.00s)
+=== RUN   TestSchedulerCacheUpdateLastUsedChunksLargeBatches
+--- PASS: TestSchedulerCacheUpdateLastUsedChunksLargeBatches (0.04s)
+=== RUN   TestFilterSchedulerExtra_KeepsOllamaCloudAllowedModels
+--- PASS: TestFilterSchedulerExtra_KeepsOllamaCloudAllowedModels (0.01s)
+=== RUN   TestSchedulerMetadataAccount_KeepsOllamaCloudThresholdAndProtocolProjection
+--- PASS: TestSchedulerMetadataAccount_KeepsOllamaCloudThresholdAndProtocolProjection (0.00s)
+=== RUN   TestSchedulerMetadataOmitsOAuthAuthorizationAndOSIdentity
+--- PASS: TestSchedulerMetadataOmitsOAuthAuthorizationAndOSIdentity (0.00s)
+=== RUN   TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount
+=== RUN   TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/auth_mode/personalAccessToken
+=== RUN   TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/auth_mode/agentIdentity
+=== RUN   TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/openai_auth_mode/personalAccessToken
+=== RUN   TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/openai_auth_mode/agentIdentity
+--- PASS: TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount (0.00s)
+    --- PASS: TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/auth_mode/personalAccessToken (0.00s)
+    --- PASS: TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/auth_mode/agentIdentity (0.00s)
+    --- PASS: TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/openai_auth_mode/personalAccessToken (0.00s)
+    --- PASS: TestSchedulerMetadataPreservesOAuthSchemeAndParentAccount/openai_auth_mode/agentIdentity (0.00s)
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/access_token_without_profiles
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_token_only
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/missing_credentials_and_profiles
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/blank_tokens
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/authorized_profile_without_tokens
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/reauth_required
+=== RUN   TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_cooldown
+--- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization (0.03s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/access_token_without_profiles (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_token_only (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/missing_credentials_and_profiles (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/blank_tokens (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/authorized_profile_without_tokens (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/reauth_required (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotDoesNotGateOnOAuthCredentialsOrOSAuthorization/refresh_cooldown (0.00s)
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/no_summaries
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/requires_authorization_only
+=== RUN   TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/unavailable_credentials
+--- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/no_summaries (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/requires_authorization_only (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotIgnoresLegacyOAuthAdmissionSummaries/unavailable_credentials (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoKeepsOAuthHydrationRequestOwned
+--- PASS: TestSchedulerCacheSnapshotMemoKeepsOAuthHydrationRequestOwned (0.00s)
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1/account
+    scheduler_cache_payload_unit_test.go:91: groups=1 expanded_bytes=13301 cached_bytes=1417
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/1/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=1 expanded_bytes=13301 cached_bytes=1417
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10/account
+    scheduler_cache_payload_unit_test.go:91: groups=10 expanded_bytes=121272 cached_bytes=2401
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/10/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=10 expanded_bytes=121272 cached_bytes=2401
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100/account
+    scheduler_cache_payload_unit_test.go:91: groups=100 expanded_bytes=1201549 cached_bytes=12484
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/100/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=100 expanded_bytes=1201549 cached_bytes=12484
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241/account
+    scheduler_cache_payload_unit_test.go:91: groups=241 expanded_bytes=2894959 cached_bytes=28699
+=== RUN   TestSchedulerCacheAccountOmitsExpandedGroups/241/snapshot
+    scheduler_cache_payload_unit_test.go:91: groups=241 expanded_bytes=2894959 cached_bytes=28699
+--- PASS: TestSchedulerCacheAccountOmitsExpandedGroups (0.06s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1 (0.01s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/1/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10 (0.01s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/10/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100 (0.01s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100/account (0.00s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/100/snapshot (0.00s)
+    --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241 (0.03s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241/account (0.01s)
+        --- PASS: TestSchedulerCacheAccountOmitsExpandedGroups/241/snapshot (0.00s)
+=== RUN   TestSchedulerCacheReadsLegacyExpandedGroups
+--- PASS: TestSchedulerCacheReadsLegacyExpandedGroups (0.00s)
+=== RUN   TestSchedulerCachePreservesRateMultiplier
+=== RUN   TestSchedulerCachePreservesRateMultiplier/metadata_payload_keeps_the_field
+=== RUN   TestSchedulerCachePreservesRateMultiplier/both_payloads_survive_a_decode_round-trip
+=== RUN   TestSchedulerCachePreservesRateMultiplier/zero_rate_survives_as_zero_rather_than_nil
+=== RUN   TestSchedulerCachePreservesRateMultiplier/SetAccount_then_GetAccount_preserves_the_field
+--- PASS: TestSchedulerCachePreservesRateMultiplier (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/metadata_payload_keeps_the_field (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/both_payloads_survive_a_decode_round-trip (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/zero_rate_survives_as_zero_rather_than_nil (0.00s)
+    --- PASS: TestSchedulerCachePreservesRateMultiplier/SetAccount_then_GetAccount_preserves_the_field (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRepeatReadsFetchTagsAndExpiredLastUsed
+--- PASS: TestSchedulerCacheSnapshotMemoRepeatReadsFetchTagsAndExpiredLastUsed (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoLastUsedIsFreshAndCopiesAreIndependent
+--- PASS: TestSchedulerCacheSnapshotMemoLastUsedIsFreshAndCopiesAreIndependent (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoSetAccountIsVisibleImmediately
+--- PASS: TestSchedulerCacheSnapshotMemoSetAccountIsVisibleImmediately (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoDeleteAccountMisses
+--- PASS: TestSchedulerCacheSnapshotMemoDeleteAccountMisses (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoCrossBucketMetadataRewrite
+--- PASS: TestSchedulerCacheSnapshotMemoCrossBucketMetadataRewrite (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoUnencodableLastUsedDeletionMisses
+--- PASS: TestSchedulerCacheSnapshotMemoUnencodableLastUsedDeletionMisses (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoMembershipChangeByAccountIDs
+--- PASS: TestSchedulerCacheSnapshotMemoMembershipChangeByAccountIDs (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRetireReopenAndRepublish
+--- PASS: TestSchedulerCacheSnapshotMemoRetireReopenAndRepublish (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/empty_zset
+=== RUN   TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/nil_metadata
+--- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/empty_zset (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoEmptyAndNilMetadataAreNotCached/nil_metadata (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoDecodeFailureIsNotCached
+--- PASS: TestSchedulerCacheSnapshotMemoDecodeFailureIsNotCached (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRedisErrorIsReturned
+--- PASS: TestSchedulerCacheSnapshotMemoRedisErrorIsReturned (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoConcurrentReadersAndWriters
+--- PASS: TestSchedulerCacheSnapshotMemoConcurrentReadersAndWriters (0.03s)
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/revisions_share_the_last_chunk
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/account_count_is_a_multiple_of_the_chunk_size
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_a_later_chunk_advances_the_global_revision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_the_last_chunk_advances_the_global_revision
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/nothing_encodable
+=== RUN   TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/empty_platform_uses_the_global_revision
+--- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision (0.03s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/revisions_share_the_last_chunk (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/account_count_is_a_multiple_of_the_chunk_size (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_a_later_chunk_advances_the_global_revision (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/failure_in_the_last_chunk_advances_the_global_revision (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/nothing_encodable (0.00s)
+    --- PASS: TestSchedulerCacheSnapshotMemoWriteAccountIDsAdvancesRevision/empty_platform_uses_the_global_revision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformRevisionScopesInvalidation
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformRevisionScopesInvalidation (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformChangeInvalidatesOldPlatformBuckets
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformChangeInvalidatesOldPlatformBuckets (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoNewAccountOnlyAdvancesPlatformRevision
+--- PASS: TestSchedulerCacheSnapshotMemoNewAccountOnlyAdvancesPlatformRevision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoAntigravityRevisionInvalidatesMixedBuckets
+--- PASS: TestSchedulerCacheSnapshotMemoAntigravityRevisionInvalidatesMixedBuckets (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/DeleteAccount
+=== RUN   TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/UpdateLastUsed_unencodable_deletion
+--- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform (0.02s)
+    --- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/DeleteAccount (0.01s)
+    --- PASS: TestSchedulerCacheSnapshotMemoGlobalRevisionInvalidatesEveryPlatform/UpdateLastUsed_unencodable_deletion (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoFlushAllAndRepublishSameVersion
+--- PASS: TestSchedulerCacheSnapshotMemoFlushAllAndRepublishSameVersion (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoMaxAgeBoundsUnversionedWrites
+--- PASS: TestSchedulerCacheSnapshotMemoMaxAgeBoundsUnversionedWrites (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoExpiryHasNoStaleGrace
+--- PASS: TestSchedulerCacheSnapshotMemoExpiryHasNoStaleGrace (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoVersionChangeWaitsForReload
+--- PASS: TestSchedulerCacheSnapshotMemoVersionChangeWaitsForReload (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoConcurrentLoadsAreCoalesced
+--- PASS: TestSchedulerCacheSnapshotMemoConcurrentLoadsAreCoalesced (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoCanceledWaiterDoesNotAbortSharedLoad
+--- PASS: TestSchedulerCacheSnapshotMemoCanceledWaiterDoesNotAbortSharedLoad (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoReloadReusesUnchangedMasters
+--- PASS: TestSchedulerCacheSnapshotMemoReloadReusesUnchangedMasters (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoReloadRedecodesMastersAfterRuntimeMappingChange
+--- PASS: TestSchedulerCacheSnapshotMemoReloadRedecodesMastersAfterRuntimeMappingChange (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoExpiredEntryCoalescesWaitingReaders
+--- PASS: TestSchedulerCacheSnapshotMemoExpiredEntryCoalescesWaitingReaders (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoLastUsedWriteInvalidatesLocalCache
+--- PASS: TestSchedulerCacheSnapshotMemoLastUsedWriteInvalidatesLocalCache (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoChunkedMGetUsesOnePipeline
+--- PASS: TestSchedulerCacheSnapshotMemoChunkedMGetUsesOnePipeline (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoEvictsLongIdleEntries
+--- PASS: TestSchedulerCacheSnapshotMemoEvictsLongIdleEntries (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoKeepsNewerEntryOnLateStore
+--- PASS: TestSchedulerCacheSnapshotMemoKeepsNewerEntryOnLateStore (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPreparesSharedModelMapping
+--- PASS: TestSchedulerCacheSnapshotMemoPreparesSharedModelMapping (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoRevisionValuesAreUnique
+--- PASS: TestSchedulerCacheSnapshotMemoRevisionValuesAreUnique (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoPlatformChangeInEarlierChunk
+--- PASS: TestSchedulerCacheSnapshotMemoPlatformChangeInEarlierChunk (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoUnparsableOldMetadataAdvancesGlobalRevision
+--- PASS: TestSchedulerCacheSnapshotMemoUnparsableOldMetadataAdvancesGlobalRevision (0.00s)
+=== RUN   TestSchedulerCacheSnapshotMemoNilBeforeRealPipelineError
+--- PASS: TestSchedulerCacheSnapshotMemoNilBeforeRealPipelineError (0.01s)
+=== RUN   TestSchedulerCacheSnapshotMemoCoalescesBackgroundGlobalRevisionWrites
+--- PASS: TestSchedulerCacheSnapshotMemoCoalescesBackgroundGlobalRevisionWrites (0.01s)
+=== RUN   TestFilterSchedulerCredentialsKeepsSubscriptionPlanType
+--- PASS: TestFilterSchedulerCredentialsKeepsSubscriptionPlanType (0.00s)
+=== RUN   TestFilterSchedulerCredentialsKeepsGeminiExplicitCacheKeys
+--- PASS: TestFilterSchedulerCredentialsKeepsGeminiExplicitCacheKeys (0.00s)
+=== RUN   TestSchedulerMetadataAccountKeepsOpenAISubscriptionIdentity
+--- PASS: TestSchedulerMetadataAccountKeepsOpenAISubscriptionIdentity (0.00s)
+=== RUN   TestSchedulerMetadataAccountKeepsCodexEngineModeAcrossCacheRoundTrip
+--- PASS: TestSchedulerMetadataAccountKeepsCodexEngineModeAcrossCacheRoundTrip (0.00s)
+=== RUN   TestSchedulerMetadataAccountKeepsProArgonQuotaIsolation
+--- PASS: TestSchedulerMetadataAccountKeepsProArgonQuotaIsolation (0.00s)
+=== RUN   TestSchedulerMetadataAccountProjectsUpstreamBillingProbe
+--- PASS: TestSchedulerMetadataAccountProjectsUpstreamBillingProbe (0.00s)
+=== RUN   TestSchedulerMetadataAccountDropsInvalidUpstreamBillingProbe
+--- PASS: TestSchedulerMetadataAccountDropsInvalidUpstreamBillingProbe (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnencodableTimes
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnencodableTimes (0.00s)
+=== RUN   TestSchedulerCacheSetAccountClearsUnencodablePayload
+--- PASS: TestSchedulerCacheSetAccountClearsUnencodablePayload (0.00s)
+=== RUN   TestSchedulerCacheUpdateLastUsedClearsUnencodablePayload
+--- PASS: TestSchedulerCacheUpdateLastUsedClearsUnencodablePayload (0.00s)
+=== RUN   TestSchedulerCacheSnapshotAccountIDReusePreservesPayloadAndMembers
+--- PASS: TestSchedulerCacheSnapshotAccountIDReusePreservesPayloadAndMembers (0.00s)
+=== RUN   TestSchedulerCacheSetSnapshotMatchesIDPublishing
+--- PASS: TestSchedulerCacheSetSnapshotMatchesIDPublishing (0.00s)
+=== RUN   TestSchedulerCacheSnapshotAccountIDReuseKeepsEmptySnapshotSemantics
+--- PASS: TestSchedulerCacheSnapshotAccountIDReuseKeepsEmptySnapshotSemantics (0.00s)
+=== RUN   TestSchedulerCacheSetSnapshotByAccountIDsKeepsFencing
+--- PASS: TestSchedulerCacheSetSnapshotByAccountIDsKeepsFencing (0.01s)
+=== RUN   TestSchedulerCacheSetSnapshotByAccountIDsDoesNotResurrectDeletedAccount
+--- PASS: TestSchedulerCacheSetSnapshotByAccountIDsDoesNotResurrectDeletedAccount (0.01s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/explicit_override
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/forbidden_billing_observation
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/explicit_override (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsGrokMediaEligibility/forbidden_billing_observation (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_live_jwt
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_saved_tier
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_free_downgrade
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_basic_downgrade
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/unclassified_billing
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/malformed_token_fallback
+=== RUN   TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/other_platform_unchanged
+--- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_live_jwt (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/paid_saved_tier (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_free_downgrade (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/live_basic_downgrade (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/unclassified_billing (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/malformed_token_fallback (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_ProjectsGrokSubscriptionTier/other_platform_unchanged (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsSlimGroupMembership
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsSlimGroupMembership (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaAutoPauseFields (0.00s)
+=== RUN   TestSchedulerMetadataPayload_KeepsOpenAIAutoResetCreditFields
+--- PASS: TestSchedulerMetadataPayload_KeepsOpenAIAutoResetCreditFields (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/anthropic_api_key_total_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_rolling_daily_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_expired_rolling_daily_window
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_fixed_weekly_quota_exhausted
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_expired_fixed_weekly_window
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts (0.02s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/anthropic_api_key_total_quota_exhausted (0.01s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_rolling_daily_quota_exhausted (0.01s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/gemini_api_key_expired_rolling_daily_window (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_fixed_weekly_quota_exhausted (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsQuotaStateForCachedAccounts/bedrock_expired_fixed_weekly_window (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIImageSizeTiers
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIImageSizeTiers (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsModelRateLimits
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsModelRateLimits (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsSparkShadowRoutingIdentity
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsSparkShadowRoutingIdentity (0.00s)
+=== RUN   TestSchedulerCacheBucketRetirementFencesWritersAndReopen
+--- PASS: TestSchedulerCacheBucketRetirementFencesWritersAndReopen (0.01s)
+=== RUN   TestSchedulerCacheActivationIsFencedAfterRetire
+--- PASS: TestSchedulerCacheActivationIsFencedAfterRetire (0.01s)
+=== RUN   TestSchedulerCacheConcurrentReopenReturnsSameToken
+--- PASS: TestSchedulerCacheConcurrentReopenReturnsSameToken (0.00s)
+=== RUN   TestSchedulerCacheReopenExpiresPreviousActiveSnapshot
+--- PASS: TestSchedulerCacheReopenExpiresPreviousActiveSnapshot (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseConcurrentAcquireSingleOwner
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseConcurrentAcquireSingleOwner (0.01s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseStaleReleaseCannotDeleteSuccessor
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseStaleReleaseCannotDeleteSuccessor (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseExpiredReleaseIsLost
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseExpiredReleaseIsLost (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseWrongOwnerAndCrossGroupAreLost
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseWrongOwnerAndCrossGroupAreLost (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseCanceledContextFailsClosed
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseCanceledContextFailsClosed (0.00s)
+=== RUN   TestSchedulerCacheGroupLifecycleLeaseRejectsInvalidInput
+--- PASS: TestSchedulerCacheGroupLifecycleLeaseRejectsInvalidInput (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_passthrough
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_oauth_passthrough
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_passthrough (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughForModelGate/openai_oauth_passthrough (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughModelFilter
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsOpenAIPassthroughModelFilter (0.00s)
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/tiered
+=== RUN   TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/sticky_exempt
+--- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/tiered (0.00s)
+    --- PASS: TestBuildSchedulerMetadataAccount_KeepsRPMFieldsForRPMGate/sticky_exempt (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnchangedPayloads
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnchangedPayloads (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsRewritesChangedPayloads
+--- PASS: TestSchedulerCacheWriteAccountIDsRewritesChangedPayloads (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsSkipsUnchangedChunks
+--- PASS: TestSchedulerCacheWriteAccountIDsSkipsUnchangedChunks (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsPlatformChangeAdvancesGlobalRevision
+--- PASS: TestSchedulerCacheWriteAccountIDsPlatformChangeAdvancesGlobalRevision (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsFallsBackWhenPayloadReadFails
+--- PASS: TestSchedulerCacheWriteAccountIDsFallsBackWhenPayloadReadFails (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsProcessesOneChunkAtATime
+--- PASS: TestSchedulerCacheWriteAccountIDsProcessesOneChunkAtATime (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsPublishesRevisionWithUnchangedFinalChunk
+--- PASS: TestSchedulerCacheWriteAccountIDsPublishesRevisionWithUnchangedFinalChunk (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsChecksActualReplacedPlatform
+--- PASS: TestSchedulerCacheWriteAccountIDsChecksActualReplacedPlatform (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata
+=== RUN   TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata/missing=false
+=== RUN   TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata/missing=true
+--- PASS: TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata (0.00s)
+    --- PASS: TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata/missing=false (0.00s)
+    --- PASS: TestSchedulerCacheWriteAccountIDsRepairsFullPayloadWithStableMetadata/missing=true (0.00s)
+=== RUN   TestSchedulerCacheWriteAccountIDsDetectsPlatformChangeBetweenPayloadReads
+--- PASS: TestSchedulerCacheWriteAccountIDsDetectsPlatformChangeBetweenPayloadReads (0.00s)
+=== RUN   TestSchedulerLastUsedLateReadCannotReplaceNewGeneration
+--- PASS: TestSchedulerLastUsedLateReadCannotReplaceNewGeneration (0.00s)
+=== RUN   TestSchedulerMetadataKeepsOpenAICapabilities
+--- PASS: TestSchedulerMetadataKeepsOpenAICapabilities (0.00s)
+=== RUN   TestSchedulerMetadataDropsUnlistedCredentials
+--- PASS: TestSchedulerMetadataDropsUnlistedCredentials (0.00s)
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/shared_5h
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/shared_7d
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/Fable_only
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/below_threshold
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/expired_windows
+=== RUN   TestSchedulerCacheAnthropicThresholdAdmission/disabled_override
+--- PASS: TestSchedulerCacheAnthropicThresholdAdmission (0.03s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/shared_5h (0.01s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/shared_7d (0.01s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/Fable_only (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/below_threshold (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/expired_windows (0.00s)
+    --- PASS: TestSchedulerCacheAnthropicThresholdAdmission/disabled_override (0.00s)
+=== RUN   TestSchedulerCacheAnthropicUsageRefresh
+--- PASS: TestSchedulerCacheAnthropicUsageRefresh (0.01s)
+=== RUN   TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot
+=== RUN   TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/missing_snapshot
+=== RUN   TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/json_null_snapshot
+=== RUN   TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/existing_snapshot
+--- PASS: TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot (0.07s)
+    --- PASS: TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/missing_snapshot (0.03s)
+    --- PASS: TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/json_null_snapshot (0.02s)
+    --- PASS: TestProxyIdentityUpdateInvalidatesProbeAndRejectsInFlightSnapshot/existing_snapshot (0.02s)
+=== RUN   TestUserRepositoryBindAuthIdentityToUserCanonicalizesLegacyWeChatAlias
+--- PASS: TestUserRepositoryBindAuthIdentityToUserCanonicalizesLegacyWeChatAlias (0.07s)
+=== RUN   TestUserRepositoryUpsertIdentityAdoptionDecisionIsIdempotentUnderConcurrency
+--- PASS: TestUserRepositoryUpsertIdentityAdoptionDecisionIsIdempotentUnderConcurrency (0.16s)
+=== RUN   TestUserRepository_DeleteUser_AtomicWithAPIKeys
+--- PASS: TestUserRepository_DeleteUser_AtomicWithAPIKeys (0.10s)
+=== RUN   TestUserRepositoryExistsByEmailAlias
+=== RUN   TestUserRepositoryExistsByEmailAlias/same_address
+=== RUN   TestUserRepositoryExistsByEmailAlias/gmail_plus_alias
+=== RUN   TestUserRepositoryExistsByEmailAlias/gmail_dot_trick
+=== RUN   TestUserRepositoryExistsByEmailAlias/gmail_dot_trick_both_sides
+=== RUN   TestUserRepositoryExistsByEmailAlias/stored_plus_alias_found_by_canonical_form
+=== RUN   TestUserRepositoryExistsByEmailAlias/googlemail_is_a_gmail_alias
+=== RUN   TestUserRepositoryExistsByEmailAlias/fqdn_root_dot_on_probe
+=== RUN   TestUserRepositoryExistsByEmailAlias/fqdn_root_dot_on_stored_row
+=== RUN   TestUserRepositoryExistsByEmailAlias/legacy_row_with_spacing_and_case
+=== RUN   TestUserRepositoryExistsByEmailAlias/non-gmail_plus_alias
+=== RUN   TestUserRepositoryExistsByEmailAlias/different_gmail_inbox
+=== RUN   TestUserRepositoryExistsByEmailAlias/non-gmail_dots_are_significant
+=== RUN   TestUserRepositoryExistsByEmailAlias/different_domain
+=== RUN   TestUserRepositoryExistsByEmailAlias/distinct_plus-prefixed_locals
+=== RUN   TestUserRepositoryExistsByEmailAlias/underscore_is_not_a_wildcard
+=== RUN   TestUserRepositoryExistsByEmailAlias/percent_is_not_a_wildcard
+--- PASS: TestUserRepositoryExistsByEmailAlias (0.38s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/same_address (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/gmail_plus_alias (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/gmail_dot_trick (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/gmail_dot_trick_both_sides (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/stored_plus_alias_found_by_canonical_form (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/googlemail_is_a_gmail_alias (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/fqdn_root_dot_on_probe (0.04s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/fqdn_root_dot_on_stored_row (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/legacy_row_with_spacing_and_case (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/non-gmail_plus_alias (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/different_gmail_inbox (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/non-gmail_dots_are_significant (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/different_domain (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/distinct_plus-prefixed_locals (0.02s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/underscore_is_not_a_wildcard (0.03s)
+    --- PASS: TestUserRepositoryExistsByEmailAlias/percent_is_not_a_wildcard (0.02s)
+=== RUN   TestUserRepositoryExistsByEmailAliasIgnoresMalformedInput
+--- PASS: TestUserRepositoryExistsByEmailAliasIgnoresMalformedInput (0.03s)
+=== RUN   TestUserRepositoryExistsByEmailAliasScansPastNonGmailDotOvermatches
+--- PASS: TestUserRepositoryExistsByEmailAliasScansPastNonGmailDotOvermatches (0.06s)
+=== RUN   TestUserRepositoryCreateWithEmailAliasGuard
+--- PASS: TestUserRepositoryCreateWithEmailAliasGuard (0.02s)
+=== RUN   TestUserRepositoryCountUsersByEmailDomain
+--- PASS: TestUserRepositoryCountUsersByEmailDomain (0.03s)
+=== RUN   TestUserRepositoryCreateWithEmailAliasGuardAndDomainLimit
+--- PASS: TestUserRepositoryCreateWithEmailAliasGuardAndDomainLimit (0.02s)
+=== RUN   TestUserRepositoryCountUsersByEmailDomainEscapesLikeWildcards
+--- PASS: TestUserRepositoryCountUsersByEmailDomainEscapesLikeWildcards (0.02s)
+=== RUN   TestUserRepositoryGetByEmailNormalizesLegacySpacingAndCase
+--- PASS: TestUserRepositoryGetByEmailNormalizesLegacySpacingAndCase (0.02s)
+=== RUN   TestUserRepositoryExistsByEmailNormalizesLegacySpacingAndCase
+--- PASS: TestUserRepositoryExistsByEmailNormalizesLegacySpacingAndCase (0.02s)
+=== RUN   TestUserRepositoryCreateRejectsNormalizedEmailDuplicate
+--- PASS: TestUserRepositoryCreateRejectsNormalizedEmailDuplicate (0.03s)
+=== RUN   TestUserRepositoryUpdateRejectsNormalizedEmailDuplicate
+--- PASS: TestUserRepositoryUpdateRejectsNormalizedEmailDuplicate (0.02s)
+=== RUN   TestUserRepositoryGetByEmailReportsNormalizedEmailConflict
+--- PASS: TestUserRepositoryGetByEmailReportsNormalizedEmailConflict (0.03s)
+=== RUN   TestUserRepositoryCreateSerializesNormalizedEmailConflictsUnderConcurrency
+--- PASS: TestUserRepositoryCreateSerializesNormalizedEmailConflictsUnderConcurrency (0.12s)
+=== RUN   TestUserRepositoryAddGroupSerializesAndRejectsActiveApplication
+--- PASS: TestUserRepositoryAddGroupSerializesAndRejectsActiveApplication (0.00s)
+=== RUN   TestUserRepositoryAddGroupCommitsGuardAndInsertTogether
+--- PASS: TestUserRepositoryAddGroupCommitsGuardAndInsertTogether (0.00s)
+=== RUN   TestUserRepositoryAddGroupReusesExternalEntTransaction
+--- PASS: TestUserRepositoryAddGroupReusesExternalEntTransaction (0.00s)
+=== RUN   TestUserRepositorySyncAllowedGroupsRejectsNewGroupWithActiveApplication
+--- PASS: TestUserRepositorySyncAllowedGroupsRejectsNewGroupWithActiveApplication (0.00s)
+=== RUN   TestUserRepositoryGroupApplicationGuardSupportsSQLite
+--- PASS: TestUserRepositoryGroupApplicationGuardSupportsSQLite (0.03s)
+=== RUN   TestUserRepositoryUpdateAllowedGroupsLeavesExternalTransactionInControl
+--- PASS: TestUserRepositoryUpdateAllowedGroupsLeavesExternalTransactionInControl (0.03s)
+=== RUN   TestUserRepositoryGetLatestUsedAtByUserIDsUsesLateralProbe
+--- PASS: TestUserRepositoryGetLatestUsedAtByUserIDsUsesLateralProbe (0.00s)
+=== RUN   TestUserRepositoryGetLatestUsedAtByUserIDsEmptyInputSkipsQuery
+--- PASS: TestUserRepositoryGetLatestUsedAtByUserIDsEmptyInputSkipsQuery (0.00s)
+=== RUN   TestUserRepositoryGetLatestUsedAtByUserIDsNoUsageRows
+--- PASS: TestUserRepositoryGetLatestUsedAtByUserIDsNoUsageRows (0.00s)
+=== RUN   TestUserRepositoryGetLatestUsedAtByUserIDReusesBatchQuery
+--- PASS: TestUserRepositoryGetLatestUsedAtByUserIDReusesBatchQuery (0.00s)
+=== RUN   TestUserRepositoryGetLatestUsedAtByUserIDsPropagatesQueryError
+--- PASS: TestUserRepositoryGetLatestUsedAtByUserIDsPropagatesQueryError (0.00s)
+=== RUN   TestUserRepositoryRepeatedDisabledRevokesPromptAuditOwnership
+--- PASS: TestUserRepositoryRepeatedDisabledRevokesPromptAuditOwnership (0.07s)
+=== RUN   TestUserRepositoryActiveResetsPromptAuditCycleAndPendingNotifications
+--- PASS: TestUserRepositoryActiveResetsPromptAuditCycleAndPendingNotifications (0.05s)
+=== RUN   TestUserRepositoryProfileUpdatePreservesPromptAuditState
+--- PASS: TestUserRepositoryProfileUpdatePreservesPromptAuditState (0.03s)
+=== RUN   TestUserRepositoryPromptAuditStatusResetRollsBackWithCallerTransaction
+--- PASS: TestUserRepositoryPromptAuditStatusResetRollsBackWithCallerTransaction (0.02s)
+=== RUN   TestUserRepositorySortByBalanceUsesCombinedWallets
+--- PASS: TestUserRepositorySortByBalanceUsesCombinedWallets (0.06s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/repository	37.109s

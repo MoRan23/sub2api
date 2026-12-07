@@ -32,7 +32,7 @@ func (r *openAIInstallationAccountServiceRepoStub) Update(_ context.Context, acc
 
 func TestAccountServiceCreateSetupTokenOwnsInstallationPin(t *testing.T) {
 	repo := &openAIInstallationAccountServiceRepoStub{}
-	account, err := NewAccountService(repo, nil).Create(context.Background(), CreateAccountRequest{
+	account, err := NewAccountService(repo, nil, nil).Create(context.Background(), CreateAccountRequest{
 		Name:     "setup-token",
 		Platform: PlatformOpenAI,
 		Type:     AccountTypeSetupToken,
@@ -56,7 +56,7 @@ func TestAccountServiceCreateSetupTokenOwnsInstallationPin(t *testing.T) {
 
 func TestAccountServiceCreateForeignOAuthStripsOpenAIInstallationPin(t *testing.T) {
 	repo := &openAIInstallationAccountServiceRepoStub{}
-	account, err := NewAccountService(repo, nil).Create(context.Background(), CreateAccountRequest{
+	account, err := NewAccountService(repo, nil, nil).Create(context.Background(), CreateAccountRequest{
 		Name:     "foreign-oauth",
 		Platform: PlatformAnthropic,
 		Type:     AccountTypeOAuth,
@@ -86,7 +86,7 @@ func TestAccountServiceUpdatePreservesSetupTokenPinAndStripsForeignOAuth(t *test
 			openAIPinnedInstallationIDKey: pinned,
 		},
 	}}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	extra := map[string]any{
 		"custom":                           "new",
 		openAIPinnedInstallationIDKey:      "client-supplied",

@@ -1,0 +1,13 @@
+Mon Dec  7 12:49:56 UTC 2026
+    PID COMMAND         %CPU %MEM
+4163102 fastctx         16.9  0.3
+   4359 MainThread       5.0  2.7
+  95908 MainThread       4.4  1.2
+    327 dockerd          1.6  0.2
+    219 containerd       1.4  0.1
+   4637 codex            0.8  0.3
+  95951 codex            0.4  0.3
+   1151 zincsearch       0.3  0.0
+3033929 codex            0.2  0.1
+   1270 redis-server     0.2  0.0
+   3684 beam.smp         0.1  0.0

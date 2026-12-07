@@ -13,6 +13,47 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBulkUpdateOllamaCloudProtocolBasesAndNullIdentity(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	repo := newAccountRepositoryWithSQL(tx.Client(), tx, nil)
+	account := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name: "ollama-bulk-protocols", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{
+			"api_key": "fixture", "base_url": "https://ollama.com/v1",
+			"api_base_urls": map[string]any{"chat_completions": "https://ollama.com/v1", "anthropic": "https://ollama.com"},
+		},
+		Extra: map[string]any{
+			service.OllamaCloudUsageSessionExtraKey:  "fixture-session",
+			service.OllamaCloudUsageSnapshotExtraKey: map[string]any{"status": "ok"},
+		},
+	})
+	_, err := repo.BulkUpdate(ctx, []int64{account.ID}, service.AccountBulkUpdate{
+		Credentials: map[string]any{"base_url": " https://relay.example.test/v1 "},
+	})
+	require.NoError(t, err)
+	current, err := repo.GetByID(ctx, account.ID)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{
+		"chat_completions": "https://relay.example.test/v1",
+		"responses":        "https://relay.example.test/v1",
+		"anthropic":        "https://relay.example.test",
+	}, current.Credentials["api_base_urls"])
+	require.NotContains(t, current.Extra, service.OllamaCloudUsageSessionExtraKey)
+	require.NotContains(t, current.Extra, service.OllamaCloudUsageSnapshotExtraKey)
+
+	_, err = tx.ExecContext(ctx, `UPDATE accounts SET credentials=jsonb_set(credentials,'{base_url}','"https://ollama.com/v1"'),
+		extra='{"ollama_cloud_usage_session":"fixture-session","ollama_cloud_usage_snapshot":{"status":"ok"}}' WHERE id=$1`, account.ID)
+	require.NoError(t, err)
+	_, err = repo.BulkUpdate(ctx, []int64{account.ID}, service.AccountBulkUpdate{Credentials: map[string]any{"base_url": nil}})
+	require.NoError(t, err)
+	current, err = repo.GetByID(ctx, account.ID)
+	require.NoError(t, err)
+	require.Nil(t, current.Credentials["base_url"])
+	require.NotContains(t, current.Extra, service.OllamaCloudUsageSessionExtraKey)
+	require.NotContains(t, current.Extra, service.OllamaCloudUsageSnapshotExtraKey)
+}
+
 func TestListDueOllamaCloudUsageAccountsOrderingLimitAndProxyHydration(t *testing.T) {
 	ctx := context.Background()
 	tx := testEntTx(t)
@@ -301,6 +342,64 @@ func TestOllamaCloudUsageGroupWritesAreAtomicAcrossPlatformsAndURLVariants(t *te
 	firstLoaded, err = repo.GetByID(ctx, first.ID)
 	require.NoError(t, err)
 	require.NotContains(t, firstLoaded.Extra, service.OllamaCloudUsageSessionExtraKey)
+}
+
+type ollamaUsageSnapshotSyncCache struct {
+	service.SchedulerCache
+	mu       sync.Mutex
+	accounts map[int64]*service.Account
+}
+
+func (c *ollamaUsageSnapshotSyncCache) SetAccount(_ context.Context, account *service.Account) error {
+	if account == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.accounts == nil {
+		c.accounts = make(map[int64]*service.Account)
+	}
+	cloned := *account
+	c.accounts[account.ID] = &cloned
+	return nil
+}
+
+func TestUpdateOllamaCloudUsageSnapshotSyncsGroupMembersToSchedulerCache(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	cache := &ollamaUsageSnapshotSyncCache{}
+	repo := newAccountRepositoryWithSQL(tx.Client(), tx, cache)
+	first := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name: "ollama-cache-sync-1", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "shared-sync-key", "base_url": "https://ollama.com/v1"},
+		Extra: map[string]any{
+			service.OllamaCloudUsageSessionExtraKey:     "cipher:shared",
+			service.OllamaCloudUsageAutoRefreshExtraKey: true,
+		},
+	})
+	second := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name: "ollama-cache-sync-2", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "shared-sync-key", "base_url": "https://ollama.com/v1"},
+		Extra: map[string]any{
+			service.OllamaCloudUsageSessionExtraKey:     "cipher:shared",
+			service.OllamaCloudUsageAutoRefreshExtraKey: true,
+		},
+	})
+	firstLoaded, err := repo.GetByID(ctx, first.ID)
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	snapshot := &service.OllamaCloudUsageSnapshot{
+		Status: service.OllamaCloudUsageStatusOK, LastAttemptAt: now, NextRefreshAt: now.Add(time.Hour),
+	}
+	require.NoError(t, repo.UpdateOllamaCloudUsageSnapshot(ctx, firstLoaded, snapshot))
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	for _, id := range []int64{first.ID, second.ID} {
+		synced := cache.accounts[id]
+		require.NotNil(t, synced, "member %d must be synced to scheduler cache", id)
+		require.Contains(t, synced.Extra, service.OllamaCloudUsageSnapshotExtraKey)
+	}
 }
 
 func TestConcurrentOllamaCloudUsageSaveAndDeleteSerializeGroupState(t *testing.T) {

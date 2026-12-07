@@ -1,0 +1,36 @@
+2026/12/07 11:45:49 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback
+=== PAUSE TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/codex_manifest_unchanged
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/empty_data_unchanged
+    openai_codex_models_service_test.go:2669: got "{\"models\":[]}", want "{\"object\":\"list\",\"data\":[]}"
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/data_not_an_array_unchanged
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/entries_without_usable_IDs_unchanged
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/invalid_JSON_unchanged
+=== RUN   TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/non-object_unchanged
+--- FAIL: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged (0.02s)
+    --- PASS: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/codex_manifest_unchanged (0.01s)
+    --- FAIL: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/empty_data_unchanged (0.01s)
+    --- PASS: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/data_not_an_array_unchanged (0.00s)
+    --- PASS: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/entries_without_usable_IDs_unchanged (0.00s)
+    --- PASS: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/invalid_JSON_unchanged (0.00s)
+    --- PASS: TestConvertOpenAIModelListToCodexManifestLeavesUnsupportedBodiesUnchanged/non-object_unchanged (0.00s)
+=== CONT  TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback
+    openai_codex_models_service_test.go:375: 
+        	Error Trace:	/mnt/c/Users/Admin/.codex/worktrees/merge-upstream-v0-2-22/sub2api/backend/internal/service/openai_codex_models_service_test.go:375
+        	Error:      	Not equal: 
+        	            	expected: "Older generation workhorse model."
+        	            	actual  : "Legacy model for coding and everyday work."
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -1 +1 @@
+        	            	-Older generation workhorse model.
+        	            	+Legacy model for coding and everyday work.
+        	Test:       	TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback
+--- FAIL: TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback (0.04s)
+FAIL
+FAIL	github.com/Wei-Shaw/sub2api/internal/service	0.922s
+FAIL

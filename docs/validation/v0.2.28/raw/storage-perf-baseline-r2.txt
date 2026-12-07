@@ -1,0 +1,17 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/repository
+cpu: AMD Ryzen 7 9700X 8-Core Processor
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_1-2         	    7646	    135498 ns/op	   7120128 decoded-retained-B	    223514 p95-ns	   50784 B/op	      64 allocs/op
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_10-2        	    9788	    157761 ns/op	  11298800 decoded-retained-B	    248109 p95-ns	   50784 B/op	      64 allocs/op
+BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_100-2       	   10000	    134541 ns/op	  47913848 decoded-retained-B	    218854 p95-ns	   50784 B/op	      64 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_0_warm-2         	     253	   4609686 ns/op	      2000 account-views/op	       100.0 bucket-reads/op	   8727941 p95-sweep-ns	  211427 B/op	    6404 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_0_cold-2         	      15	  71509804 ns/op	      2000 account-views/op	       100.0 bucket-reads/op	  84866137 p95-sweep-ns	14733659 B/op	  161465 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_50_warm-2        	      93	  14332237 ns/op	    101000 account-views/op	       100.0 bucket-reads/op	  20709127 p95-sweep-ns	 2621038 B/op	    6404 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_50_cold-2        	       1	3048095950 ns/op	    101000 account-views/op	       100.0 bucket-reads/op	3048082725 p95-sweep-ns	2556150264 B/op	 2179270 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_warm-2       	      72	  14052088 ns/op	    200000 account-views/op	       100.0 bucket-reads/op	  18355464 p95-sweep-ns	 5078640 B/op	    6404 allocs/op
+BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_cold-2       	       1	5154231429 ns/op	    200000 account-views/op	       100.0 bucket-reads/op	5154218043 p95-sweep-ns	5099281464 B/op	 4201435 allocs/op
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_0_percent-2                	      13	  92074943 ns/op	        32.00 MGET/op	         0 account-SET/op	         0 write-payload-B/op	53559695 B/op	  114689 allocs/op
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_1_percent-2                	      13	  83383845 ns/op	        32.00 MGET/op	        40.00 account-SET/op	    213906 write-payload-B/op	53857863 B/op	  115536 allocs/op
+BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_100_percent-2              	       9	 131357904 ns/op	        16.00 MGET/op	      4000 account-SET/op	  21413358 write-payload-B/op	82730058 B/op	  194494 allocs/op
+PASS

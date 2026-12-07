@@ -157,7 +157,7 @@ func TestOpenAIAPIKeyAutoAttributionAccountServiceUpdateIntent(t *testing.T) {
 	a := &Account{ID: 7, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
 		Extra: map[string]any{OpenAIAPIKeyAutoAttributionEnabledExtraKey: false, "enable_tls_fingerprint": false}}
 	repo := &autoAttributionConfigurationRepo{upstreamBillingProbeAccountRepo: &upstreamBillingProbeAccountRepo{accounts: map[int64]*Account{a.ID: a}}}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	extra := map[string]any{OpenAIAPIKeyAutoAttributionEnabledExtraKey: true, "enable_tls_fingerprint": true}
 	updated, err := svc.Update(context.Background(), a.ID, UpdateAccountRequest{Extra: &extra})
 	require.NoError(t, err)

@@ -1,0 +1,76 @@
+2026/12/07 11:29:56 Timezone initialized: UTC (UTC offset: +00:00)
+2026/12/07 11:29:57 github.com/testcontainers/testcontainers-go - Connected to docker: 
+  Server Version: 29.4.0
+  API Version: 1.51
+  Operating System: Ubuntu 24.04.3 LTS
+  Total Memory: 32099 MB
+  Testcontainers for Go Version: v0.40.0
+  Resolved Docker Host: unix:///var/run/docker.sock
+  Resolved Docker Socket Path: /var/run/docker.sock
+  Test SessionID: 179785a4d898fcfa6c1479a4f267471690bf44fdc57931f4894373011fadcbcc
+  Test ProcessID: fc71c184-5137-48eb-8171-9d028d133ab1
+2026/12/07 11:29:57 🐳 Creating container for image postgres:18.1-alpine3.23
+2026/12/07 11:29:57 🐳 Creating container for image testcontainers/ryuk:0.13.0
+2026/12/07 11:29:57 ✅ Container created: c81b6c774534
+2026/12/07 11:29:57 🐳 Starting container: c81b6c774534
+2026/12/07 11:29:57 ✅ Container started: c81b6c774534
+2026/12/07 11:29:57 ⏳ Waiting for container id c81b6c774534 image: testcontainers/ryuk:0.13.0. Waiting for: port 8080/tcp to be listening
+2026/12/07 11:29:57 Shell not found in container
+2026/12/07 11:29:57 🔔 Container is ready: c81b6c774534
+2026/12/07 11:29:57 ✅ Container created: d1134a01721d
+2026/12/07 11:29:57 🐳 Starting container: d1134a01721d
+2026/12/07 11:29:58 ✅ Container started: d1134a01721d
+2026/12/07 11:29:58 ⏳ Waiting for container id d1134a01721d image: postgres:18.1-alpine3.23. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2), port 5432/tcp to be listening]
+2026/12/07 11:30:00 🔔 Container is ready: d1134a01721d
+2026/12/07 11:30:00 🐳 Creating container for image redis:8.4-alpine
+2026/12/07 11:30:01 ✅ Container created: 0b625b0ddbad
+2026/12/07 11:30:01 🐳 Starting container: 0b625b0ddbad
+2026/12/07 11:30:01 ✅ Container started: 0b625b0ddbad
+2026/12/07 11:30:01 ⏳ Waiting for container id 0b625b0ddbad image: redis:8.4-alpine. Waiting for: all of: [port 6379/tcp to be listening, log message "* Ready to accept connections"]
+2026/12/07 11:30:01 🔔 Container is ready: 0b625b0ddbad
+=== RUN   TestAccountRepoSuite
+=== RUN   TestAccountRepoSuite/TestBulkUpdate_MergeCredentials
+=== RUN   TestAccountRepoSuite/TestConfigurationGuardPreservesRegeneratedIdentityAcrossStaleWriters
+=== RUN   TestAccountRepoSuite/TestListWithFilters_SortByCurrentUpstreamBillingRateDuringPeak
+=== RUN   TestAccountRepoSuite/TestListWithFilters_SortByPriorityDesc
+=== RUN   TestAccountRepoSuite/TestListWithFilters_SortByUpstreamBillingRateWithMissingLast
+=== RUN   TestAccountRepoSuite/TestOAuthOSProfilesFollowCredentialModeTransitions
+--- PASS: TestAccountRepoSuite (1.93s)
+    --- PASS: TestAccountRepoSuite/TestBulkUpdate_MergeCredentials (0.37s)
+    --- PASS: TestAccountRepoSuite/TestConfigurationGuardPreservesRegeneratedIdentityAcrossStaleWriters (0.62s)
+    --- PASS: TestAccountRepoSuite/TestListWithFilters_SortByCurrentUpstreamBillingRateDuringPeak (0.10s)
+    --- PASS: TestAccountRepoSuite/TestListWithFilters_SortByPriorityDesc (0.02s)
+    --- PASS: TestAccountRepoSuite/TestListWithFilters_SortByUpstreamBillingRateWithMissingLast (0.02s)
+    --- PASS: TestAccountRepoSuite/TestOAuthOSProfilesFollowCredentialModeTransitions (0.79s)
+=== RUN   TestUserRepoSuite
+=== RUN   TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_EmptyInputReturnsEmptyMap
+=== RUN   TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_PicksLatestPerUserRegardlessOfInsertOrder
+=== RUN   TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_UsesUsageLogs
+=== RUN   TestUserRepoSuite/TestListWithFilters_SortByBalanceUsesCombinedWallets
+=== RUN   TestUserRepoSuite/TestListWithFilters_SortByEmailAsc
+=== RUN   TestUserRepoSuite/TestListWithFilters_SortByLastActiveAtAsc
+=== RUN   TestUserRepoSuite/TestListWithFilters_SortByLastUsedAtDesc_UsesUsageLogsNotLastActiveAt
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_today_desc
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_today_asc
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_total_desc
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_total_asc
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_openai_today_desc
+=== RUN   TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_anthropic_today_asc
+--- PASS: TestUserRepoSuite (0.51s)
+    --- PASS: TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_EmptyInputReturnsEmptyMap (0.02s)
+    --- PASS: TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_PicksLatestPerUserRegardlessOfInsertOrder (0.08s)
+    --- PASS: TestUserRepoSuite/TestGetLatestUsedAtByUserIDs_UsesUsageLogs (0.07s)
+    --- PASS: TestUserRepoSuite/TestListWithFilters_SortByBalanceUsesCombinedWallets (0.04s)
+    --- PASS: TestUserRepoSuite/TestListWithFilters_SortByEmailAsc (0.02s)
+    --- PASS: TestUserRepoSuite/TestListWithFilters_SortByLastActiveAtAsc (0.03s)
+    --- PASS: TestUserRepoSuite/TestListWithFilters_SortByLastUsedAtDesc_UsesUsageLogsNotLastActiveAt (0.04s)
+    --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination (0.20s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_today_desc (0.02s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_today_asc (0.01s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_total_desc (0.01s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_total_asc (0.02s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_openai_today_desc (0.02s)
+        --- PASS: TestUserRepoSuite/TestListWithFilters_UsageSortBeforePagination/usage_anthropic_today_asc (0.02s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/repository	11.727s

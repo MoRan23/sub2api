@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"syscall"
 	"testing"
 	"time"
 
@@ -255,6 +256,35 @@ func TestHandleOpenAIUpstreamTransportError_WrappedContextCanceled_NoFailover(t 
 	var fo *UpstreamFailoverError
 	require.False(t, errors.As(err, &fo), "wrapped context.Canceled must NOT return *UpstreamFailoverError")
 	require.Empty(t, repo.tempUnschedCalls)
+	require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
+}
+
+func openAITransportPoolModeAccount(id int64) *Account {
+	return &Account{
+		ID:          id,
+		Platform:    PlatformOpenAI,
+		Type:        AccountTypeAPIKey,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"pool_mode": true},
+	}
+}
+
+func TestHandleOpenAIUpstreamTransportError_PoolModeReachabilityFailsOverWithoutCooldown(t *testing.T) {
+	repo := &openaiTransportAccountRepoStub{}
+	svc := &OpenAIGatewayService{accountRepo: repo, cfg: &config.Config{}}
+	account := openAITransportPoolModeAccount(8542)
+	c, _ := newOpenAITransportErrTestContext()
+	transportErr := &url.Error{
+		Op:  "Post",
+		URL: "https://pool.example.test/v1/responses",
+		Err: &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED},
+	}
+
+	var failover *UpstreamFailoverError
+	require.ErrorAs(t, svc.handleOpenAIUpstreamTransportError(context.Background(), c, account, transportErr, false), &failover)
+	require.Empty(t, repo.tempUnschedCalls)
+	require.Nil(t, account.TempUnschedulableUntil)
 	require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
 }
 

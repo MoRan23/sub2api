@@ -133,6 +133,7 @@ func TestCodexEngineModelsIntegrationCredentialPatchGuards(t *testing.T) {
 			expected := a
 			creds := maps.Clone(a.Credentials)
 			creds["model_mapping"] = map[string]string{"manual": "manual"}
+			creds["base_url"] = "https://relay.example.test/v1"
 			update := func(ctx context.Context) {
 				if bulk {
 					_, err = repo.BulkUpdate(ctx, []int64{a.ID}, service.AccountBulkUpdate{Credentials: creds})

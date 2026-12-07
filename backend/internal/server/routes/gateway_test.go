@@ -467,7 +467,7 @@ func TestGatewayRoutesOpenAICountTokensPathIsRegistered(t *testing.T) {
 	require.NotEqual(t, http.StatusNotFound, w.Code)
 }
 
-func TestGatewayRoutesDeepSeekToolsValidationWithoutModel(t *testing.T) {
+func TestGatewayRoutesDeepSeekToolsReachesAuthenticationWithoutParameterValidation(t *testing.T) {
 	for _, platform := range []string{service.PlatformDeepseek, service.PlatformComposite} {
 		for _, operation := range []string{"search", "fetch"} {
 			t.Run(platform+"/"+operation, func(t *testing.T) {
@@ -476,8 +476,9 @@ func TestGatewayRoutesDeepSeekToolsValidationWithoutModel(t *testing.T) {
 				request.Header.Set("Content-Type", "application/json")
 				recorder := httptest.NewRecorder()
 				router.ServeHTTP(recorder, request)
-				require.Equal(t, http.StatusBadRequest, recorder.Code)
-				require.Contains(t, recorder.Body.String(), "invalid_request_error")
+				require.Equal(t, http.StatusUnauthorized, recorder.Code)
+				require.Contains(t, recorder.Body.String(), "Invalid API key")
+				require.Contains(t, recorder.Body.String(), "authentication_error")
 				require.NotContains(t, recorder.Body.String(), "model is required")
 			})
 		}

@@ -1,0 +1,51 @@
+{
+  "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_1": {
+    "baseline": {
+      "ns/op": 151541.0,
+      "decoded-retained-B": 7109840.0,
+      "p95-ns": 365672.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 140286.0,
+      "decoded-retained-B": 7109856.0,
+      "p95-ns": 240245.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "change_percent": {
+      "ns/op": -7.427032948179035,
+      "decoded-retained-B": 0.0002250402259429407,
+      "p95-ns": -34.30041129755628,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_warm": {
+    "baseline": {
+      "ns/op": 14899197.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 20983938.0,
+      "B/op": 5078638.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 14857576.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 20230582.0,
+      "B/op": 5078636.0,
+      "allocs/op": 6404.0
+    },
+    "change_percent": {
+      "ns/op": -0.27935062540618283,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": -3.59015547987227,
+      "B/op": -3.93806370957428e-05,
+      "allocs/op": 0.0
+    }
+  }
+}

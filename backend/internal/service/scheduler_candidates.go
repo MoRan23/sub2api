@@ -92,7 +92,7 @@ func (s *SchedulerSnapshotService) ListSchedulableCandidates(ctx context.Context
 			return nil, useMixed, ctxErr
 		}
 		if err == nil && hit {
-			return compactSchedulableCandidates(views), useMixed, nil
+			return s.filterSchedulingCandidates(views, groupID), useMixed, nil
 		}
 		if err != nil {
 			slog.Warn("scheduler candidate cache read failed", "bucket", bucket.String(), "error", err)
@@ -130,7 +130,23 @@ func (s *SchedulerSnapshotService) ListSchedulableCandidates(ctx context.Context
 	if err != nil {
 		return nil, useMixed, err
 	}
-	return compactSchedulableCandidates(append(CandidateSet(nil), views...)), useMixed, nil
+	return s.filterSchedulingCandidates(append(CandidateSet(nil), views...), groupID), useMixed, nil
+}
+
+// filterSchedulingCandidates also handles snapshots populated before isolation was enabled.
+func (s *SchedulerSnapshotService) filterSchedulingCandidates(views CandidateSet, groupID *int64) CandidateSet {
+	views = compactSchedulableCandidates(views)
+	if !s.cfg.SimpleModeGroupIsolationEnabled() {
+		return views
+	}
+	out := views[:0]
+	for _, view := range views {
+		if view.Account.matchesSchedulingGroup(groupID) {
+			out = append(out, view)
+		}
+	}
+	clear(views[len(out):])
+	return out
 }
 
 // The cache keeps cooling members so an expired transient block can recover

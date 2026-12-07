@@ -1,0 +1,3 @@
+# Keep whitespace emitted by test and benchmark tools in their raw output.
+*.log -whitespace
+*.txt -whitespace

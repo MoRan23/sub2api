@@ -1,0 +1,12 @@
+2026/12/07 12:48:02 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_16_k_3/heap_topk-2         	 6825897	       534.1 ns/op	     896 B/op	       9 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_16_k_3/full_sort-2         	 4424018	       835.2 ns/op	    1560 B/op	       4 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_64_k_3/heap_topk-2         	 4283344	       851.0 ns/op	     896 B/op	       9 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_64_k_3/full_sort-2         	  821953	      5441 ns/op	    5528 B/op	       4 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_256_k_5/heap_topk-2        	 1832988	      2002 ns/op	    1408 B/op	      11 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_256_k_5/full_sort-2        	  185419	     19330 ns/op	   21912 B/op	       4 allocs/op
+PASS

@@ -1,0 +1,38 @@
+2026/12/07 11:47:47 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier
+=== RUN   TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier/paid
+2026/12/07 11:47:47 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/12/07 11:47:47 [Billing] Using fallback pricing for model: gpt-6.2-sol
+=== RUN   TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier/free
+2026/12/07 11:47:47 [OpenAI WS Mode][openai_ws_mode=true] bootstrap enabled=false oauth_enabled=false apikey_enabled=false force_http=false responses_websockets_v2=false responses_websockets=false payload_log_sample_rate=0.000 event_flush_batch_size=0 event_flush_interval_ms=0 prewarm_cooldown_ms=0 retry_backoff_initial_ms=0 retry_backoff_max_ms=0 retry_jitter_ratio=0.000 retry_total_budget_ms=0 ws_read_limit_bytes=16777216
+2026/12/07 11:47:47 [Billing] Using fallback pricing for model: gpt-6.2-sol
+--- PASS: TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier (0.04s)
+    --- PASS: TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier/paid (0.03s)
+    --- PASS: TestCompositeUsagePricingUsesAccountPlatformAndActualUltrafastTier/free (0.00s)
+=== RUN   TestCompositePlatformQuotaPrecheckDoesNotCountRPM
+--- PASS: TestCompositePlatformQuotaPrecheckDoesNotCountRPM (0.01s)
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/denied_platform
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/denied_platform
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/denied_platform
+--- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback (0.05s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/capability_first (0.04s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/denied_platform (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/capability_first (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/denied_platform (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/capability_first (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/denied_platform (0.00s)
+=== RUN   TestCompositeOwnershipUsesSharedProjectionAcrossModels
+--- PASS: TestCompositeOwnershipUsesSharedProjectionAcrossModels (0.01s)
+=== RUN   TestSimpleModeGroupIsolationCandidateCacheAndFallback
+--- PASS: TestSimpleModeGroupIsolationCandidateCacheAndFallback (0.01s)
+PASS

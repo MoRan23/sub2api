@@ -18,7 +18,7 @@ func directImagesTestAccount() *Account {
 }
 
 func TestCodexDirectImagesRouting(t *testing.T) {
-	for _, model := range []string{"gpt-image-1.5", "gpt-image-2", "gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2.5-flare-2026-09-08", "gpt-image-2.5-sunburst-2026-09-08"} {
+	for _, model := range []string{"gpt-image-1.5", "gpt-image-2", "gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2.6-flare-unlisted-snapshot", "gpt-image-2.6-sunburst-unlisted-snapshot", "gpt-image-2.5-flare-2026-09-08", "gpt-image-2.5-sunburst-2026-09-08"} {
 		t.Run(model, func(t *testing.T) {
 			for _, test := range []struct {
 				name, endpoint, fields string
@@ -104,7 +104,7 @@ func TestCodexDirectImagesMappingBeforeRouting(t *testing.T) {
 			}
 		})
 	}
-	for _, model := range []string{"gpt-image-1", "gpt-image-future", "gpt-image-2.6-flare-unlisted-snapshot", "gpt-image-2.6-sunburst-unlisted-snapshot"} {
+	for _, model := range []string{"gpt-image-1", "gpt-image-future"} {
 		body, target, err := buildOpenAIImagesOAuthPayload(&OpenAIImagesRequest{Prompt: "draw"}, model)
 		require.NoError(t, err)
 		require.Equal(t, chatgptCodexURL, target)

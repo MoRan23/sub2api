@@ -87,7 +87,7 @@ func ChatCompletionsToResponsesWithMinOutputTokensAndPathMapping(req *ChatComple
 		converted := convertChatToolsToResponses([]ChatTool{tool}, nil)
 		source := fmt.Sprintf("tools.%d.user_location.timezone", i)
 		paths[source] = ""
-		if strings.ToLower(strings.TrimSpace(tool.Type)) == "web_search" && len(converted) == 1 {
+		if len(converted) == 1 && converted[0].Type == "web_search" {
 			paths[source] = fmt.Sprintf("tools.%d.user_location.timezone", toolIndex)
 		}
 		toolIndex += len(converted)

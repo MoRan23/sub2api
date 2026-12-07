@@ -56,6 +56,21 @@ func rememberOpenCodeInboundBody(c *gin.Context, account *Account, body []byte) 
 	c.Set(openCodeInboundSessionContextKey, strings.Clone(sessionID))
 }
 
+func rememberOpenCodeInboundSessionFromView(c *gin.Context, account *Account, view openAIRequestView) {
+	if c == nil {
+		return
+	}
+	if !maySendOpenCodeSessionHeader(account) {
+		c.Set(openCodeInboundSessionContextKey, "")
+		return
+	}
+	raw := view.PromptCacheKey
+	if raw == "" {
+		raw = openCodeSessionIDFromMetadataUserID(view.MetadataUserID)
+	}
+	c.Set(openCodeInboundSessionContextKey, strings.Clone(sanitizeSessionID(raw)))
+}
+
 func init() {
 	openCodeUpstreamUserAgent = "opencode/" + resolveOpenCodeUserAgentVersion(os.Getenv(openCodeUserAgentVersionEnv))
 }

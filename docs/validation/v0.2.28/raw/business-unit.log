@@ -1,0 +1,1187 @@
+2026/12/07 11:58:07 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestAttributionAPIKeyProbeModes
+=== RUN   TestAttributionAPIKeyProbeModes/generic
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/07 11:58:08 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=acb3ed4b8546
+=== RUN   TestAttributionAPIKeyProbeModes/passthrough
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/07 11:58:08 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=gpt-6-astra stream=true
+2026/12/07 11:58:08 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=ac6664ea51b2
+=== RUN   TestAttributionAPIKeyProbeModes/codex_engine
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+--- PASS: TestAttributionAPIKeyProbeModes (0.08s)
+    --- PASS: TestAttributionAPIKeyProbeModes/generic (0.06s)
+    --- PASS: TestAttributionAPIKeyProbeModes/passthrough (0.01s)
+    --- PASS: TestAttributionAPIKeyProbeModes/codex_engine (0.01s)
+=== RUN   TestAttributionCodexEngineChecksAuthorizationBeforeSend
+--- PASS: TestAttributionCodexEngineChecksAuthorizationBeforeSend (0.00s)
+=== RUN   TestAttributionCodexEngineHTTPFailures
+=== RUN   TestAttributionCodexEngineHTTPFailures/Bad_Request
+=== RUN   TestAttributionCodexEngineHTTPFailures/Unauthorized
+=== RUN   TestAttributionCodexEngineHTTPFailures/Too_Many_Requests
+=== RUN   TestAttributionCodexEngineHTTPFailures/Service_Unavailable
+--- PASS: TestAttributionCodexEngineHTTPFailures (1.00s)
+    --- PASS: TestAttributionCodexEngineHTTPFailures/Bad_Request (0.00s)
+    --- PASS: TestAttributionCodexEngineHTTPFailures/Unauthorized (0.00s)
+    --- PASS: TestAttributionCodexEngineHTTPFailures/Too_Many_Requests (0.00s)
+    --- PASS: TestAttributionCodexEngineHTTPFailures/Service_Unavailable (1.00s)
+=== RUN   TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence
+=== RUN   TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/pelican
+2026/12/07 11:58:09 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=faf30365da14
+2026/12/07 11:58:10 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=eeadd9996a69
+=== RUN   TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/attribution
+2026/12/07 11:58:10 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=75ba0c58f3d7
+2026/12/07 11:58:11 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=c381d68c8679
+=== RUN   TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/authorization_changed
+2026/12/07 11:58:11 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=b8c72f57772d
+=== RUN   TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/configuration_changed
+2026/12/07 11:58:12 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=2bf9a1d509de
+--- PASS: TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence (4.03s)
+    --- PASS: TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/pelican (1.01s)
+    --- PASS: TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/attribution (1.00s)
+    --- PASS: TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/authorization_changed (1.01s)
+    --- PASS: TestCandyAndAttributionTransportRetryRecoveryAndAuthorizationFence/configuration_changed (1.00s)
+=== RUN   TestAccountTestFailureLogAttribution
+--- PASS: TestAccountTestFailureLogAttribution (0.01s)
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/ordinary_only
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/gift_only
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/both_wallets
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/entire_wallet_balances
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/gift_only_preserves_ordinary_debt
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/eight_decimal_places
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/ordinary_cannot_borrow_gift
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/gift_cannot_borrow_ordinary
+=== RUN   TestAdminService_UpdateUserBalance_SubtractWallets/both_insufficient_reports_ordinary_first
+--- PASS: TestAdminService_UpdateUserBalance_SubtractWallets (0.02s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/ordinary_only (0.01s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/gift_only (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/both_wallets (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/entire_wallet_balances (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/gift_only_preserves_ordinary_debt (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/eight_decimal_places (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/ordinary_cannot_borrow_gift (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/gift_cannot_borrow_ordinary (0.00s)
+    --- PASS: TestAdminService_UpdateUserBalance_SubtractWallets/both_insufficient_reports_ordinary_first (0.00s)
+=== RUN   TestAdminWithdrawQuota_RequiresValidIdempotencyKey
+=== PAUSE TestAdminWithdrawQuota_RequiresValidIdempotencyKey
+=== RUN   TestAttributionExpectedModelsConfiguration
+--- PASS: TestAttributionExpectedModelsConfiguration (0.01s)
+=== RUN   TestAttributionExpectedModelsBaseline
+--- PASS: TestAttributionExpectedModelsBaseline (0.00s)
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/503
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=7534a1621a2b
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/429
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=e3ddd89c0b2a
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/500
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=90068b9082e1
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/503
+2026/12/07 11:58:13 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=gpt-6-astra stream=true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=602c35a0cabb
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/429
+2026/12/07 11:58:13 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=gpt-6-astra stream=true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=cbd275137491
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/500
+2026/12/07 11:58:13 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=gpt-6-astra stream=true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=5de60c165c02
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/503
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/429
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/500
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/503
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/429
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/500
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/503
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=e2d8b2b39752
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/429
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=df32f5ca2f98
+=== RUN   TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/500
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=17267c8c171e
+--- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt (0.06s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/503 (0.01s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/429 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/generic/500 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/503 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/429 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/passthrough/500 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/503 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/429 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/chat/500 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/503 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/429 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/codex_engine/500 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/503 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/429 (0.00s)
+    --- PASS: TestAttributionProbeHTTPStatusAndRetryAfterSingleAttempt/oauth/500 (0.00s)
+=== RUN   TestAttributionCodexEngineDeployment503PreservesBusinessCooldown
+=== RUN   TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/JSON_maintenance/existing=false
+=== RUN   TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/JSON_maintenance/existing=true
+=== RUN   TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/SSE_capacity/existing=false
+=== RUN   TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/SSE_capacity/existing=true
+--- PASS: TestAttributionCodexEngineDeployment503PreservesBusinessCooldown (0.00s)
+    --- PASS: TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/JSON_maintenance/existing=false (0.00s)
+    --- PASS: TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/JSON_maintenance/existing=true (0.00s)
+    --- PASS: TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/SSE_capacity/existing=false (0.00s)
+    --- PASS: TestAttributionCodexEngineDeployment503PreservesBusinessCooldown/SSE_capacity/existing=true (0.00s)
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/response503
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/error503
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/nested_string503
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/response429
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/implicit_rate
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/prose503
+=== RUN   TestAttributionProbeSSEStatusPriorityAndLegacyPelican/fraction503
+--- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican (0.01s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/response503 (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/error503 (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/nested_string503 (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/response429 (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/implicit_rate (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/prose503 (0.00s)
+    --- PASS: TestAttributionProbeSSEStatusPriorityAndLegacyPelican/fraction503 (0.00s)
+=== RUN   TestAttributionProbeSSE503SurvivesGatewaySemanticFailover
+=== RUN   TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/generic
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=384081c5e33e
+=== RUN   TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/passthrough
+2026/12/07 11:58:13 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=gpt-6-astra stream=true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=d2a5525ccfd2
+=== RUN   TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/codex_engine
+--- PASS: TestAttributionProbeSSE503SurvivesGatewaySemanticFailover (0.01s)
+    --- PASS: TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/generic (0.01s)
+    --- PASS: TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/passthrough (0.00s)
+    --- PASS: TestAttributionProbeSSE503SurvivesGatewaySemanticFailover/codex_engine (0.00s)
+=== RUN   TestAttributionRetryStatusDoesNotTreatInferredCapacityAsExplicit503
+--- PASS: TestAttributionRetryStatusDoesNotTreatInferredCapacityAsExplicit503 (0.00s)
+=== RUN   TestAttributionProbeChatBridgeSSEStatus
+=== RUN   TestAttributionProbeChatBridgeSSEStatus/503
+=== RUN   TestAttributionProbeChatBridgeSSEStatus/429
+--- PASS: TestAttributionProbeChatBridgeSSEStatus (0.01s)
+    --- PASS: TestAttributionProbeChatBridgeSSEStatus/503 (0.00s)
+    --- PASS: TestAttributionProbeChatBridgeSSEStatus/429 (0.00s)
+=== RUN   TestAttributionRetryAfterProtocolValues
+=== RUN   TestAttributionRetryAfterProtocolValues/#00
+=== RUN   TestAttributionRetryAfterProtocolValues/0
+=== RUN   TestAttributionRetryAfterProtocolValues/2
+=== RUN   TestAttributionRetryAfterProtocolValues/_120_
+=== RUN   TestAttributionRetryAfterProtocolValues/301
+=== RUN   TestAttributionRetryAfterProtocolValues/99999999999999999999999999999
+=== RUN   TestAttributionRetryAfterProtocolValues/-1
+=== RUN   TestAttributionRetryAfterProtocolValues/+2
+=== RUN   TestAttributionRetryAfterProtocolValues/1.5
+=== RUN   TestAttributionRetryAfterProtocolValues/later
+=== RUN   TestAttributionRetryAfterProtocolValues/Wed,_14_Oct_2026_00:01:30_GMT
+=== RUN   TestAttributionRetryAfterProtocolValues/Wed,_14_Oct_2026_00:09:00_GMT
+=== RUN   TestAttributionRetryAfterProtocolValues/Tue,_13_Oct_2026_23:59:59_GMT
+--- PASS: TestAttributionRetryAfterProtocolValues (0.01s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/#00 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/0 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/2 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/_120_ (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/301 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/99999999999999999999999999999 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/-1 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/+2 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/1.5 (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/later (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/Wed,_14_Oct_2026_00:01:30_GMT (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/Wed,_14_Oct_2026_00:09:00_GMT (0.00s)
+    --- PASS: TestAttributionRetryAfterProtocolValues/Tue,_13_Oct_2026_23:59:59_GMT (0.00s)
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/operational
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=50cce27acddc
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/mapping
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=87619bf5df42
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/base_url
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=48afac359254
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/api_key
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=19b0d5bef6bc
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/engine_mode
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=bfb4a786aebc
+=== RUN   TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/auth_type
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=bbed2e3cebc8
+--- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes (0.02s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/operational (0.00s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/mapping (0.00s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/base_url (0.00s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/api_key (0.00s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/engine_mode (0.00s)
+    --- PASS: TestAttributionProbeMetadataChangesDoNotCancelButUpstreamIdentityDoes/auth_type (0.00s)
+=== RUN   TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend
+=== RUN   TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend/false
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=d73f451475f8
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=c568d3450d59
+=== RUN   TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend/true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=f91e5bc008c4
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=05f2fab4101f
+--- PASS: TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend (0.01s)
+    --- PASS: TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend/false (0.00s)
+    --- PASS: TestAttributionProbeAuthorizationSurvivesRetryAndFencesBeforeSend/true (0.00s)
+=== RUN   TestAttributionProbeAuthorizationPinsOwnerGenerationAndOSNotTokenRevision
+--- PASS: TestAttributionProbeAuthorizationPinsOwnerGenerationAndOSNotTokenRevision (0.00s)
+=== RUN   TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges
+=== RUN   TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/90m
+=== RUN   TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/24h
+=== RUN   TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/7d
+=== RUN   TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/30d
+--- PASS: TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges (0.01s)
+    --- PASS: TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/90m (0.00s)
+    --- PASS: TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/24h (0.00s)
+    --- PASS: TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/7d (0.00s)
+    --- PASS: TestChannelMonitorV2OverviewAttributionUsesCurrentClockForAllRanges/30d (0.00s)
+=== RUN   TestChannelMonitorV2OverviewAttributionProjectsAuthoritativeSummary
+--- PASS: TestChannelMonitorV2OverviewAttributionProjectsAuthoritativeSummary (0.00s)
+=== RUN   TestClineWalletRateLimitKeys
+--- PASS: TestClineWalletRateLimitKeys (0.00s)
+=== RUN   TestHandleUpstreamError_ClineCoolsDownWallet
+2026/12/07 11:58:13 INFO cline_limit account_id=10 scope=cline:pass model=cline-pass/glm-5.3 status_code=429 until=2026-12-07T17:58:13.367Z
+2026/12/07 11:58:13 INFO cline_limit account_id=1 scope=cline:pass model=cline-pass/glm-5.3 status_code=429 until=2026-12-07T13:58:13.000Z
+2026/12/07 11:58:13 INFO cline_limit account_id=11 scope=cline:pass model=cline-pass/glm-5.3 status_code=403 until=2026-12-07T12:58:13.372Z
+2026/12/07 11:58:13 INFO cline_limit account_id=12 scope=cline:credits model=deepseek/deepseek-v4-flash status_code=402 until=2026-12-07T12:18:13.373Z
+2026/12/07 11:58:13 INFO cline_limit account_id=13 scope=cline:credits model=deepseek/deepseek-v4-flash status_code=402 until=2026-12-07T12:18:13.374Z
+2026/12/07 11:58:13 INFO cline_limit account_id=14 scope=cline:credits model=deepseek/deepseek-v4-flash status_code=429 until=2026-12-07T12:58:13.374Z
+2026/12/07 11:58:13 INFO cline_limit account_id=15 scope=cline:credits model=deepseek/deepseek-v4-flash status_code=429 until=2026-12-07T12:58:13.375Z
+2026/12/07 11:58:13 INFO cline_limit account_id=16 scope=cline:pass model=cline-pass/glm-5.3 status_code=429 until=2026-12-07T12:58:13.376Z
+2026/12/07 11:58:13 INFO cline_limit account_id=17 scope=cline:pass model="" status_code=403 until=2026-12-07T12:58:13.376Z
+2026/12/07 11:58:13 INFO cline_limit account_id=18 scope=cline-free/kimi-k3 model=cline-free/kimi-k3 status_code=429 until=2026-12-07T15:18:13.377Z
+2026/12/07 11:58:13 WARN rate_limit_429_fallback_used account_id=30 platform=cline reason=no_reset_time using_default=5s
+--- PASS: TestHandleUpstreamError_ClineCoolsDownWallet (0.01s)
+=== RUN   TestClineUsageProbeCoolsDownExhaustedWallets
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=61 scope=cline:pass until=2026-12-10T11:58:13.000Z cleared=false
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=61 scope=cline:credits until=2026-12-07T12:18:13.382Z cleared=false
+--- PASS: TestClineUsageProbeCoolsDownExhaustedWallets (0.00s)
+=== RUN   TestClineUsageProbeClearsRecoveredWallets
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=63 scope=cline:pass until=2026-12-07T11:58:13.385Z cleared=true
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=63 scope=cline:credits until=2026-12-07T11:58:13.385Z cleared=true
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=63 scope=cline:pass until=2026-12-07T11:58:13.388Z cleared=true
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=63 scope=cline:credits until=2026-12-07T11:58:13.388Z cleared=true
+2026/12/07 11:58:13 INFO cline_wallet_limit account_id=63 scope=cline:pass until=2026-12-07T11:58:13.390Z cleared=true
+--- PASS: TestClineUsageProbeClearsRecoveredWallets (0.01s)
+=== RUN   TestAttributionDispatchStartsAllAccountsBeforeAnyComplete
+--- PASS: TestAttributionDispatchStartsAllAccountsBeforeAnyComplete (0.01s)
+=== RUN   TestManualAttributionBypassesLocalRateLimitsWithoutChangingAccount
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=9ccf7e2a110b
+--- PASS: TestManualAttributionBypassesLocalRateLimitsWithoutChangingAccount (0.00s)
+=== RUN   TestAttributionMaxConcurrentJobsBounds
+--- PASS: TestAttributionMaxConcurrentJobsBounds (0.00s)
+=== RUN   TestApplyUsageBillingSimpleModeDeduplicatesWithoutBalanceEffects
+--- PASS: TestApplyUsageBillingSimpleModeDeduplicatesWithoutBalanceEffects (0.01s)
+=== RUN   TestApplyUsageBillingSetsBalanceNotifyDeductionKey
+--- PASS: TestApplyUsageBillingSetsBalanceNotifyDeductionKey (0.00s)
+=== RUN   TestApplyUsageBillingSimpleModeRejectsLegacyFallback
+=== RUN   TestApplyUsageBillingSimpleModeRejectsLegacyFallback/repository
+=== RUN   TestApplyUsageBillingSimpleModeRejectsLegacyFallback/request_id
+=== RUN   TestApplyUsageBillingSimpleModeRejectsLegacyFallback/api_key
+--- PASS: TestApplyUsageBillingSimpleModeRejectsLegacyFallback (0.00s)
+    --- PASS: TestApplyUsageBillingSimpleModeRejectsLegacyFallback/repository (0.00s)
+    --- PASS: TestApplyUsageBillingSimpleModeRejectsLegacyFallback/request_id (0.00s)
+    --- PASS: TestApplyUsageBillingSimpleModeRejectsLegacyFallback/api_key (0.00s)
+=== RUN   TestUserTotalBalancesCombineOrdinaryAndGiftWallets
+--- PASS: TestUserTotalBalancesCombineOrdinaryAndGiftWallets (0.00s)
+=== RUN   TestNewIdempotencyCleanupService_UsesConfig
+--- PASS: TestNewIdempotencyCleanupService_UsesConfig (0.00s)
+=== RUN   TestIdempotencyCleanupService_CleanupOnce
+2026/12/07 11:58:13 [IdempotencyCleanup] cleaned expired records count=1
+--- PASS: TestIdempotencyCleanupService_CleanupOnce (0.00s)
+=== RUN   TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation
+=== RUN   TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation/client_cancellation
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/bulk scope=admin.bulk value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/bulk scope=admin.bulk value=0.939
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/bulk scope=admin.bulk value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=succeeded->replayed replayed=true
+=== RUN   TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation/execution_deadline
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/bulk scope=admin.bulk value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/bulk scope=admin.bulk value=10.441
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/bulk scope=admin.bulk value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=58ff98f8b6646ec65a999ba62261365a432cd3a29159f59dcb77ce6082aa6a14 state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation (0.02s)
+    --- PASS: TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation/client_cancellation (0.01s)
+    --- PASS: TestIdempotencyCoordinator_DetachedExecutionPersistsAfterCancellation/execution_deadline (0.01s)
+=== RUN   TestIdempotencyCoordinator_DetachedExecutionRenewsLongBatchLease
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/bulk scope=admin.bulk value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=cfbcc321eb8c773dac15da1034c0d6416b884a7aa20ac4de27015dc8b6e7da38 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/bulk scope=admin.bulk value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=cfbcc321eb8c773dac15da1034c0d6416b884a7aa20ac4de27015dc8b6e7da38 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=cfbcc321eb8c773dac15da1034c0d6416b884a7aa20ac4de27015dc8b6e7da38 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/bulk scope=admin.bulk value=107.138
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/bulk scope=admin.bulk value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bulk scope=admin.bulk key_hash=cfbcc321eb8c773dac15da1034c0d6416b884a7aa20ac4de27015dc8b6e7da38 state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_DetachedExecutionRenewsLongBatchLease (0.11s)
+=== RUN   TestIdempotencyCoordinator_DetachedExecutionDeadlineFailureRemainsRetryable
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/assign scope=admin.subscriptions.assign value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/assign scope=admin.subscriptions.assign key_hash=9ce13a17dda79bef1a9652abe74a85b328ead8d66bb942a13eb4c7e313e73e3e state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_retry_backoff_total endpoint=/assign scope=admin.subscriptions.assign value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/assign scope=admin.subscriptions.assign key_hash=9ce13a17dda79bef1a9652abe74a85b328ead8d66bb942a13eb4c7e313e73e3e state_transition=processing->failed_retryable replayed=false reason=EXECUTION_FAILED
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/assign scope=admin.subscriptions.assign value=13.081
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/assign scope=admin.subscriptions.assign value=1 mode=reclaim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/assign scope=admin.subscriptions.assign key_hash=9ce13a17dda79bef1a9652abe74a85b328ead8d66bb942a13eb4c7e313e73e3e state_transition=failed_retryable->processing replayed=false claim_mode=reclaim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/assign scope=admin.subscriptions.assign key_hash=9ce13a17dda79bef1a9652abe74a85b328ead8d66bb942a13eb4c7e313e73e3e state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/assign scope=admin.subscriptions.assign value=1.320
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/assign scope=admin.subscriptions.assign value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/assign scope=admin.subscriptions.assign key_hash=9ce13a17dda79bef1a9652abe74a85b328ead8d66bb942a13eb4c7e313e73e3e state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_DetachedExecutionDeadlineFailureRemainsRetryable (0.02s)
+=== RUN   TestIdempotencyCoordinator_RequireKey
+--- PASS: TestIdempotencyCoordinator_RequireKey (0.00s)
+=== RUN   TestIdempotencyCoordinator_ReplaySucceededResult
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test scope=test.scope value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=ba225b9895eafb5ed01ea5320527c9d986b70b8fc754ee8e7693cb81b760d156 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=ba225b9895eafb5ed01ea5320527c9d986b70b8fc754ee8e7693cb81b760d156 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test scope=test.scope value=0.493
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/test scope=test.scope value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=ba225b9895eafb5ed01ea5320527c9d986b70b8fc754ee8e7693cb81b760d156 state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_ReplaySucceededResult (0.00s)
+=== RUN   TestIdempotencyCoordinator_ReclaimExpiredSucceededRecord
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test/expired scope=test.scope.expired value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/expired scope=test.scope.expired key_hash=6671acb4b426f221ae99e78ac6116c037ce35e8b7aee15b7e5db959b62ee8c7c state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/expired scope=test.scope.expired key_hash=6671acb4b426f221ae99e78ac6116c037ce35e8b7aee15b7e5db959b62ee8c7c state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test/expired scope=test.scope.expired value=0.408
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test/expired scope=test.scope.expired value=1 mode=expired_reclaim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/expired scope=test.scope.expired key_hash=6671acb4b426f221ae99e78ac6116c037ce35e8b7aee15b7e5db959b62ee8c7c state_transition=succeeded->processing replayed=false claim_mode=expired_reclaim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/expired scope=test.scope.expired key_hash=6671acb4b426f221ae99e78ac6116c037ce35e8b7aee15b7e5db959b62ee8c7c state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test/expired scope=test.scope.expired value=0.472
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/test/expired scope=test.scope.expired value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/expired scope=test.scope.expired key_hash=6671acb4b426f221ae99e78ac6116c037ce35e8b7aee15b7e5db959b62ee8c7c state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_ReclaimExpiredSucceededRecord (0.01s)
+=== RUN   TestIdempotencyCoordinator_SameKeyDifferentPayloadConflict
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test scope=test.scope value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=34335cf42e144aaf93d08c252d445437f6e7e1f30fd05c8e8c663029d041b87a state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=34335cf42e144aaf93d08c252d445437f6e7e1f30fd05c8e8c663029d041b87a state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test scope=test.scope value=0.783
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test scope=test.scope value=1 reason=fingerprint_mismatch
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=34335cf42e144aaf93d08c252d445437f6e7e1f30fd05c8e8c663029d041b87a state_transition=existing->fingerprint_mismatch replayed=false
+--- PASS: TestIdempotencyCoordinator_SameKeyDifferentPayloadConflict (0.00s)
+=== RUN   TestIdempotencyCoordinator_BackoffAfterRetryableFailure
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test scope=test.scope value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=05a28dfea5f90feb060b3a1307ec116a6d5d2d53d44e4d8129a1b0eced6d239a state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_retry_backoff_total endpoint=/test scope=test.scope value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=05a28dfea5f90feb060b3a1307ec116a6d5d2d53d44e4d8129a1b0eced6d239a state_transition=processing->failed_retryable replayed=false reason=UPSTREAM_ERROR
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test scope=test.scope value=0.801
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test scope=test.scope value=1 reason=retry_backoff
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_retry_backoff_total endpoint=/test scope=test.scope value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test scope=test.scope key_hash=05a28dfea5f90feb060b3a1307ec116a6d5d2d53d44e4d8129a1b0eced6d239a state_transition=failed_retryable->retry_backoff_conflict replayed=false
+--- PASS: TestIdempotencyCoordinator_BackoffAfterRetryableFailure (0.00s)
+=== RUN   TestIdempotencyCoordinator_ConcurrentSameKeySingleSideEffect
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/test/concurrent scope=test.scope.concurrent value=1 reason=in_progress
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->conflict replayed=false
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/test/concurrent scope=test.scope.concurrent value=81.273
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_replay_total endpoint=/test/concurrent scope=test.scope.concurrent value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/concurrent scope=test.scope.concurrent key_hash=247046bed02c64bd1cf1a15cd1534bb397c6f89c4727c7dcb58832b31c85b601 state_transition=succeeded->replayed replayed=true
+--- PASS: TestIdempotencyCoordinator_ConcurrentSameKeySingleSideEffect (0.08s)
+=== RUN   TestIdempotencyCoordinator_StoreUnavailableMetrics
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/test/unavailable scope=test.scope.unavailable value=1 strategy=create_processing_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/test/unavailable scope=test.scope.unavailable key_hash=09bb47076ebeda84508e1175b83f28fad006e066b77e9e1549c18cf19c42c3d7 state_transition=unknown->store_unavailable replayed=false operation=create_processing
+--- PASS: TestIdempotencyCoordinator_StoreUnavailableMetrics (0.00s)
+=== RUN   TestIdempotencyCoordinator_TruncatedStoredResponseRemainsUTF8
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/api/v1/accounts/import/codex-session scope=test.scope.truncate_utf8 value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/api/v1/accounts/import/codex-session scope=test.scope.truncate_utf8 key_hash=a8e91084862510bbbfca53b93ab49e9d33e46965d7a7c610d3b9cf9a1a98e4cd state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/api/v1/accounts/import/codex-session scope=test.scope.truncate_utf8 key_hash=a8e91084862510bbbfca53b93ab49e9d33e46965d7a7c610d3b9cf9a1a98e4cd state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/api/v1/accounts/import/codex-session scope=test.scope.truncate_utf8 value=2.288
+--- PASS: TestIdempotencyCoordinator_TruncatedStoredResponseRemainsUTF8 (0.01s)
+=== RUN   TestDefaultIdempotencyCoordinatorAndTTLs
+--- PASS: TestDefaultIdempotencyCoordinatorAndTTLs (0.00s)
+=== RUN   TestNormalizeIdempotencyKeyAndFingerprint
+--- PASS: TestNormalizeIdempotencyKeyAndFingerprint (0.00s)
+=== RUN   TestIdempotencyCoordinator_ExecuteNilExecutorAndNoKeyPassThrough
+--- PASS: TestIdempotencyCoordinator_ExecuteNilExecutorAndNoKeyPassThrough (0.00s)
+=== RUN   TestIdempotencyCoordinator_RepoNilScopeRequiredAndRecordIDMissing
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=- scope=scope value=1 strategy=repo_nil
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=- scope=scope-no-id value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=- scope=scope-no-id key_hash=2f5052c9fd15b19a18c584d01363568198613f0c34e84409ef7938709a159ec2 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=- scope=scope-no-id value=1 strategy=record_id_missing
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=- scope=scope-no-id key_hash=2f5052c9fd15b19a18c584d01363568198613f0c34e84409ef7938709a159ec2 state_transition=processing->store_unavailable replayed=false operation=record_id_missing
+--- PASS: TestIdempotencyCoordinator_RepoNilScopeRequiredAndRecordIDMissing (0.00s)
+=== RUN   TestIdempotencyCoordinator_ConflictBranchesAndDecodeError
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/x scope=scope value=1 strategy=decode_stored_response_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/x scope=scope key_hash=8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a state_transition=succeeded->store_unavailable replayed=false operation=decode_stored_response
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/x scope=scope value=1 reason=unexpected_status
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/x scope=scope key_hash=8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a state_transition=existing->conflict replayed=false status=unknown
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/x scope=scope value=1 strategy=try_reclaim_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/x scope=scope key_hash=8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a state_transition=failed_retryable->store_unavailable replayed=false operation=try_reclaim
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/x scope=scope value=1 reason=reclaim_race
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/x scope=scope key_hash=8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a state_transition=failed_retryable->conflict replayed=false conflict=reclaim_race
+--- PASS: TestIdempotencyCoordinator_ConflictBranchesAndDecodeError (0.00s)
+=== RUN   TestIdempotencyCoordinator_MarkAndMarshalBranches
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/ok scope=scope-success value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/ok scope=scope-success key_hash=6ab9f1eb8f7d3388f4f9d586f66e99fd54080df2c446f0e58668b09c08a16dd0 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/ok scope=scope-success value=1 strategy=mark_succeeded_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/ok scope=scope-success key_hash=6ab9f1eb8f7d3388f4f9d586f66e99fd54080df2c446f0e58668b09c08a16dd0 state_transition=processing->store_unavailable replayed=false operation=mark_succeeded
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/ok scope=scope-success value=1.762
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/bad scope=scope-marshal value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bad scope=scope-marshal key_hash=015f7e6bc5aeaf483724089e9252cc13b50951a6b69412522765cff4d780306e state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/bad scope=scope-marshal value=1 strategy=marshal_response_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/bad scope=scope-marshal key_hash=015f7e6bc5aeaf483724089e9252cc13b50951a6b69412522765cff4d780306e state_transition=processing->store_unavailable replayed=false operation=marshal_response
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/bad scope=scope-marshal value=5.017
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_claim_total endpoint=/fail scope=scope-fail value=1 mode=new_claim
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/fail scope=scope-fail key_hash=2f5052c9fd15b19a18c584d01363568198613f0c34e84409ef7938709a159ec2 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_retry_backoff_total endpoint=/fail scope=scope-fail value=1
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/fail scope=scope-fail key_hash=2f5052c9fd15b19a18c584d01363568198613f0c34e84409ef7938709a159ec2 state_transition=processing->failed_retryable replayed=false reason=EXECUTION_FAILED
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_store_unavailable_total endpoint=/fail scope=scope-fail value=1 strategy=mark_failed_retryable_error
+2026/12/07 11:58:13 [IdempotencyAudit] endpoint=/fail scope=scope-fail key_hash=2f5052c9fd15b19a18c584d01363568198613f0c34e84409ef7938709a159ec2 state_transition=processing->store_unavailable replayed=false operation=mark_failed_retryable
+2026/12/07 11:58:13 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/fail scope=scope-fail value=2.144
+--- PASS: TestIdempotencyCoordinator_MarkAndMarshalBranches (0.01s)
+=== RUN   TestIdempotencyCoordinator_HelperBranches
+--- PASS: TestIdempotencyCoordinator_HelperBranches (0.00s)
+=== RUN   TestAttributionDetectorConfigVerification
+--- PASS: TestAttributionDetectorConfigVerification (0.01s)
+=== RUN   TestAttributionDetectorProtocolErrors
+=== RUN   TestAttributionDetectorProtocolErrors/legacy
+=== RUN   TestAttributionDetectorProtocolErrors/wrong_provider
+=== RUN   TestAttributionDetectorProtocolErrors/wrong_version_header
+=== RUN   TestAttributionDetectorProtocolErrors/null_confidence
+=== RUN   TestAttributionDetectorProtocolErrors/null_candidate
+=== RUN   TestAttributionDetectorProtocolErrors/uncalibrated
+--- PASS: TestAttributionDetectorProtocolErrors (0.02s)
+    --- PASS: TestAttributionDetectorProtocolErrors/legacy (0.00s)
+    --- PASS: TestAttributionDetectorProtocolErrors/wrong_provider (0.00s)
+    --- PASS: TestAttributionDetectorProtocolErrors/wrong_version_header (0.00s)
+    --- PASS: TestAttributionDetectorProtocolErrors/null_confidence (0.00s)
+    --- PASS: TestAttributionDetectorProtocolErrors/null_candidate (0.00s)
+    --- PASS: TestAttributionDetectorProtocolErrors/uncalibrated (0.00s)
+=== RUN   TestAttributionDetectorAlgorithmCompatibility
+=== RUN   TestAttributionDetectorAlgorithmCompatibility/shared-detector-v1
+=== RUN   TestAttributionDetectorAlgorithmCompatibility/shared-detector-v2
+=== RUN   TestAttributionDetectorAlgorithmCompatibility/shared-detector-v3
+=== RUN   TestAttributionDetectorAlgorithmCompatibility/shared-ranker-partial-v1
+--- PASS: TestAttributionDetectorAlgorithmCompatibility (0.01s)
+    --- PASS: TestAttributionDetectorAlgorithmCompatibility/shared-detector-v1 (0.00s)
+    --- PASS: TestAttributionDetectorAlgorithmCompatibility/shared-detector-v2 (0.00s)
+    --- PASS: TestAttributionDetectorAlgorithmCompatibility/shared-detector-v3 (0.00s)
+    --- PASS: TestAttributionDetectorAlgorithmCompatibility/shared-ranker-partial-v1 (0.00s)
+=== RUN   TestAttributionActionsNormalizeAndRoundTrip
+--- PASS: TestAttributionActionsNormalizeAndRoundTrip (0.00s)
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"same":"a","same":"b"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"same":"a","_same_":"b"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"a*b":"target"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"a**":"target"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":"target*"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":""}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":null}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"":"target"}}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":[]}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_group_ids":[]}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_group_ids":[1,1]}
+=== RUN   TestAttributionActionsRejectInvalidMappingsAndGroups/{"low_group_ids":[0]}
+--- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups (0.01s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"same":"a","same":"b"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"same":"a","_same_":"b"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"a*b":"target"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"a**":"target"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":"target*"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":""}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"alias":null}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":{"":"target"}} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_model_mapping":[]} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_group_ids":[]} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"high_group_ids":[1,1]} (0.00s)
+    --- PASS: TestAttributionActionsRejectInvalidMappingsAndGroups/{"low_group_ids":[0]} (0.00s)
+=== RUN   TestAttributionActionsPolicyBaselineCompatibility
+--- PASS: TestAttributionActionsPolicyBaselineCompatibility (0.00s)
+=== RUN   TestAttributionActionModelMappingReplacesOrPreserves
+--- PASS: TestAttributionActionModelMappingReplacesOrPreserves (0.00s)
+=== RUN   TestAttributionCancelReleasesCapacityOnlyAfterDrain
+--- PASS: TestAttributionCancelReleasesCapacityOnlyAfterDrain (0.01s)
+=== RUN   TestAttributionDaybreakFreezesPreferencesForEveryTaskSource
+=== RUN   TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/manual
+=== RUN   TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/scheduled
+=== RUN   TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/initial
+--- PASS: TestAttributionDaybreakFreezesPreferencesForEveryTaskSource (0.00s)
+    --- PASS: TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/manual (0.00s)
+    --- PASS: TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/scheduled (0.00s)
+    --- PASS: TestAttributionDaybreakFreezesPreferencesForEveryTaskSource/initial (0.00s)
+=== RUN   TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior
+=== RUN   TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/0
+=== RUN   TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/1
+=== RUN   TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/2
+--- PASS: TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior (0.01s)
+    --- PASS: TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/0 (0.00s)
+    --- PASS: TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/1 (0.00s)
+    --- PASS: TestAttributionDaybreakLegacyTaskKeepsOriginalProbeBehavior/2 (0.00s)
+=== RUN   TestAttributionDaybreakMissingSnapshotStopsBeforeInference
+--- PASS: TestAttributionDaybreakMissingSnapshotStopsBeforeInference (0.00s)
+=== RUN   TestAttributionDaybreak503RestoresOnlySuccessfulEvidence
+--- PASS: TestAttributionDaybreak503RestoresOnlySuccessfulEvidence (0.00s)
+=== RUN   TestAttributionDaybreakMixedSuccessfulConditionsStillAnalyze
+--- PASS: TestAttributionDaybreakMixedSuccessfulConditionsStillAnalyze (0.00s)
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/blue
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/red
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/none
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/mixed
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/unknown_value
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/missing_evidence
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/nil_evidence
+=== RUN   TestAttributionDaybreakConditionRequiresCompleteActualEvidence/unfinished
+--- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/blue (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/red (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/none (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/mixed (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/unknown_value (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/missing_evidence (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/nil_evidence (0.00s)
+    --- PASS: TestAttributionDaybreakConditionRequiresCompleteActualEvidence/unfinished (0.00s)
+=== RUN   TestAttributionDaybreakResultBaselineSeparatesExecutionConditions
+--- PASS: TestAttributionDaybreakResultBaselineSeparatesExecutionConditions (0.00s)
+=== RUN   TestAttributionExcludedGroupsConfig
+--- PASS: TestAttributionExcludedGroupsConfig (0.00s)
+=== RUN   TestAttributionExcludedGroupsRejectInvalidIDs
+=== RUN   TestAttributionExcludedGroupsRejectInvalidIDs/zero
+=== RUN   TestAttributionExcludedGroupsRejectInvalidIDs/negative
+=== RUN   TestAttributionExcludedGroupsRejectInvalidIDs/duplicate
+=== RUN   TestAttributionExcludedGroupsRejectInvalidIDs/too_many
+--- PASS: TestAttributionExcludedGroupsRejectInvalidIDs (0.00s)
+    --- PASS: TestAttributionExcludedGroupsRejectInvalidIDs/zero (0.00s)
+    --- PASS: TestAttributionExcludedGroupsRejectInvalidIDs/negative (0.00s)
+    --- PASS: TestAttributionExcludedGroupsRejectInvalidIDs/duplicate (0.00s)
+    --- PASS: TestAttributionExcludedGroupsRejectInvalidIDs/too_many (0.00s)
+=== RUN   TestAttributionExcludedGroupsMatchAnyMembership
+--- PASS: TestAttributionExcludedGroupsMatchAnyMembership (0.00s)
+=== RUN   TestAttributionExcludedSnapshotRoundTrip
+--- PASS: TestAttributionExcludedSnapshotRoundTrip (0.00s)
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/manual/missing=false
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/manual/missing=true
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/scheduled/missing=false
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/scheduled/missing=true
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/initial/missing=false
+=== RUN   TestAttributionLiveDetectorWithoutConfigResave/initial/missing=true
+--- PASS: TestAttributionLiveDetectorWithoutConfigResave (0.01s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/manual/missing=false (0.00s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/manual/missing=true (0.00s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/scheduled/missing=false (0.00s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/scheduled/missing=true (0.00s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/initial/missing=false (0.00s)
+    --- PASS: TestAttributionLiveDetectorWithoutConfigResave/initial/missing=true (0.00s)
+=== RUN   TestAttributionLiveDetectorResumeUsesFrozenIdentity
+=== RUN   TestAttributionLiveDetectorResumeUsesFrozenIdentity/same_version
+=== RUN   TestAttributionLiveDetectorResumeUsesFrozenIdentity/upgraded_during_wait
+--- PASS: TestAttributionLiveDetectorResumeUsesFrozenIdentity (0.00s)
+    --- PASS: TestAttributionLiveDetectorResumeUsesFrozenIdentity/same_version (0.00s)
+    --- PASS: TestAttributionLiveDetectorResumeUsesFrozenIdentity/upgraded_during_wait (0.00s)
+=== RUN   TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint
+=== RUN   TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/completed_probe
+=== RUN   TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/retried_probe
+=== RUN   TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/charged_probe
+--- PASS: TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint (0.00s)
+    --- PASS: TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/completed_probe (0.00s)
+    --- PASS: TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/retried_probe (0.00s)
+    --- PASS: TestAttributionLiveDetectorRejectsMissingRecoveryCheckpoint/charged_probe (0.00s)
+=== RUN   TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing
+=== RUN   TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing/gpt-6.1-sol
+=== RUN   TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing/gpt-6-astra/6.1-sol
+--- PASS: TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing (0.00s)
+    --- PASS: TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing/gpt-6.1-sol (0.00s)
+    --- PASS: TestAttributionLiveDetectorRejectsDisplayAliasesBeforeProbing/gpt-6-astra/6.1-sol (0.00s)
+=== RUN   TestAttributionSaveConfigAdoptsLiveDetectorWithoutPriorCheck
+--- PASS: TestAttributionSaveConfigAdoptsLiveDetectorWithoutPriorCheck (0.00s)
+=== RUN   TestAttributionManualResultWritebackPermission
+=== RUN   TestAttributionManualResultWritebackPermission/generic/missing_preference
+=== RUN   TestAttributionManualResultWritebackPermission/generic/disabled
+=== RUN   TestAttributionManualResultWritebackPermission/generic/enabled_later
+=== RUN   TestAttributionManualResultWritebackPermission/generic/disabled_later
+=== RUN   TestAttributionManualResultWritebackPermission/generic/invalid_preference
+=== RUN   TestAttributionManualResultWritebackPermission/generic/legacy_enabled
+=== RUN   TestAttributionManualResultWritebackPermission/generic/enabled
+=== RUN   TestAttributionManualResultWritebackPermission/generic/scheduled
+=== RUN   TestAttributionManualResultWritebackPermission/generic/initial
+=== RUN   TestAttributionManualResultWritebackPermission/generic/oauth
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/missing_preference
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/disabled
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/enabled_later
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/disabled_later
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/invalid_preference
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/legacy_enabled
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/enabled
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/scheduled
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/initial
+=== RUN   TestAttributionManualResultWritebackPermission/codex_engine/oauth
+--- PASS: TestAttributionManualResultWritebackPermission (0.02s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/missing_preference (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/disabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/enabled_later (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/disabled_later (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/invalid_preference (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/legacy_enabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/enabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/scheduled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/initial (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/generic/oauth (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/missing_preference (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/disabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/enabled_later (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/disabled_later (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/invalid_preference (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/legacy_enabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/enabled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/scheduled (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/initial (0.00s)
+    --- PASS: TestAttributionManualResultWritebackPermission/codex_engine/oauth (0.00s)
+=== RUN   TestAttributionModelNamesWithSpaces
+--- PASS: TestAttributionModelNamesWithSpaces (0.00s)
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6_*
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#01
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#02
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6\x00Cyber
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#03
+=== RUN   TestAttributionModelNamesRejectNonConcreteIDs/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--- PASS: TestAttributionModelNamesRejectNonConcreteIDs (0.01s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6_* (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#01 (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#02 (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6\x00Cyber (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/5.6_Cyber#03 (0.00s)
+    --- PASS: TestAttributionModelNamesRejectNonConcreteIDs/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (0.00s)
+=== RUN   TestAttributionProbeSendsModelWithSpacesUnchanged
+=== RUN   TestAttributionProbeSendsModelWithSpacesUnchanged/generic
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=4266cc90c243
+=== RUN   TestAttributionProbeSendsModelWithSpacesUnchanged/passthrough
+2026/12/07 11:58:13 [OpenAI 自动透传] 命中自动透传分支: account=5107 name=responses-compatible type=apikey model=5.6 Cyber stream=true
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=ff94bd3fdf95
+=== RUN   TestAttributionProbeSendsModelWithSpacesUnchanged/codex_engine
+=== RUN   TestAttributionProbeSendsModelWithSpacesUnchanged/oauth
+2026/12/07 11:58:13 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=57ebfe98a8c2
+--- PASS: TestAttributionProbeSendsModelWithSpacesUnchanged (0.01s)
+    --- PASS: TestAttributionProbeSendsModelWithSpacesUnchanged/generic (0.00s)
+    --- PASS: TestAttributionProbeSendsModelWithSpacesUnchanged/passthrough (0.00s)
+    --- PASS: TestAttributionProbeSendsModelWithSpacesUnchanged/codex_engine (0.00s)
+    --- PASS: TestAttributionProbeSendsModelWithSpacesUnchanged/oauth (0.00s)
+=== RUN   TestAttributionProbeCatalogPreservesSpaces
+--- PASS: TestAttributionProbeCatalogPreservesSpaces (0.00s)
+=== RUN   TestAttributionParallelOverlapAndOrderedEvidence
+--- PASS: TestAttributionParallelOverlapAndOrderedEvidence (0.01s)
+=== RUN   TestAttributionParallelInitialAuthorizationMismatchDrainsPeers
+--- PASS: TestAttributionParallelInitialAuthorizationMismatchDrainsPeers (0.00s)
+=== RUN   TestAttributionParallelEarly503PreservesLaterSuccesses
+--- PASS: TestAttributionParallelEarly503PreservesLaterSuccesses (0.00s)
+=== RUN   TestAttributionParallel429DrainsPeersBeforeFinish
+--- PASS: TestAttributionParallel429DrainsPeersBeforeFinish (0.00s)
+=== RUN   TestAttributionParallelDistinct503DueTimes
+--- PASS: TestAttributionParallelDistinct503DueTimes (0.00s)
+=== RUN   TestAttributionParallelOrdinaryRetriesHaveIndependentLimitsAndSharedBudget
+--- PASS: TestAttributionParallelOrdinaryRetriesHaveIndependentLimitsAndSharedBudget (0.00s)
+=== RUN   TestAttributionParallelCancellationAndPanicDrainWorkers
+=== RUN   TestAttributionParallelCancellationAndPanicDrainWorkers/cancel
+=== RUN   TestAttributionParallelCancellationAndPanicDrainWorkers/panic
+=== RUN   TestAttributionParallelCancellationAndPanicDrainWorkers/checkpoint_panic
+--- PASS: TestAttributionParallelCancellationAndPanicDrainWorkers (0.00s)
+    --- PASS: TestAttributionParallelCancellationAndPanicDrainWorkers/cancel (0.00s)
+    --- PASS: TestAttributionParallelCancellationAndPanicDrainWorkers/panic (0.00s)
+    --- PASS: TestAttributionParallelCancellationAndPanicDrainWorkers/checkpoint_panic (0.00s)
+=== RUN   TestAttributionParallelLegacyCheckpointConversion
+--- PASS: TestAttributionParallelLegacyCheckpointConversion (0.00s)
+=== RUN   TestAttributionProbeModelsUseTargetsAndRawCatalog
+--- PASS: TestAttributionProbeModelsUseTargetsAndRawCatalog (0.00s)
+=== RUN   TestAttributionProbeModelsFailuresAndCoverage
+--- PASS: TestAttributionProbeModelsFailuresAndCoverage (0.00s)
+=== RUN   TestAttributionProbeModelsValidationAndBoundedConcurrency
+--- PASS: TestAttributionProbeModelsValidationAndBoundedConcurrency (0.02s)
+=== RUN   TestAttributionConstructorWiresCommittedAccountRefresh
+--- PASS: TestAttributionConstructorWiresCommittedAccountRefresh (0.00s)
+=== RUN   TestAttributionResultModeBaselineAndLegacy
+--- PASS: TestAttributionResultModeBaselineAndLegacy (0.00s)
+=== RUN   TestAttributionScheduleModeAllowsPausedAutomaticAccounts
+--- PASS: TestAttributionScheduleModeAllowsPausedAutomaticAccounts (0.00s)
+=== RUN   TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes
+=== RUN   TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/manual
+=== RUN   TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/scheduled
+=== RUN   TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/initial
+--- PASS: TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes (0.01s)
+    --- PASS: TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/manual (0.00s)
+    --- PASS: TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/scheduled (0.01s)
+    --- PASS: TestAttributionRetry503ResumesFrozenThirdProbePastTenMinutes/initial (0.00s)
+=== RUN   TestAttributionRetryOrdinaryFailuresKeepLimitAndBudgetAcross503
+--- PASS: TestAttributionRetryOrdinaryFailuresKeepLimitAndBudgetAcross503 (0.00s)
+=== RUN   TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal
+=== RUN   TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/HTTP_429
+=== RUN   TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/SSE_explicit_429
+=== RUN   TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/legacy_rate_code
+--- PASS: TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal (0.00s)
+    --- PASS: TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/HTTP_429 (0.00s)
+    --- PASS: TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/SSE_explicit_429 (0.00s)
+    --- PASS: TestAttributionRetry429AndUnclassifiedLimitsRemainTerminal/legacy_rate_code (0.00s)
+=== RUN   TestAttributionRetryBudgetExhaustedDoesNotProbe
+--- PASS: TestAttributionRetryBudgetExhaustedDoesNotProbe (0.00s)
+=== RUN   TestAttributionRetryLostCheckpointClaimNeverFinishes
+=== RUN   TestAttributionRetryLostCheckpointClaimNeverFinishes/initial_checkpoint
+=== RUN   TestAttributionRetryLostCheckpointClaimNeverFinishes/success_checkpoint
+=== RUN   TestAttributionRetryLostCheckpointClaimNeverFinishes/retry_checkpoint
+--- PASS: TestAttributionRetryLostCheckpointClaimNeverFinishes (0.00s)
+    --- PASS: TestAttributionRetryLostCheckpointClaimNeverFinishes/initial_checkpoint (0.00s)
+    --- PASS: TestAttributionRetryLostCheckpointClaimNeverFinishes/success_checkpoint (0.00s)
+    --- PASS: TestAttributionRetryLostCheckpointClaimNeverFinishes/retry_checkpoint (0.00s)
+=== RUN   TestAttributionRetryCancelledWaitCannotResume
+--- PASS: TestAttributionRetryCancelledWaitCannotResume (0.00s)
+=== RUN   TestAttributionRetryCancellationDuringProbeRejectsLateSuccess
+--- PASS: TestAttributionRetryCancellationDuringProbeRejectsLateSuccess (0.00s)
+=== RUN   TestAttributionRetryOrdinaryWaitConsumesRemainingBudget
+--- PASS: TestAttributionRetryOrdinaryWaitConsumesRemainingBudget (0.00s)
+=== RUN   TestAttributionRetry503LongerThanRemainingOrdinaryBudgetStillWaits
+--- PASS: TestAttributionRetry503LongerThanRemainingOrdinaryBudgetStillWaits (0.00s)
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter/initial
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter/second
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter/exponential_cap
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter/retry_after_minimum
+=== RUN   TestAttributionRetry503BackoffAndRetryAfter/retry_after_cap
+--- PASS: TestAttributionRetry503BackoffAndRetryAfter (0.00s)
+    --- PASS: TestAttributionRetry503BackoffAndRetryAfter/initial (0.00s)
+    --- PASS: TestAttributionRetry503BackoffAndRetryAfter/second (0.00s)
+    --- PASS: TestAttributionRetry503BackoffAndRetryAfter/exponential_cap (0.00s)
+    --- PASS: TestAttributionRetry503BackoffAndRetryAfter/retry_after_minimum (0.00s)
+    --- PASS: TestAttributionRetry503BackoffAndRetryAfter/retry_after_cap (0.00s)
+=== RUN   TestAttributionRetryDoesNotInfer503FromErrorText
+--- PASS: TestAttributionRetryDoesNotInfer503FromErrorText (0.00s)
+=== RUN   TestAttributionRetryRestoresAuthorizationFence
+--- PASS: TestAttributionRetryRestoresAuthorizationFence (0.00s)
+=== RUN   TestAttributionRetryRejectsChangedAuthorizationBeforeDeferring
+--- PASS: TestAttributionRetryRejectsChangedAuthorizationBeforeDeferring (0.00s)
+=== RUN   TestAttributionConfigSelectionAndMapping
+--- PASS: TestAttributionConfigSelectionAndMapping (0.00s)
+=== RUN   TestAttributionNewAccountConfig
+--- PASS: TestAttributionNewAccountConfig (0.00s)
+=== RUN   TestAttributionGlobalGroupPriority
+--- PASS: TestAttributionGlobalGroupPriority (0.00s)
+=== RUN   TestAttributionSkipConditions
+=== RUN   TestAttributionSkipConditions/active
+=== RUN   TestAttributionSkipConditions/rate_limited
+=== RUN   TestAttributionSkipConditions/rate_limit_expired
+=== RUN   TestAttributionSkipConditions/platform
+=== RUN   TestAttributionSkipConditions/type
+=== RUN   TestAttributionSkipConditions/shadow
+=== RUN   TestAttributionSkipConditions/passthrough
+=== RUN   TestAttributionSkipConditions/inactive
+=== RUN   TestAttributionSkipConditions/unscheduled
+=== RUN   TestAttributionSkipConditions/expired
+--- PASS: TestAttributionSkipConditions (0.01s)
+    --- PASS: TestAttributionSkipConditions/active (0.00s)
+    --- PASS: TestAttributionSkipConditions/rate_limited (0.00s)
+    --- PASS: TestAttributionSkipConditions/rate_limit_expired (0.00s)
+    --- PASS: TestAttributionSkipConditions/platform (0.00s)
+    --- PASS: TestAttributionSkipConditions/type (0.00s)
+    --- PASS: TestAttributionSkipConditions/shadow (0.00s)
+    --- PASS: TestAttributionSkipConditions/passthrough (0.00s)
+    --- PASS: TestAttributionSkipConditions/inactive (0.00s)
+    --- PASS: TestAttributionSkipConditions/unscheduled (0.00s)
+    --- PASS: TestAttributionSkipConditions/expired (0.00s)
+=== RUN   TestAttributionAPIKeyManualEligibility
+=== RUN   TestAttributionAPIKeyManualEligibility/generic
+=== RUN   TestAttributionAPIKeyManualEligibility/passthrough
+=== RUN   TestAttributionAPIKeyManualEligibility/engine
+=== RUN   TestAttributionAPIKeyManualEligibility/rate_limited
+=== RUN   TestAttributionAPIKeyManualEligibility/shadow
+=== RUN   TestAttributionAPIKeyManualEligibility/inactive
+=== RUN   TestAttributionAPIKeyManualEligibility/unscheduled
+=== RUN   TestAttributionAPIKeyManualEligibility/expired
+=== RUN   TestAttributionAPIKeyManualEligibility/other_platform
+--- PASS: TestAttributionAPIKeyManualEligibility (0.01s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/generic (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/passthrough (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/engine (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/rate_limited (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/shadow (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/inactive (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/unscheduled (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/expired (0.00s)
+    --- PASS: TestAttributionAPIKeyManualEligibility/other_platform (0.00s)
+=== RUN   TestAttributionCodexEngineScheduledEligibility
+=== RUN   TestAttributionCodexEngineScheduledEligibility/active
+=== RUN   TestAttributionCodexEngineScheduledEligibility/automatic_disabled
+=== RUN   TestAttributionCodexEngineScheduledEligibility/automatic_missing
+=== RUN   TestAttributionCodexEngineScheduledEligibility/legacy_passthrough_ignored
+=== RUN   TestAttributionCodexEngineScheduledEligibility/legacy_oauth_passthrough_ignored
+=== RUN   TestAttributionCodexEngineScheduledEligibility/rate_limited
+=== RUN   TestAttributionCodexEngineScheduledEligibility/expired_rate_limit
+=== RUN   TestAttributionCodexEngineScheduledEligibility/inactive
+=== RUN   TestAttributionCodexEngineScheduledEligibility/scheduling_disabled
+=== RUN   TestAttributionCodexEngineScheduledEligibility/expired
+=== RUN   TestAttributionCodexEngineScheduledEligibility/shadow
+=== RUN   TestAttributionCodexEngineScheduledEligibility/generic_retains_opt_in
+=== RUN   TestAttributionCodexEngineScheduledEligibility/unknown_mode
+=== RUN   TestAttributionCodexEngineScheduledEligibility/other_platform
+=== RUN   TestAttributionCodexEngineScheduledEligibility/other_type
+--- PASS: TestAttributionCodexEngineScheduledEligibility (0.03s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/active (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/automatic_disabled (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/automatic_missing (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/legacy_passthrough_ignored (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/legacy_oauth_passthrough_ignored (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/rate_limited (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/expired_rate_limit (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/inactive (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/scheduling_disabled (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/expired (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/shadow (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/generic_retains_opt_in (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/unknown_mode (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/other_platform (0.00s)
+    --- PASS: TestAttributionCodexEngineScheduledEligibility/other_type (0.00s)
+=== RUN   TestAttributionProbabilityValidation
+=== RUN   TestAttributionProbabilityValidation/missing_answer
+=== RUN   TestAttributionProbabilityValidation/rejected
+=== RUN   TestAttributionProbabilityValidation/short
+=== RUN   TestAttributionProbabilityValidation/duplicate_diagnostic
+=== RUN   TestAttributionProbabilityValidation/tie
+=== RUN   TestAttributionProbabilityValidation/NaN
+=== RUN   TestAttributionProbabilityValidation/infinite
+=== RUN   TestAttributionProbabilityValidation/sum
+=== RUN   TestAttributionProbabilityValidation/prediction
+=== RUN   TestAttributionProbabilityValidation/unknown
+--- PASS: TestAttributionProbabilityValidation (0.01s)
+    --- PASS: TestAttributionProbabilityValidation/missing_answer (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/rejected (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/short (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/duplicate_diagnostic (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/tie (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/NaN (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/infinite (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/sum (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/prediction (0.00s)
+    --- PASS: TestAttributionProbabilityValidation/unknown (0.00s)
+=== RUN   TestAttributionManualModelRequest
+--- PASS: TestAttributionManualModelRequest (0.00s)
+=== RUN   TestAttributionPipelineMockLMDetector
+=== RUN   TestAttributionPipelineMockLMDetector/pass
+=== RUN   TestAttributionPipelineMockLMDetector/mismatch
+=== RUN   TestAttributionPipelineMockLMDetector/unavailable
+=== RUN   TestAttributionPipelineMockLMDetector/not_enrolled
+=== RUN   TestAttributionPipelineMockLMDetector/bad_challenges
+=== RUN   TestAttributionPipelineMockLMDetector/invalid_answer
+=== RUN   TestAttributionPipelineMockLMDetector/probe_failure
+=== RUN   TestAttributionPipelineMockLMDetector/rate_limited
+=== RUN   TestAttributionPipelineMockLMDetector/429
+=== RUN   TestAttributionPipelineMockLMDetector/interrupted
+=== RUN   TestAttributionPipelineMockLMDetector/stale
+=== RUN   TestAttributionPipelineMockLMDetector/timeout
+=== RUN   TestAttributionPipelineMockLMDetector/version_changed
+=== RUN   TestAttributionPipelineMockLMDetector/analyzer_changed
+=== RUN   TestAttributionPipelineMockLMDetector/uncalibrated
+=== RUN   TestAttributionPipelineMockLMDetector/expected_multi
+=== RUN   TestAttributionPipelineMockLMDetector/expected_alternate
+=== RUN   TestAttributionPipelineMockLMDetector/expected_mismatch
+=== RUN   TestAttributionPipelineMockLMDetector/expected_missing
+=== RUN   TestAttributionPipelineMockLMDetector/alias_probe
+--- PASS: TestAttributionPipelineMockLMDetector (0.04s)
+    --- PASS: TestAttributionPipelineMockLMDetector/pass (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/mismatch (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/unavailable (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/not_enrolled (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/bad_challenges (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/invalid_answer (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/probe_failure (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/rate_limited (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/429 (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/interrupted (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/stale (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/timeout (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/version_changed (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/analyzer_changed (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/uncalibrated (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/expected_multi (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/expected_alternate (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/expected_mismatch (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/expected_missing (0.00s)
+    --- PASS: TestAttributionPipelineMockLMDetector/alias_probe (0.00s)
+=== RUN   TestAttributionTextProbeBypassesWhitelistWithoutPelicanInstructions
+2026/12/07 11:58:14 WARN openai_codex_turn_identity_fallback reason=hmac_secret_unavailable mapping=session mapping_digest=c1ea7eb58879
+--- PASS: TestAttributionTextProbeBypassesWhitelistWithoutPelicanInstructions (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/enabled
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/explicit_generic
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/missing
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/disabled
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/invalid_boolean
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/unknown_mode
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/null_mode
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/engine_on
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/engine_missing
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/engine_off
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/engine_invalid_boolean
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/oauth_off
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/inactive
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/scheduling_disabled
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/rate_limited
+=== RUN   TestOpenAIAPIKeyAutoAttributionEligibility/other_platform
+--- PASS: TestOpenAIAPIKeyAutoAttributionEligibility (0.02s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/enabled (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/explicit_generic (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/missing (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/disabled (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/invalid_boolean (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/unknown_mode (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/null_mode (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/engine_on (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/engine_missing (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/engine_off (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/engine_invalid_boolean (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/oauth_off (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/inactive (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/scheduling_disabled (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/rate_limited (0.00s)
+    --- PASS: TestOpenAIAPIKeyAutoAttributionEligibility/other_platform (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionValidation
+--- PASS: TestOpenAIAPIKeyAutoAttributionValidation (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionAdminUpdates
+--- PASS: TestOpenAIAPIKeyAutoAttributionAdminUpdates (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionPreferenceSurvivesModeChanges
+--- PASS: TestOpenAIAPIKeyAutoAttributionPreferenceSurvivesModeChanges (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionPreservesAdminIntent
+--- PASS: TestOpenAIAPIKeyAutoAttributionPreservesAdminIntent (0.00s)
+=== RUN   TestOpenAIAPIKeyAutoAttributionAccountServiceUpdateIntent
+--- PASS: TestOpenAIAPIKeyAutoAttributionAccountServiceUpdateIntent (0.00s)
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/missing
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/enabled
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/disabled
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_null
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_string
+=== RUN   TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_number
+--- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation (0.01s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/missing (0.00s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/enabled (0.00s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/disabled (0.00s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_null (0.00s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_string (0.00s)
+    --- PASS: TestOpenAIAttributionResultModeDefaultsAndValidation/legacy_number (0.00s)
+=== RUN   TestOpenAIAttributionResultModePreservesManagedIntent
+--- PASS: TestOpenAIAttributionResultModePreservesManagedIntent (0.00s)
+=== RUN   TestOpenAIAttributionResultModeAdminUpdateValidation
+--- PASS: TestOpenAIAttributionResultModeAdminUpdateValidation (0.00s)
+=== RUN   TestOpenAIAttributionResultModeAccountServiceIntent
+--- PASS: TestOpenAIAttributionResultModeAccountServiceIntent (0.00s)
+=== RUN   TestOpenAIAttributionResultModeOnlyBulkPrefetchAndIntent
+--- PASS: TestOpenAIAttributionResultModeOnlyBulkPrefetchAndIntent (0.00s)
+=== RUN   TestFingerprintObservation0165MCPAttribution
+=== RUN   TestFingerprintObservation0165MCPAttribution/valid_string
+=== RUN   TestFingerprintObservation0165MCPAttribution/attribution_error
+=== RUN   TestFingerprintObservation0165MCPAttribution/exact_byte_limit
+=== RUN   TestFingerprintObservation0165MCPAttribution/oversized
+=== RUN   TestFingerprintObservation0165MCPAttribution/much_larger
+=== RUN   TestFingerprintObservation0165MCPAttribution/invalid_JSON_string
+=== RUN   TestFingerprintObservation0165MCPAttribution/unknown_producer_status
+=== RUN   TestFingerprintObservation0165MCPAttribution/object_instead_of_string
+=== RUN   TestFingerprintObservation0165MCPAttribution/array
+=== RUN   TestFingerprintObservation0165MCPAttribution/number
+=== RUN   TestFingerprintObservation0165MCPAttribution/bool
+=== RUN   TestFingerprintObservation0165MCPAttribution/null
+--- PASS: TestFingerprintObservation0165MCPAttribution (0.02s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/valid_string (0.01s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/attribution_error (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/exact_byte_limit (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/oversized (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/much_larger (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/invalid_JSON_string (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/unknown_producer_status (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/object_instead_of_string (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/array (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/number (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/bool (0.00s)
+    --- PASS: TestFingerprintObservation0165MCPAttribution/null (0.00s)
+=== RUN   TestFrozenFingerprintWSHandshakeRecorderOwnsAttributionAndChecksLiveSwitch
+--- PASS: TestFrozenFingerprintWSHandshakeRecorderOwnsAttributionAndChecksLiveSwitch (0.00s)
+=== RUN   TestFingerprintServiceTierPolicySnapshotOwnershipAndAttribution
+--- PASS: TestFingerprintServiceTierPolicySnapshotOwnershipAndAttribution (0.00s)
+=== RUN   TestNewOpenAIFirstOutputTimeoutErrorRecordsCallerProxyAttribution
+2026/12/07 11:58:14 OpenAI first output timeout: account=2 model=gpt-5.5 effort= phase=websocket_first_semantic_output elapsed=1.243µs limit=1s
+2026/12/07 11:58:14 OpenAI first output timeout: account=1 model=gpt-5.5 effort= phase=semantic_output elapsed=441ns limit=1s
+--- PASS: TestNewOpenAIFirstOutputTimeoutErrorRecordsCallerProxyAttribution (0.00s)
+=== RUN   TestOpenAIQuotaAutoResetService_DifferentCandidatesShareCycleIdempotency
+2026/12/07 11:58:14 [IdempotencyMetric] name=idempotency_claim_total endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit value=1 mode=new_claim
+2026/12/07 11:58:14 [IdempotencyAudit] endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit key_hash=e3867ba58a96379c01e0db1aab68cb9dfae5c1af51ad78ad2b32b75bec880562 state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:14 [IdempotencyMetric] name=idempotency_claim_total endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit value=1 mode=new_claim
+2026/12/07 11:58:14 [IdempotencyAudit] endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit key_hash=cecfd89abccc3ad4f3d4b9090df844fdebcd5069c41da5b9e939dd9e3744513e state_transition=none->processing replayed=false claim_mode=new
+2026/12/07 11:58:14 [IdempotencyMetric] name=idempotency_conflict_total endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit value=1 reason=fingerprint_mismatch
+2026/12/07 11:58:14 [IdempotencyAudit] endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit key_hash=e3867ba58a96379c01e0db1aab68cb9dfae5c1af51ad78ad2b32b75bec880562 state_transition=existing->fingerprint_mismatch replayed=false
+2026/12/07 11:58:14 INFO openai_auto_reset_credit_success account_id=102 trigger_window=5h threshold_5h=1 threshold_7d=1 utilization_5h=1 utilization_7d=0 windows_reset=2
+2026/12/07 11:58:14 [IdempotencyAudit] endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit key_hash=cecfd89abccc3ad4f3d4b9090df844fdebcd5069c41da5b9e939dd9e3744513e state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:14 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit value=1.689
+2026/12/07 11:58:14 [IdempotencyAudit] endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit key_hash=e3867ba58a96379c01e0db1aab68cb9dfae5c1af51ad78ad2b32b75bec880562 state_transition=processing->succeeded replayed=false
+2026/12/07 11:58:14 [IdempotencyMetric] name=idempotency_processing_duration_ms endpoint=/system/openai/reset-credit/auto scope=openai_auto_reset_credit value=3.729
+--- PASS: TestOpenAIQuotaAutoResetService_DifferentCandidatesShareCycleIdempotency (0.01s)
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt/false
+=== RUN   TestOpenAIForwardConnectionResetPreservesAttributionAttempt/true
+--- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt (0.01s)
+    --- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt/false (0.01s)
+    --- PASS: TestOpenAIForwardConnectionResetPreservesAttributionAttempt/true (0.00s)
+=== RUN   TestOpsUpstreamWSProxyAttributionNeverReportsDirect
+--- PASS: TestOpsUpstreamWSProxyAttributionNeverReportsDirect (0.00s)
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/id_with_name_kept
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/id_without_name_gets_placeholder
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/null_id_with_real_name_collapses_to_unknown
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/zero_id_with_real_name_collapses_to_unknown
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/explicit_direct_preserved
+=== RUN   TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/empty_is_unknown
+--- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant (0.01s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/id_with_name_kept (0.00s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/id_without_name_gets_placeholder (0.00s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/null_id_with_real_name_collapses_to_unknown (0.00s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/zero_id_with_real_name_collapses_to_unknown (0.00s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/explicit_direct_preserved (0.00s)
+    --- PASS: TestNormalizeOpsUpstreamProxyAttributionEnforcesSentinelInvariant/empty_is_unknown (0.00s)
+=== RUN   TestParseOpsUpstreamErrorsMarksLegacyProxyAttributionUnknown
+--- PASS: TestParseOpsUpstreamErrorsMarksLegacyProxyAttributionUnknown (0.00s)
+=== RUN   TestParseOpsUpstreamErrorsPreservesExplicitDirectAttribution
+--- PASS: TestParseOpsUpstreamErrorsPreservesExplicitDirectAttribution (0.00s)
+=== RUN   TestOpsServiceGetErrorLogByIDNormalizesLegacyProxyAttribution
+--- PASS: TestOpsServiceGetErrorLogByIDNormalizesLegacyProxyAttribution (0.00s)
+=== RUN   TestCalculateRefundGiftAmountUsesWalletPrecision
+--- PASS: TestCalculateRefundGiftAmountUsesWalletPrecision (0.00s)
+=== RUN   TestRequestRefundUsesWalletPrecisionForBalanceAvailability
+--- PASS: TestRequestRefundUsesWalletPrecisionForBalanceAvailability (0.07s)
+=== RUN   TestPrepDeductUsesWalletPrecisionForBalanceAvailability
+--- PASS: TestPrepDeductUsesWalletPrecisionForBalanceAvailability (0.00s)
+=== RUN   TestPrepareRefundRejectsWalletOverageBelowCurrencyTolerance
+--- PASS: TestPrepareRefundRejectsWalletOverageBelowCurrencyTolerance (0.02s)
+=== RUN   TestMarkRefundOKUsesWalletPrecisionForFullRefund
+--- PASS: TestMarkRefundOKUsesWalletPrecisionForFullRefund (0.02s)
+=== RUN   TestPendingRefundFinalFailureRestoresFailedWalletRollback
+--- PASS: TestPendingRefundFinalFailureRestoresFailedWalletRollback (0.03s)
+=== RUN   TestPendingRefundWalletRollbackAndStateAreAtomic
+2026-12-07T11:58:14.573Z	ERROR	slog	logger/slog_handler.go:53	[CRITICAL] gateway refund pending but order not marked	{"service": "sub2api", "env": "production", "orderID": 1, "error": "write refund pending audit: constraint failed: injected pending audit failure (1811)"}
+github.com/Wei-Shaw/sub2api/internal/pkg/logger.(*slogZapHandler).Handle
+	/mnt/c/Users/Admin/.codex/worktrees/merge-upstream-v0-2-28/sub2api/backend/internal/pkg/logger/slog_handler.go:53
+log/slog.(*Logger).log
+	/mnt/d/DevCache/go-mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/src/log/slog/logger.go:264
+log/slog.Error
+	/mnt/d/DevCache/go-mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/src/log/slog/logger.go:327
+github.com/Wei-Shaw/sub2api/internal/service.(*PaymentService).markRefundPending.func1
+	/mnt/c/Users/Admin/.codex/worktrees/merge-upstream-v0-2-28/sub2api/backend/internal/service/payment_refund.go:916
+github.com/Wei-Shaw/sub2api/internal/service.(*PaymentService).markRefundPending
+	/mnt/c/Users/Admin/.codex/worktrees/merge-upstream-v0-2-28/sub2api/backend/internal/service/payment_refund.go:942
+github.com/Wei-Shaw/sub2api/internal/service.TestPendingRefundWalletRollbackAndStateAreAtomic
+	/mnt/c/Users/Admin/.codex/worktrees/merge-upstream-v0-2-28/sub2api/backend/internal/service/payment_refund_gift_test.go:308
+testing.tRunner
+	/mnt/d/DevCache/go-mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/src/testing/testing.go:2195
+--- PASS: TestPendingRefundWalletRollbackAndStateAreAtomic (0.03s)
+=== RUN   TestPendingRefundSuccessInvalidatesWalletCaches
+--- PASS: TestPendingRefundSuccessInvalidatesWalletCaches (0.02s)
+=== RUN   TestPendingRefundNonForceShortageRollsBackWalletDeduction
+--- PASS: TestPendingRefundNonForceShortageRollsBackWalletDeduction (0.02s)
+=== RUN   TestPendingRefundHoldsBothWalletsUntilGatewaySettles
+=== RUN   TestPendingRefundHoldsBothWalletsUntilGatewaySettles/success
+=== RUN   TestPendingRefundHoldsBothWalletsUntilGatewaySettles/failed
+--- PASS: TestPendingRefundHoldsBothWalletsUntilGatewaySettles (0.05s)
+    --- PASS: TestPendingRefundHoldsBothWalletsUntilGatewaySettles/success (0.03s)
+    --- PASS: TestPendingRefundHoldsBothWalletsUntilGatewaySettles/failed (0.02s)
+=== RUN   TestPendingRefundFailedAuditRollsBackBothWalletRestores
+--- PASS: TestPendingRefundFailedAuditRollsBackBothWalletRestores (0.02s)
+=== RUN   TestTopupPaymentRefundEntrypointsRejectBeforeProviderOrWallet
+--- PASS: TestTopupPaymentRefundEntrypointsRejectBeforeProviderOrWallet (0.02s)
+=== RUN   TestQQOneBotSendPreservesTextAndIDs
+=== RUN   TestQQOneBotSendPreservesTextAndIDs/-1234567
+=== RUN   TestQQOneBotSendPreservesTextAndIDs/"9007199254740993"
+--- PASS: TestQQOneBotSendPreservesTextAndIDs (0.00s)
+    --- PASS: TestQQOneBotSendPreservesTextAndIDs/-1234567 (0.00s)
+    --- PASS: TestQQOneBotSendPreservesTextAndIDs/"9007199254740993" (0.00s)
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/http
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/retcode
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/missing_retcode
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/status
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/null
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/invalid
+=== RUN   TestQQOneBotRejectsFailedAndUnboundedResponses/large
+--- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses (0.02s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/http (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/retcode (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/missing_retcode (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/status (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/null (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/invalid (0.00s)
+    --- PASS: TestQQOneBotRejectsFailedAndUnboundedResponses/large (0.01s)
+=== RUN   TestQQOneBotDoesNotFollowCredentialRedirect
+--- PASS: TestQQOneBotDoesNotFollowCredentialRedirect (0.00s)
+=== RUN   TestQQOneBotCancellation
+--- PASS: TestQQOneBotCancellation (0.00s)
+=== RUN   TestQQNotificationConfigurationSecretAndVersion
+--- PASS: TestQQNotificationConfigurationSecretAndVersion (0.00s)
+=== RUN   TestQQNotificationConfigurationValidation
+--- PASS: TestQQNotificationConfigurationValidation (0.00s)
+=== RUN   TestQQNotificationConnectionChecksNeverSend
+--- PASS: TestQQNotificationConnectionChecksNeverSend (0.00s)
+=== RUN   TestQQNotificationDeliveryFencingAndFailures
+=== RUN   TestQQNotificationDeliveryFencingAndFailures/stale
+=== RUN   TestQQNotificationDeliveryFencingAndFailures/success
+=== RUN   TestQQNotificationDeliveryFencingAndFailures/failure
+--- PASS: TestQQNotificationDeliveryFencingAndFailures (0.00s)
+    --- PASS: TestQQNotificationDeliveryFencingAndFailures/stale (0.00s)
+    --- PASS: TestQQNotificationDeliveryFencingAndFailures/success (0.00s)
+    --- PASS: TestQQNotificationDeliveryFencingAndFailures/failure (0.00s)
+=== RUN   TestQQNotificationDeliveryUsesValidatedConfiguration
+--- PASS: TestQQNotificationDeliveryUsesValidatedConfiguration (0.00s)
+=== RUN   TestQQNotificationWorkerStopsConcurrentLoops
+--- PASS: TestQQNotificationWorkerStopsConcurrentLoops (0.00s)
+=== RUN   TestQQNotificationDisabledWorkerSleepsUntilWake
+--- PASS: TestQQNotificationDisabledWorkerSleepsUntilWake (0.03s)
+=== RUN   TestQQNotificationDeletionHookOnPartialReconcileFailure
+2026-12-07T11:58:14.809Z	INFO	stdlog	service/qq_notification_service_test.go:313	[QQNotification] reconcile_failed	{"service": "sub2api", "env": "production", "legacy_stdlog": true}
+--- PASS: TestQQNotificationDeletionHookOnPartialReconcileFailure (0.00s)
+=== RUN   TestQQNotificationMessageReportsSettledCostsAndTime
+--- PASS: TestQQNotificationMessageReportsSettledCostsAndTime (0.00s)
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/credits_model_echo
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/spend_model_echo
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/pass_model_echo
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/metadata_echo
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/plain_echo
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/business_code
+=== RUN   TestHandleUpstreamError_Cline400DoesNotCoolWallet/pass_message
+--- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/credits_model_echo (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/spend_model_echo (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/pass_model_echo (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/metadata_echo (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/plain_echo (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/business_code (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline400DoesNotCoolWallet/pass_message (0.00s)
+=== RUN   TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet
+=== RUN   TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/message_without_code
+2026-12-07T11:58:14.818Z	WARN	slog	logger/slog_handler.go:55	rate_limit_429_fallback_used	{"service": "sub2api", "env": "production", "account_id": 429, "platform": "cline", "reason": "no_reset_time", "using_default": "5s"}
+=== RUN   TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/metadata_model
+2026-12-07T11:58:14.819Z	WARN	slog	logger/slog_handler.go:55	rate_limit_429_fallback_used	{"service": "sub2api", "env": "production", "account_id": 429, "platform": "cline", "reason": "no_reset_time", "using_default": "5s"}
+=== RUN   TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/request_model
+2026-12-07T11:58:14.820Z	WARN	slog	logger/slog_handler.go:55	rate_limit_429_fallback_used	{"service": "sub2api", "env": "production", "account_id": 429, "platform": "cline", "reason": "no_reset_time", "using_default": "5s"}
+=== RUN   TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/plain_text
+2026-12-07T11:58:14.821Z	WARN	slog	logger/slog_handler.go:55	rate_limit_429_fallback_used	{"service": "sub2api", "env": "production", "account_id": 429, "platform": "cline", "reason": "no_reset_time", "using_default": "5s"}
+--- PASS: TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/message_without_code (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/metadata_model (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/request_model (0.00s)
+    --- PASS: TestHandleUpstreamError_Cline429EchoedKeywordsDoNotCoolWallet/plain_text (0.00s)
+=== RUN   TestAssignSubscriptionKeepsWorkingWhenIdempotencyStoreUnavailable
+--- PASS: TestAssignSubscriptionKeepsWorkingWhenIdempotencyStoreUnavailable (0.00s)
+=== CONT  TestAdminWithdrawQuota_RequiresValidIdempotencyKey
+--- PASS: TestAdminWithdrawQuota_RequiresValidIdempotencyKey (0.00s)
+PASS

@@ -189,7 +189,7 @@ func TestGeminiModelsRejectUnavailableBoundProxyBeforeTokenLookup(t *testing.T) 
 	account := &Account{ID: 1, Platform: PlatformGemini, Type: AccountTypeOAuth, ProxyID: &proxyID}
 	upstream := &auxiliaryProxyUpstream{}
 	svc := &GeminiMessagesCompatService{httpUpstream: upstream}
-	_, err := svc.forwardGeminiModelsGET(context.Background(), account, "/v1beta/models")
+	_, err := svc.forwardGeminiModelsGET(context.Background(), account, "/v1beta/models", nil)
 	require.ErrorIs(t, err, ErrAccountProxyUnavailable)
 	_, _, err = svc.listVertexGeminiModels(context.Background(), account, "global")
 	require.ErrorIs(t, err, ErrAccountProxyUnavailable)

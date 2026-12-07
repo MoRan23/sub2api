@@ -1,0 +1,50 @@
+2026/12/07 11:12:37 Timezone initialized: UTC (UTC offset: +00:00)
+2026/12/07 11:12:37 github.com/testcontainers/testcontainers-go - Connected to docker: 
+  Server Version: 29.4.0
+  API Version: 1.51
+  Operating System: Ubuntu 24.04.3 LTS
+  Total Memory: 32099 MB
+  Testcontainers for Go Version: v0.40.0
+  Resolved Docker Host: unix:///var/run/docker.sock
+  Resolved Docker Socket Path: /var/run/docker.sock
+  Test SessionID: 49f2f57d16800b81bc1a8612093a5e30492eb2b5b40b3140772fbc8204e9d0b2
+  Test ProcessID: 6a59c23a-73fe-464d-9a18-47ab121fdc6b
+2026/12/07 11:12:37 🐳 Creating container for image postgres:18.1-alpine3.23
+2026/12/07 11:12:37 🐳 Creating container for image testcontainers/ryuk:0.13.0
+2026/12/07 11:12:37 ✅ Container created: 77c8f9e3777e
+2026/12/07 11:12:37 🐳 Starting container: 77c8f9e3777e
+2026/12/07 11:12:38 ✅ Container started: 77c8f9e3777e
+2026/12/07 11:12:38 ⏳ Waiting for container id 77c8f9e3777e image: testcontainers/ryuk:0.13.0. Waiting for: port 8080/tcp to be listening
+2026/12/07 11:12:38 Shell not found in container
+2026/12/07 11:12:38 🔔 Container is ready: 77c8f9e3777e
+2026/12/07 11:12:38 ✅ Container created: ffb50286ed63
+2026/12/07 11:12:38 🐳 Starting container: ffb50286ed63
+2026/12/07 11:12:38 ✅ Container started: ffb50286ed63
+2026/12/07 11:12:38 ⏳ Waiting for container id ffb50286ed63 image: postgres:18.1-alpine3.23. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2), port 5432/tcp to be listening]
+2026/12/07 11:12:40 🔔 Container is ready: ffb50286ed63
+2026/12/07 11:12:40 🐳 Creating container for image redis:8.4-alpine
+2026/12/07 11:12:40 ✅ Container created: 4c4e05e12abb
+2026/12/07 11:12:40 🐳 Starting container: 4c4e05e12abb
+2026/12/07 11:12:40 ✅ Container started: 4c4e05e12abb
+2026/12/07 11:12:40 ⏳ Waiting for container id 4c4e05e12abb image: redis:8.4-alpine. Waiting for: all of: [port 6379/tcp to be listening, log message "* Ready to accept connections"]
+2026/12/07 11:12:40 🔔 Container is ready: 4c4e05e12abb
+=== RUN   TestMigrationsRunner_ConcurrentInstancesSerializeOnSessionLock
+--- PASS: TestMigrationsRunner_ConcurrentInstancesSerializeOnSessionLock (0.77s)
+=== RUN   TestMigrationsRunner_IsIdempotent_AndSchemaIsUpToDate
+--- PASS: TestMigrationsRunner_IsIdempotent_AndSchemaIsUpToDate (0.64s)
+=== RUN   TestMergeV0228FreshInstallAndRestart
+--- PASS: TestMergeV0228FreshInstallAndRestart (0.66s)
+=== RUN   TestMergeV0228CurrentStateUpgradeAndReplay
+2026/12/07 11:12:45 🐳 Creating container for image postgres:18.1-alpine3.23
+2026/12/07 11:12:45 ✅ Container created: a1d0c5f3dc80
+2026/12/07 11:12:45 🐳 Starting container: a1d0c5f3dc80
+2026/12/07 11:12:45 ✅ Container started: a1d0c5f3dc80
+2026/12/07 11:12:45 ⏳ Waiting for container id a1d0c5f3dc80 image: postgres:18.1-alpine3.23. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2), port 5432/tcp to be listening]
+2026/12/07 11:12:47 🔔 Container is ready: a1d0c5f3dc80
+2026/12/07 11:12:50 🐳 Stopping container: a1d0c5f3dc80
+2026/12/07 11:12:50 ✅ Container stopped: a1d0c5f3dc80
+2026/12/07 11:12:50 🐳 Terminating container: a1d0c5f3dc80
+2026/12/07 11:12:50 🚫 Container terminated: a1d0c5f3dc80
+--- PASS: TestMergeV0228CurrentStateUpgradeAndReplay (5.39s)
+PASS
+ok  	command-line-arguments	13.821s

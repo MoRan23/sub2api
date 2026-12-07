@@ -1,0 +1,260 @@
+2026/12/07 12:43:02 Timezone initialized: UTC (UTC offset: +00:00)
+=== RUN   TestResolveCompositeModelOwnershipRecordsClaimTier
+--- PASS: TestResolveCompositeModelOwnershipRecordsClaimTier (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipFindsOllamaCloudAlias
+--- PASS: TestResolveCompositeModelOwnershipFindsOllamaCloudAlias (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector
+=== RUN   TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/MiniMax-M3
+=== RUN   TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/deepseek-flash
+=== RUN   TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/k3
+--- PASS: TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector (0.00s)
+    --- PASS: TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/MiniMax-M3 (0.00s)
+    --- PASS: TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/deepseek-flash (0.00s)
+    --- PASS: TestResolveCompositeModelOwnershipPrefersOllamaCloudOverDetector/k3 (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipPoolsOllamaCloudWithStrongClaimer
+--- PASS: TestResolveCompositeModelOwnershipPoolsOllamaCloudWithStrongClaimer (0.00s)
+=== RUN   TestCompositeOwnershipQueryPlatformsCoverConcretePlatforms
+--- PASS: TestCompositeOwnershipQueryPlatformsCoverConcretePlatforms (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipSkipsUnschedulableOllamaCloud
+--- PASS: TestResolveCompositeModelOwnershipSkipsUnschedulableOllamaCloud (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipOllamaCloudAllowedModelsWithoutMapping
+--- PASS: TestResolveCompositeModelOwnershipOllamaCloudAllowedModelsWithoutMapping (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipCachesConfigResult
+--- PASS: TestResolveCompositeModelOwnershipCachesConfigResult (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipKeepsProviderAccountsIsolated
+--- PASS: TestResolveCompositeModelOwnershipKeepsProviderAccountsIsolated (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipHonorsWildcardMappings
+--- PASS: TestResolveCompositeModelOwnershipHonorsWildcardMappings (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipAllowsSamePlatformAndRejectsCrossPlatformAliases
+--- PASS: TestResolveCompositeModelOwnershipAllowsSamePlatformAndRejectsCrossPlatformAliases (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipFlagsOpenAIGatewayOAuthClaimants
+--- PASS: TestResolveCompositeModelOwnershipFlagsOpenAIGatewayOAuthClaimants (0.00s)
+=== RUN   TestCompositePoolAttemptChannelRestricted_ScopesToSelectedPlatform
+--- PASS: TestCompositePoolAttemptChannelRestricted_ScopesToSelectedPlatform (0.00s)
+=== RUN   TestCompositePoolAttemptChannelRestricted_UpstreamBillingSourcePerAccount
+--- PASS: TestCompositePoolAttemptChannelRestricted_UpstreamBillingSourcePerAccount (0.00s)
+=== RUN   TestCompositePoolAttemptChannelMapping_ScopesToSelectedPlatform
+--- PASS: TestCompositePoolAttemptChannelMapping_ScopesToSelectedPlatform (0.00s)
+=== RUN   TestCompositePoolAttemptChannelHelpers_NilGuards
+--- PASS: TestCompositePoolAttemptChannelHelpers_NilGuards (0.00s)
+=== RUN   TestCompositePoolStickyGateSkipsDeniedPlatformWithoutDelete
+--- PASS: TestCompositePoolStickyGateSkipsDeniedPlatformWithoutDelete (0.00s)
+=== RUN   TestCompositePoolListGateFiltersDeniedPlatforms
+--- PASS: TestCompositePoolListGateFiltersDeniedPlatforms (0.00s)
+=== RUN   TestCompositePoolChannelRestriction_NonPoolPlatformAndAccountUpstreamScope
+--- PASS: TestCompositePoolChannelRestriction_NonPoolPlatformAndAccountUpstreamScope (0.00s)
+=== RUN   TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel
+=== RUN   TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/generic_chain_zero_placeholder_and_family_alias_bill_concrete_opus
+=== RUN   TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/openai_chain_requested_source_falls_back_to_concrete_model_in_composite
+2026/12/07 12:43:02 [Billing] Using fallback pricing for model: qwen3.5:397b
+=== RUN   TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/hosted_model_with_wildcard_multiplier_card_keeps_upstream_price
+--- PASS: TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel (0.00s)
+    --- PASS: TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/generic_chain_zero_placeholder_and_family_alias_bill_concrete_opus (0.00s)
+    --- PASS: TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/openai_chain_requested_source_falls_back_to_concrete_model_in_composite (0.00s)
+    --- PASS: TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel/hosted_model_with_wildcard_multiplier_card_keeps_upstream_price (0.00s)
+=== RUN   TestCompositePoolOwnershipDualPlatformExplicitAlias
+--- PASS: TestCompositePoolOwnershipDualPlatformExplicitAlias (0.00s)
+=== RUN   TestCompositePoolOwnershipDeepseekNativePlusOpenCodeMapping
+--- PASS: TestCompositePoolOwnershipDeepseekNativePlusOpenCodeMapping (0.00s)
+=== RUN   TestCompositePoolOwnershipClaimStrengthTiering
+--- PASS: TestCompositePoolOwnershipClaimStrengthTiering (0.00s)
+=== RUN   TestCompositePoolResolverExplicitRouteBeatsPool
+--- PASS: TestCompositePoolResolverExplicitRouteBeatsPool (0.00s)
+=== RUN   TestCompositePoolResolverReturnsPoolForOwnershipCandidates
+--- PASS: TestCompositePoolResolverReturnsPoolForOwnershipCandidates (0.00s)
+=== RUN   TestCompositePoolResolverAmbiguousWithoutCandidatesStillFails
+--- PASS: TestCompositePoolResolverAmbiguousWithoutCandidatesStillFails (0.00s)
+=== RUN   TestCompositePoolOwnershipUnaffectedByTransientAccountState
+--- PASS: TestCompositePoolOwnershipUnaffectedByTransientAccountState (0.00s)
+=== RUN   TestCompositePoolContextRoundTrip
+--- PASS: TestCompositePoolContextRoundTrip (0.00s)
+=== RUN   TestCompositePoolShortcutDecisionFromContext
+--- PASS: TestCompositePoolShortcutDecisionFromContext (0.00s)
+=== RUN   TestCompositePool_DiagnosisAndOAuthPassthroughAndReasoningSuffix
+--- PASS: TestCompositePool_DiagnosisAndOAuthPassthroughAndReasoningSuffix (0.00s)
+=== RUN   TestResolveCompositeModelOwnershipCachesConfigState
+--- PASS: TestResolveCompositeModelOwnershipCachesConfigState (0.00s)
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/denied_platform
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/denied_platform
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/capability_first
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/busy_fallback
+=== RUN   TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/denied_platform
+--- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback (0.02s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/capability_first (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/advanced/denied_platform (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/capability_first (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_batch/denied_platform (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/capability_first (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/busy_fallback (0.00s)
+    --- PASS: TestUltrafastSchedulingCompositePoolEligibilityAndBusyFallback/legacy_priority/denied_platform (0.00s)
+=== RUN   TestCompositeOwnershipUsesSharedProjectionAcrossModels
+--- PASS: TestCompositeOwnershipUsesSharedProjectionAcrossModels (0.00s)
+=== RUN   TestSimpleModeGroupIsolationCandidateCacheAndFallback
+--- PASS: TestSimpleModeGroupIsolationCandidateCacheAndFallback (0.00s)
+=== RUN   TestModelCatalogStoreBoundedAndFenced
+--- PASS: TestModelCatalogStoreBoundedAndFenced (0.00s)
+=== RUN   TestModelCatalogStoreExpiryAndLoadFailure
+--- PASS: TestModelCatalogStoreExpiryAndLoadFailure (0.00s)
+=== RUN   TestModelCatalogStoreSlowLoadCannotRepublish
+--- PASS: TestModelCatalogStoreSlowLoadCannotRepublish (0.00s)
+=== RUN   TestCompositeOwnershipIndexExactKeysAndAmbiguity
+--- PASS: TestCompositeOwnershipIndexExactKeysAndAmbiguity (0.00s)
+=== RUN   TestUltrafastSchedulingPreference
+=== RUN   TestUltrafastSchedulingPreference/advanced
+=== RUN   TestUltrafastSchedulingPreference/advanced/capability_beats_ordinary_priority
+=== RUN   TestUltrafastSchedulingPreference/advanced/non_ultrafast_sticky_yields
+=== RUN   TestUltrafastSchedulingPreference/advanced/ultrafast_sticky_retained
+=== RUN   TestUltrafastSchedulingPreference/advanced/full_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/advanced/full_sticky_ultrafast_falls_back
+2026/12/07 12:43:02 INFO sticky_capacity_spillover_triggered account_id=902 waiting_count=0 max_waiting=0
+=== RUN   TestUltrafastSchedulingPreference/advanced/rate_limited_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/advanced/scheduling_disabled_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/advanced/inactive_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/advanced/excluded_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/advanced/no_capable_account_uses_ordinary_selection
+=== RUN   TestUltrafastSchedulingPreference/advanced/capability_must_match_final_model
+=== RUN   TestUltrafastSchedulingPreference/advanced/account_model_mapping_resolves_capability
+=== RUN   TestUltrafastSchedulingPreference/advanced/account_forced_fast_overrides_group_ultrafast
+=== RUN   TestUltrafastSchedulingPreference/advanced/ordinary_group_priority_unchanged
+=== RUN   TestUltrafastSchedulingPreference/advanced/ordinary_group_sticky_unchanged
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/capability_beats_ordinary_priority
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/non_ultrafast_sticky_yields
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/ultrafast_sticky_retained
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/full_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/full_sticky_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/rate_limited_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/scheduling_disabled_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/inactive_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/excluded_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/no_capable_account_uses_ordinary_selection
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/capability_must_match_final_model
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/account_model_mapping_resolves_capability
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/account_forced_fast_overrides_group_ultrafast
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/ordinary_group_priority_unchanged
+=== RUN   TestUltrafastSchedulingPreference/legacy_batch/ordinary_group_sticky_unchanged
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/capability_beats_ordinary_priority
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/non_ultrafast_sticky_yields
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/ultrafast_sticky_retained
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/full_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/full_sticky_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/rate_limited_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/scheduling_disabled_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/inactive_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/excluded_ultrafast_falls_back
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/no_capable_account_uses_ordinary_selection
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/capability_must_match_final_model
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/account_model_mapping_resolves_capability
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/account_forced_fast_overrides_group_ultrafast
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/ordinary_group_priority_unchanged
+=== RUN   TestUltrafastSchedulingPreference/legacy_priority/ordinary_group_sticky_unchanged
+--- PASS: TestUltrafastSchedulingPreference (0.09s)
+    --- PASS: TestUltrafastSchedulingPreference/advanced (0.03s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/capability_beats_ordinary_priority (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/non_ultrafast_sticky_yields (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/ultrafast_sticky_retained (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/full_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/full_sticky_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/rate_limited_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/scheduling_disabled_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/inactive_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/excluded_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/no_capable_account_uses_ordinary_selection (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/capability_must_match_final_model (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/account_model_mapping_resolves_capability (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/account_forced_fast_overrides_group_ultrafast (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/ordinary_group_priority_unchanged (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/advanced/ordinary_group_sticky_unchanged (0.00s)
+    --- PASS: TestUltrafastSchedulingPreference/legacy_batch (0.03s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/capability_beats_ordinary_priority (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/non_ultrafast_sticky_yields (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/ultrafast_sticky_retained (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/full_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/full_sticky_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/rate_limited_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/scheduling_disabled_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/inactive_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/excluded_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/no_capable_account_uses_ordinary_selection (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/capability_must_match_final_model (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/account_model_mapping_resolves_capability (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/account_forced_fast_overrides_group_ultrafast (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/ordinary_group_priority_unchanged (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_batch/ordinary_group_sticky_unchanged (0.00s)
+    --- PASS: TestUltrafastSchedulingPreference/legacy_priority (0.03s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/capability_beats_ordinary_priority (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/non_ultrafast_sticky_yields (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/ultrafast_sticky_retained (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/full_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/full_sticky_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/rate_limited_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/scheduling_disabled_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/inactive_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/excluded_ultrafast_falls_back (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/no_capable_account_uses_ordinary_selection (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/capability_must_match_final_model (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/account_model_mapping_resolves_capability (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/account_forced_fast_overrides_group_ultrafast (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/ordinary_group_priority_unchanged (0.00s)
+        --- PASS: TestUltrafastSchedulingPreference/legacy_priority/ordinary_group_sticky_unchanged (0.00s)
+=== RUN   TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback
+=== RUN   TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/advanced
+2026/12/07 12:43:03 INFO sticky_capacity_spillover_triggered account_id=902 waiting_count=0 max_waiting=0
+=== RUN   TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/legacy_batch
+=== RUN   TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/legacy_priority
+--- PASS: TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback (0.01s)
+    --- PASS: TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/advanced (0.00s)
+    --- PASS: TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/legacy_batch (0.00s)
+    --- PASS: TestUltrafastSchedulingTriesAnotherCapableAccountBeforeFallback/legacy_priority (0.00s)
+=== RUN   TestUltrafastSchedulingKeepsUnmovablePreviousOwner
+=== RUN   TestUltrafastSchedulingKeepsUnmovablePreviousOwner/advanced
+=== RUN   TestUltrafastSchedulingKeepsUnmovablePreviousOwner/legacy_batch
+=== RUN   TestUltrafastSchedulingKeepsUnmovablePreviousOwner/legacy_priority
+--- PASS: TestUltrafastSchedulingKeepsUnmovablePreviousOwner (0.01s)
+    --- PASS: TestUltrafastSchedulingKeepsUnmovablePreviousOwner/advanced (0.00s)
+    --- PASS: TestUltrafastSchedulingKeepsUnmovablePreviousOwner/legacy_batch (0.00s)
+    --- PASS: TestUltrafastSchedulingKeepsUnmovablePreviousOwner/legacy_priority (0.00s)
+=== RUN   TestUltrafastSchedulingQueuesPreferredWhenAllBusy
+=== RUN   TestUltrafastSchedulingQueuesPreferredWhenAllBusy/advanced
+=== RUN   TestUltrafastSchedulingQueuesPreferredWhenAllBusy/legacy_batch
+=== RUN   TestUltrafastSchedulingQueuesPreferredWhenAllBusy/legacy_priority
+--- PASS: TestUltrafastSchedulingQueuesPreferredWhenAllBusy (0.01s)
+    --- PASS: TestUltrafastSchedulingQueuesPreferredWhenAllBusy/advanced (0.00s)
+    --- PASS: TestUltrafastSchedulingQueuesPreferredWhenAllBusy/legacy_batch (0.00s)
+    --- PASS: TestUltrafastSchedulingQueuesPreferredWhenAllBusy/legacy_priority (0.00s)
+=== RUN   TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback
+=== RUN   TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback/advanced
+=== RUN   TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback/legacy_batch
+--- PASS: TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback (0.01s)
+    --- PASS: TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback/advanced (0.01s)
+    --- PASS: TestUltrafastSchedulingBusyPoolScannedOnceBeforeFallback/legacy_batch (0.01s)
+=== RUN   TestUltrafastSchedulingLegacyPriorityBoundsBusyProbes
+--- PASS: TestUltrafastSchedulingLegacyPriorityBoundsBusyProbes (0.10s)
+=== RUN   TestSimpleModeGroupIsolationOpenAISelection
+=== RUN   TestSimpleModeGroupIsolationOpenAISelection/default_shared_pool
+=== RUN   TestSimpleModeGroupIsolationOpenAISelection/bound_key
+=== RUN   TestSimpleModeGroupIsolationOpenAISelection/unbound_key
+=== RUN   TestSimpleModeGroupIsolationOpenAISelection/empty_group
+--- PASS: TestSimpleModeGroupIsolationOpenAISelection (0.00s)
+    --- PASS: TestSimpleModeGroupIsolationOpenAISelection/default_shared_pool (0.00s)
+    --- PASS: TestSimpleModeGroupIsolationOpenAISelection/bound_key (0.00s)
+    --- PASS: TestSimpleModeGroupIsolationOpenAISelection/unbound_key (0.00s)
+    --- PASS: TestSimpleModeGroupIsolationOpenAISelection/empty_group (0.00s)
+=== RUN   TestSimpleModeGroupIsolationSnapshot
+--- PASS: TestSimpleModeGroupIsolationSnapshot (0.00s)
+=== RUN   TestSimpleModeGroupIsolationGeminiForcedAndSticky
+--- PASS: TestSimpleModeGroupIsolationGeminiForcedAndSticky (0.00s)
+=== RUN   TestSimpleModeGroupIsolationPreviousResponse
+--- PASS: TestSimpleModeGroupIsolationPreviousResponse (0.00s)
+=== RUN   TestSimpleModeGroupIsolationRechecksHydratedAccount
+--- PASS: TestSimpleModeGroupIsolationRechecksHydratedAccount (0.00s)
+PASS
+ok  	github.com/Wei-Shaw/sub2api/internal/service	1.632s

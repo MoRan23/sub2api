@@ -69,6 +69,12 @@ func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL 
 			return response, err
 		}
 	}
+	// Keep the final semantic body available to billing and retries. Compression
+	// owns only the transport clone, after policy and plugin processing.
+	request, err = codexCompressedUpstreamRequest(request, account)
+	if err != nil {
+		return nil, err
+	}
 	return s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
 }
 

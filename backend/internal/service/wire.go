@@ -370,6 +370,7 @@ func ProvideAdminService(
 	compositeResolver *CompositeRouteResolver, egressLocation *OpenAIEgressLocationService,
 	channelCacheInvalidators []ChannelCacheInvalidator,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
+	billingService *BillingService,
 ) AdminService {
 	svc := NewAdminService(cfg, userRepo, groupRepo, accountRepo, proxyRepo,
 		apiKeyRepo, redeemCodeRepo, userGroupRateRepo, userRPMCache, billingCacheService,
@@ -378,6 +379,7 @@ func ProvideAdminService(
 		affiliateService, compositeRouteRepo, compositeResolver, channelCacheInvalidators...)
 	impl := svc.(*adminServiceImpl)
 	impl.userPlatformQuotaRepo = userPlatformQuotaRepo
+	impl.billingService = billingService
 	impl.daybreakCapabilities, _ = runtimeBlocker.(OpenAIDaybreakCapabilityReader)
 	impl.egressLocationService = egressLocation
 	impl.proxyGeoStop = impl.startProxyGeoBackfill()

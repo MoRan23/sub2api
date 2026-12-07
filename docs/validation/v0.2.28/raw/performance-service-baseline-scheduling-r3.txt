@@ -1,0 +1,18 @@
+2026/12/07 12:32:57 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkCompositeOwnershipProductionHotPath-2   	 5769170	       184.7 ns/op	      56 B/op	       3 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_16_k_3/heap_topk-2         	 1348993	      1109 ns/op	     896 B/op	       9 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_16_k_3/full_sort-2         	  710953	      1873 ns/op	    1560 B/op	       4 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_64_k_3/heap_topk-2         	  709189	      1993 ns/op	     896 B/op	       9 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_64_k_3/full_sort-2         	  110862	     11002 ns/op	    5528 B/op	       4 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_256_k_5/heap_topk-2        	  325389	      3855 ns/op	    1408 B/op	      11 allocs/op
+BenchmarkOpenAIAccountSchedulerSelectTopK/n_256_k_5/full_sort-2        	   30079	     39896 ns/op	   21912 B/op	       4 allocs/op
+BenchmarkUltrafastSchedulingCachedCatalog/ordinary-2                   	   34500	     31567 ns/op	   14880 B/op	      72 allocs/op
+BenchmarkUltrafastSchedulingCachedCatalog/forced-2                     	   43717	     27131 ns/op	   13992 B/op	      50 allocs/op
+BenchmarkUltrafastSchedulingCachedCatalog/ordinary_all_busy-2          	   34778	     32503 ns/op	   17272 B/op	      95 allocs/op
+BenchmarkUltrafastSchedulingCachedCatalog/forced_all_busy-2            	   21783	     60108 ns/op	   22832 B/op	     197 allocs/op
+BenchmarkUltrafastSchedulingCachedCatalog/forced_preferred_busy-2      	   19654	     60907 ns/op	   22208 B/op	     184 allocs/op
+PASS

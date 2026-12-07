@@ -1,0 +1,7 @@
+2026/12/07 12:51:55 Timezone initialized: UTC (UTC offset: +00:00)
+goos: linux
+goarch: amd64
+pkg: github.com/Wei-Shaw/sub2api/internal/service
+cpu: AMD Ryzen 7 9700X 8-Core Processor             
+BenchmarkOpenAIWSErrorEventFieldReuse-2   	 5816078	       608.4 ns/op	     488 B/op	      13 allocs/op
+PASS

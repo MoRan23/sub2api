@@ -1,0 +1,13 @@
+Mon Dec  7 12:47:13 UTC 2026
+    PID COMMAND         %CPU %MEM
+ 373659 chrome           709  0.5
+ 480176 bash            40.0  0.0
+4163102 fastctx         17.0  0.3
+ 377280 chrome          13.0  0.7
+   4359 MainThread       5.0  2.7
+  95908 MainThread       4.4  1.2
+    327 dockerd          1.6  0.2
+    219 containerd       1.4  0.1
+   4637 codex            0.8  0.3
+ 373611 chrome           0.4  0.2
+  95951 codex            0.4  0.3

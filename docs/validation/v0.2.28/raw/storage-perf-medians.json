@@ -1,0 +1,303 @@
+{
+  "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_1": {
+    "baseline": {
+      "ns/op": 135498.0,
+      "decoded-retained-B": 7120128.0,
+      "p95-ns": 242679.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 151827.0,
+      "decoded-retained-B": 7110400.0,
+      "p95-ns": 267105.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "change_percent": {
+      "ns/op": 12.051100385245528,
+      "decoded-retained-B": -0.13662675727177387,
+      "p95-ns": 10.065147787818486,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_10": {
+    "baseline": {
+      "ns/op": 137122.0,
+      "decoded-retained-B": 11298800.0,
+      "p95-ns": 230748.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 143795.0,
+      "decoded-retained-B": 11312904.0,
+      "p95-ns": 251336.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "change_percent": {
+      "ns/op": 4.866469275535645,
+      "decoded-retained-B": 0.12482741530073227,
+      "p95-ns": 8.922287517118232,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheReadSharing/accounts_2000_groups_100": {
+    "baseline": {
+      "ns/op": 140557.0,
+      "decoded-retained-B": 47913848.0,
+      "p95-ns": 230464.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "merged": {
+      "ns/op": 147884.0,
+      "decoded-retained-B": 47926960.0,
+      "p95-ns": 233501.0,
+      "B/op": 50784.0,
+      "allocs/op": 64.0
+    },
+    "change_percent": {
+      "ns/op": 5.212831804890539,
+      "decoded-retained-B": 0.02736578368742748,
+      "p95-ns": 1.3177763121355213,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_0_warm": {
+    "baseline": {
+      "ns/op": 4717728.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 9817374.0,
+      "B/op": 211426.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 5165599.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 10429587.0,
+      "B/op": 211426.0,
+      "allocs/op": 6404.0
+    },
+    "change_percent": {
+      "ns/op": 9.493362059025024,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": 6.2360158633052,
+      "B/op": 0.0,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_0_cold": {
+    "baseline": {
+      "ns/op": 72351582.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 95854284.0,
+      "B/op": 14733374.0,
+      "allocs/op": 161464.0
+    },
+    "merged": {
+      "ns/op": 72279514.0,
+      "account-views/op": 2000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 84076340.0,
+      "B/op": 14734088.0,
+      "allocs/op": 161466.0
+    },
+    "change_percent": {
+      "ns/op": -0.09960805003544904,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": -12.287342316385153,
+      "B/op": 0.004846140469938476,
+      "allocs/op": 0.0012386662042285224
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_50_warm": {
+    "baseline": {
+      "ns/op": 10505167.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 15835843.0,
+      "B/op": 2621037.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 11336001.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 16579609.0,
+      "B/op": 2621033.0,
+      "allocs/op": 6404.0
+    },
+    "change_percent": {
+      "ns/op": 7.908812872751092,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": 4.696725018049253,
+      "B/op": -0.00015261135192234931,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_50_cold": {
+    "baseline": {
+      "ns/op": 2738981977.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 2738971636.0,
+      "B/op": 2556150264.0,
+      "allocs/op": 2179293.0
+    },
+    "merged": {
+      "ns/op": 2543777740.0,
+      "account-views/op": 101000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 2543765157.0,
+      "B/op": 2556145464.0,
+      "allocs/op": 2179295.0
+    },
+    "change_percent": {
+      "ns/op": -7.126890159890964,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": -7.126998923036676,
+      "B/op": -0.00018778238773942135,
+      "allocs/op": 9.177288231576597e-05
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_warm": {
+    "baseline": {
+      "ns/op": 14092207.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 18506164.0,
+      "B/op": 5078636.0,
+      "allocs/op": 6404.0
+    },
+    "merged": {
+      "ns/op": 15546585.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 29998739.0,
+      "B/op": 5078638.0,
+      "allocs/op": 6404.0
+    },
+    "change_percent": {
+      "ns/op": 10.32044164551371,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": 62.1013355333931,
+      "B/op": 3.938065260555845e-05,
+      "allocs/op": 0.0
+    }
+  },
+  "BenchmarkSchedulerCacheSharingModes/accounts_2000_groups_100_shared_100_cold": {
+    "baseline": {
+      "ns/op": 5154231429.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 5154218043.0,
+      "B/op": 5099271840.0,
+      "allocs/op": 4201435.0
+    },
+    "merged": {
+      "ns/op": 5279958053.0,
+      "account-views/op": 200000.0,
+      "bucket-reads/op": 100.0,
+      "p95-sweep-ns": 5279946790.0,
+      "B/op": 5099311936.0,
+      "allocs/op": 4201461.0
+    },
+    "change_percent": {
+      "ns/op": 2.4392894601628967,
+      "account-views/op": 0.0,
+      "bucket-reads/op": 0.0,
+      "p95-sweep-ns": 2.4393369847974133,
+      "B/op": 0.0007863083447690045,
+      "allocs/op": 0.0006188361833414646
+    }
+  },
+  "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_0_percent": {
+    "baseline": {
+      "ns/op": 84293915.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": 53564904.0,
+      "allocs/op": 114692.0
+    },
+    "merged": {
+      "ns/op": 86344284.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": 53565243.0,
+      "allocs/op": 114693.0
+    },
+    "change_percent": {
+      "ns/op": 2.4324045217261503,
+      "MGET/op": 0.0,
+      "B/op": 0.0006328770793651017,
+      "allocs/op": 0.0008719003941060066
+    }
+  },
+  "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_1_percent": {
+    "baseline": {
+      "ns/op": 84037631.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 40.0,
+      "write-payload-B/op": 213906.0,
+      "B/op": 53854018.0,
+      "allocs/op": 115533.0
+    },
+    "merged": {
+      "ns/op": 87329150.0,
+      "MGET/op": 32.0,
+      "account-SET/op": 40.0,
+      "write-payload-B/op": 213906.0,
+      "B/op": 53853212.0,
+      "allocs/op": 115532.0
+    },
+    "change_percent": {
+      "ns/op": 3.9167203559081765,
+      "MGET/op": 0.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": -0.0014966385609382904,
+      "allocs/op": -0.0008655535647772439
+    }
+  },
+  "BenchmarkSchedulerCacheWriteChanges/accounts_2000_changed_100_percent": {
+    "baseline": {
+      "ns/op": 134540742.0,
+      "MGET/op": 16.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 82725622.0,
+      "allocs/op": 194489.0
+    },
+    "merged": {
+      "ns/op": 128231106.0,
+      "MGET/op": 16.0,
+      "account-SET/op": 4000.0,
+      "write-payload-B/op": 21413358.0,
+      "B/op": 82723121.0,
+      "allocs/op": 194488.0
+    },
+    "change_percent": {
+      "ns/op": -4.689758586287562,
+      "MGET/op": 0.0,
+      "account-SET/op": 0.0,
+      "write-payload-B/op": 0.0,
+      "B/op": -0.003023247138600471,
+      "allocs/op": -0.0005141678963815899
+    }
+  }
+}
