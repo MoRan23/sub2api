@@ -54,15 +54,18 @@ func TestAttributionExcludedGroupsRejectInvalidIDs(t *testing.T) {
 	}
 }
 
-func TestAttributionExcludedGroupsMatchAnyMembership(t *testing.T) {
+func TestAttributionExcludedGroupsRequireSoleMembership(t *testing.T) {
 	c := DefaultAttributionConfig()
 	c.ExcludedGroupIDs = []int64{7, 9}
-	groups := []AccountGroup{{GroupID: 3, Priority: 1}, {GroupID: 9, Priority: 20}}
-	require.True(t, c.ExcludesAutomaticChanges(groups), "lower-priority membership still protects the account")
-	require.False(t, c.ExcludesAutomaticChanges(groups[:1]))
+
+	require.True(t, c.ExcludesAutomaticChanges([]AccountGroup{{GroupID: 9}}))
+	require.False(t, c.ExcludesAutomaticChanges([]AccountGroup{{GroupID: 3}}))
+	require.False(t, c.ExcludesAutomaticChanges([]AccountGroup{{GroupID: 3}, {GroupID: 9, Priority: 20}}), "an excluded group does not protect an account with other memberships")
+	require.False(t, c.ExcludesAutomaticChanges([]AccountGroup{{GroupID: 7}, {GroupID: 9}}))
 	require.False(t, c.ExcludesAutomaticChanges(nil))
+
 	c.ExcludedGroupIDs = nil
-	require.False(t, c.ExcludesAutomaticChanges(groups))
+	require.False(t, c.ExcludesAutomaticChanges([]AccountGroup{{GroupID: 9}}))
 }
 
 func TestAttributionExcludedSnapshotRoundTrip(t *testing.T) {

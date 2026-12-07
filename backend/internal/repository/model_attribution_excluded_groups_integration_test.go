@@ -37,13 +37,13 @@ func requireAttributionExcludedResult(t *testing.T, job *service.AttributionJob,
 
 func TestAttributionExcludedGroupsPeriodicRecordsOnly(t *testing.T) {
 	ctx := context.Background()
-	_, accounts, account, primary := qqFixture(t)
+	_, accounts, account, _ := qqFixture(t)
 	r := &attributionRepository{db: integrationDB}
-	protected := attributionActionGroup(t, "protected-secondary")
+	protected := attributionActionGroup(t, "protected-single")
 	target := attributionActionGroup(t, "protected-action-target")
-	require.NoError(t, accounts.BindGroups(ctx, account.ID, []int64{primary, protected}))
+	require.NoError(t, accounts.BindGroups(ctx, account.ID, []int64{protected}))
 	c := attributionSetActions(t, r, []int64{target}, []int64{target})
-	c.GroupPriority = []int64{primary, protected}
+	c.GroupPriority = []int64{protected}
 	c.ExcludedGroupIDs = []int64{protected}
 	_, err := r.SaveConfig(ctx, c)
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestAttributionExcludedGroupsPeriodicRecordsOnly(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, jobs, 1, "protected accounts must remain in the periodic queue")
 		require.Equal(t, "scheduled", jobs[0].Source)
-		require.Equal(t, primary, jobs[0].Snapshot.GroupID, "a lower-priority protected membership still wins over automatic actions")
+		require.Equal(t, protected, jobs[0].Snapshot.GroupID)
 		require.True(t, jobs[0].Snapshot.AutomaticChangesExcluded)
 		job, err := r.Claim(ctx)
 		require.NoError(t, err)
@@ -78,7 +78,7 @@ func TestAttributionExcludedGroupsPeriodicRecordsOnly(t *testing.T) {
 	}
 
 	require.Equal(t, account.Credentials["model_mapping"], attributionMapping(t, accounts, account.ID))
-	attributionAssertGroups(t, accounts, account.ID, primary, protected)
+	attributionAssertGroups(t, accounts, account.ID, protected)
 	schedulable, revision, pause := attributionSchedulingState(t, account.ID)
 	require.True(t, schedulable)
 	require.Equal(t, originalRevision, revision)

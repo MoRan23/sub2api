@@ -198,12 +198,10 @@ func DefaultAttributionConfig() AttributionConfig {
 }
 
 func (c AttributionConfig) ExcludesAutomaticChanges(groups []AccountGroup) bool {
-	for _, group := range groups {
-		if slices.Contains(c.ExcludedGroupIDs, group.GroupID) {
-			return true
-		}
+	if len(groups) != 1 {
+		return false
 	}
-	return false
+	return slices.Contains(c.ExcludedGroupIDs, groups[0].GroupID)
 }
 
 func AttributionBaseURL(raw string) (string, error) {
