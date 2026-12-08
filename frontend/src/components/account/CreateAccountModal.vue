@@ -5191,7 +5191,7 @@ const openaiOAuthResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF
 const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OFF)
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
-const codexRequestCompressionEnabled = ref(false)
+const codexRequestCompressionEnabled = ref(true)
 type AnthropicAPIKeyAuthScheme = 'x_api_key' | 'authorization_bearer'
 const anthropicPassthroughEnabled = ref(false)
 const anthropicAPIKeyAuthScheme = ref<AnthropicAPIKeyAuthScheme>('x_api_key')
@@ -5717,10 +5717,12 @@ watch(
 watch(
   [accountCategory, () => form.platform],
   ([category, platform]) => {
+    if (platform === 'openai') {
+      codexRequestCompressionEnabled.value = category === 'oauth-based'
+    }
     if (platform === 'openai' && category !== 'oauth-based') {
       codexCLIOnlyEnabled.value = false
       codexCLIOnlyAppServerEnabled.value = false
-      codexRequestCompressionEnabled.value = false
     }
     if (platform !== 'anthropic' || category !== 'apikey') {
       anthropicPassthroughEnabled.value = false
@@ -6171,7 +6173,7 @@ const resetForm = () => {
   openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
   codexCLIOnlyEnabled.value = false
   codexCLIOnlyAppServerEnabled.value = false
-  codexRequestCompressionEnabled.value = false
+  codexRequestCompressionEnabled.value = true
   anthropicPassthroughEnabled.value = false
   anthropicAPIKeyAuthScheme.value = 'x_api_key'
   webSearchEmulationMode.value = 'default'
@@ -6297,8 +6299,8 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     delete extra.codex_cli_only_allow_app_server
   }
   delete extra.codex_request_compression
-  if (accountCategory.value === 'oauth-based' && codexRequestCompressionEnabled.value) {
-    extra.codex_request_compression = true
+  if (accountCategory.value === 'oauth-based') {
+    extra.codex_request_compression = codexRequestCompressionEnabled.value
   }
   // installation_id 固定仅对 OpenAI OAuth 生效；UUID 由服务端在创建时生成。
   if (accountCategory.value === 'oauth-based') {

@@ -1947,7 +1947,7 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.codex_request_compression).toBe(false)
   })
 
-  it('submits Codex request compression without rewriting unchanged attribution preferences', async () => {
+  it('defaults Codex request compression on for existing OAuth accounts and persists it', async () => {
     const account = buildAccount()
     account.type = 'oauth'
     account.extra = { openai_attribution_replace_whitelist_enabled: false }
@@ -1958,9 +1958,8 @@ describe('EditAccountModal', () => {
 
     const wrapper = mountModal(account)
     const toggle = wrapper.get('[data-testid="edit-codex-request-compression-toggle"]')
-    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(toggle.attributes('aria-checked')).toBe('true')
 
-    await toggle.trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1970,12 +1969,47 @@ describe('EditAccountModal', () => {
     expect(extra).not.toHaveProperty('codex_fingerprint_mode')
   })
 
+  it('persists an explicit opt-out when compression was previously unset', async () => {
+    const account = buildAccount()
+    account.type = 'oauth'
+    account.extra = { openai_attribution_replace_whitelist_enabled: false }
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    const toggle = wrapper.get('[data-testid="edit-codex-request-compression-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+
+    await toggle.trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.codex_request_compression).toBe(false)
+  })
+
   it('omits the Codex request compression toggle for OpenAI API key accounts', async () => {
     const account = buildAccount()
     account.type = 'apikey'
     const wrapper = mountModal(account)
 
     expect(wrapper.find('[data-testid="edit-codex-request-compression-toggle"]').exists()).toBe(false)
+  })
+
+  it.each([false, null, 'true'])('keeps stored compression value %s disabled', async (storedValue) => {
+    const account = buildAccount()
+    account.type = 'oauth'
+    account.extra = { codex_request_compression: storedValue }
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    expect(wrapper.get('[data-testid="edit-codex-request-compression-toggle"]').attributes('aria-checked')).toBe('false')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.codex_request_compression).toBe(false)
   })
 
   it('writes the upstream request id header into extra only when it changes', async () => {

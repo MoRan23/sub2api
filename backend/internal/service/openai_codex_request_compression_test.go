@@ -75,16 +75,34 @@ func TestApplyCodexRequestCompressionCompressesCodexResponses(t *testing.T) {
 	require.Equal(t, wire, readRequestBody(t, replay))
 }
 
-func TestApplyCodexRequestCompressionSkipsWhenNotApplicable(t *testing.T) {
+func TestApplyCodexRequestCompressionEligibility(t *testing.T) {
 	body := codexCompressionTestBody()
 	tests := []struct {
-		name    string
-		account *Account
-		target  string
-		prepare func(req *http.Request)
+		name           string
+		account        *Account
+		target         string
+		prepare        func(req *http.Request)
+		wantCompressed bool
 	}{
 		{name: "nil account", account: nil, target: chatgptCodexURL},
-		{name: "switch missing", account: newCodexCompressionAccount(AccountTypeOAuth, nil), target: chatgptCodexURL},
+		{
+			name:           "switch missing defaults on",
+			account:        newCodexCompressionAccount(AccountTypeOAuth, nil),
+			target:         chatgptCodexURL,
+			wantCompressed: true,
+		},
+		{
+			name:           "empty extra defaults on",
+			account:        newCodexCompressionAccount(AccountTypeOAuth, map[string]any{}),
+			target:         chatgptCodexURL,
+			wantCompressed: true,
+		},
+		{
+			name:           "setup token defaults on",
+			account:        newCodexCompressionAccount(AccountTypeSetupToken, nil),
+			target:         chatgptCodexURL,
+			wantCompressed: true,
+		},
 		{
 			name:    "switch off",
 			account: newCodexCompressionAccount(AccountTypeOAuth, map[string]any{"codex_request_compression": false}),
@@ -98,6 +116,16 @@ func TestApplyCodexRequestCompressionSkipsWhenNotApplicable(t *testing.T) {
 		{
 			name:    "API key account",
 			account: newCodexCompressionAccount(AccountTypeAPIKey, map[string]any{"codex_request_compression": true}),
+			target:  chatgptCodexURL,
+		},
+		{
+			name:    "API key defaults off",
+			account: newCodexCompressionAccount(AccountTypeAPIKey, nil),
+			target:  chatgptCodexURL,
+		},
+		{
+			name:    "other platform defaults off",
+			account: &Account{Platform: PlatformAnthropic, Type: AccountTypeOAuth},
 			target:  chatgptCodexURL,
 		},
 		{name: "compact sub-path", account: codexCompressionEnabledAccount(), target: chatgptCodexURL + "/compact"},
@@ -121,6 +149,11 @@ func TestApplyCodexRequestCompressionSkipsWhenNotApplicable(t *testing.T) {
 
 			require.NoError(t, applyCodexRequestCompression(req, tt.account))
 
+			if tt.wantCompressed {
+				require.Equal(t, "zstd", req.Header.Get("Content-Encoding"))
+				require.Equal(t, body, decodeZstd(t, readRequestBody(t, req.Body)))
+				return
+			}
 			require.Equal(t, wantEncoding, req.Header.Get("Content-Encoding"))
 			require.Equal(t, int64(len(body)), req.ContentLength)
 			require.Equal(t, body, readRequestBody(t, req.Body))
@@ -165,9 +198,9 @@ func (u *codexCompressionCaptureUpstream) DoWithTLS(req *http.Request, proxyURL 
 	return u.Do(req, proxyURL, accountID, accountConcurrency)
 }
 
-func TestDoOpenAIUpstreamSendsCompressedCodexPassthroughBody(t *testing.T) {
+func TestDoOpenAIUpstreamSendsCompressedCodexPassthroughBodyByDefault(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	account := codexCompressionEnabledAccount()
+	account := newCodexCompressionAccount(AccountTypeOAuth, nil)
 	account.Credentials = map[string]any{"chatgpt_account_id": "account-compression"}
 	body := codexCompressionTestBody()
 	rec := httptest.NewRecorder()
@@ -194,7 +227,7 @@ func TestDoOpenAIUpstreamSendsCompressedCodexPassthroughBody(t *testing.T) {
 }
 
 func TestDoOpenAIUpstreamKeepsCodexBodyWhenAccountSwitchOff(t *testing.T) {
-	account := newCodexCompressionAccount(AccountTypeOAuth, nil)
+	account := newCodexCompressionAccount(AccountTypeOAuth, map[string]any{"codex_request_compression": false})
 	body := codexCompressionTestBody()
 	upstream := &codexCompressionCaptureUpstream{}
 	svc := &OpenAIGatewayService{httpUpstream: upstream}

@@ -5145,7 +5145,9 @@ const syncFormFromAccount = (newAccount: Account | null) => {
       codexCLIOnlyEnabled.value = extra?.codex_cli_only === true
       codexCLIOnlyAppServerEnabled.value =
         extra?.codex_cli_only_allow_app_server === true
-      codexRequestCompressionEnabled.value = extra?.codex_request_compression === true
+      codexRequestCompressionEnabled.value =
+        !Object.prototype.hasOwnProperty.call(extra ?? {}, 'codex_request_compression') ||
+        extra?.codex_request_compression === true
     }
     const credentials = newAccount.credentials as Record<string, unknown> | undefined
     const compactMappings = credentials?.compact_model_mapping as Record<string, string> | undefined
@@ -6765,7 +6767,6 @@ const handleSubmit = async () => {
       const currentExtra = (props.account.extra as Record<string, unknown>) || {}
       const newExtra: Record<string, unknown> = { ...currentExtra }
       const hadCodexCLIOnlyEnabled = currentExtra.codex_cli_only === true
-      const hadCodexRequestCompression = currentExtra.codex_request_compression === true
       // An unrelated edit must not restore a stale attribution preference.
       delete newExtra.openai_attribution_replace_whitelist_enabled
       if ((props.account.type === 'oauth' || props.account.type === 'apikey') &&
@@ -6907,14 +6908,7 @@ const handleSubmit = async () => {
         } else {
           delete newExtra.codex_cli_only_allow_app_server
         }
-        if (codexRequestCompressionEnabled.value) {
-          newExtra.codex_request_compression = true
-        } else if (hadCodexRequestCompression) {
-          // Write false explicitly so the stored value is cleared.
-          newExtra.codex_request_compression = false
-        } else {
-          delete newExtra.codex_request_compression
-        }
+        newExtra.codex_request_compression = codexRequestCompressionEnabled.value
       }
 
       updatePayload.extra = newExtra

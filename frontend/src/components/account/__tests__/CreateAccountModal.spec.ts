@@ -885,9 +885,9 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')
 
-    expect(wrapper.find('[data-testid="create-codex-request-compression-toggle"]').exists()).toBe(
-      true
-    )
+    const toggle = wrapper.get('[data-testid="create-codex-request-compression-toggle"]')
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes('aria-checked')).toBe('true')
 
     await selectButtonByText(wrapper, 'API Key')
     expect(wrapper.find('[data-testid="create-codex-request-compression-toggle"]').exists()).toBe(
@@ -895,13 +895,11 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     )
   })
 
-  it('sends Codex request compression only after the toggle is enabled', async () => {
+  it('enables Codex request compression by default and persists an explicit opt-out', async () => {
     const untouched = await openCodexImportStep()
     await untouched.get('[data-testid="import-codex-session"]').trigger('click')
     await flushPromises()
-    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra).not.toHaveProperty(
-      'codex_request_compression'
-    )
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra?.codex_request_compression).toBe(true)
 
     importCodexSessionMock.mockClear()
     const wrapper = mountModal()
@@ -913,7 +911,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await flushPromises()
 
     const extra = importCodexSessionMock.mock.calls[0]?.[0]?.extra
-    expect(extra).toMatchObject({ codex_request_compression: true, openai_installation_pin_enabled: true })
+    expect(extra).toMatchObject({ codex_request_compression: false, openai_installation_pin_enabled: true })
     expect(extra).not.toHaveProperty('codex_fingerprint_mode')
   })
 

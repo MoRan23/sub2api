@@ -883,7 +883,7 @@ export default {
           "Effective only when the switch above is on. When enabled, this account also allows third-party clients that embed the Codex engine over the app-server protocol (e.g. Claude Code's codex plugin); they still pass the global engine-fingerprint gate. OR-combined with the global app-server toggle.",
         codexRequestCompression: 'Compress Codex requests (zstd)',
         codexRequestCompressionDesc:
-          'Compresses HTTP request bodies sent to the ChatGPT Codex Responses endpoint with zstd, as the official Codex client does when signed in with ChatGPT. Greatly reduces upload traffic for long conversations. WebSocket traffic and /compact are not affected.',
+          'Enabled by default. Compresses HTTP request bodies sent to the ChatGPT Codex Responses endpoint with zstd, matching the official Codex client when signed in with ChatGPT. This includes remote compaction requests sent through /responses. WebSocket and the standalone /responses/compact endpoint are unaffected.',
         codexImageTool: 'Codex image bridge policy',
         codexImageToolDesc:
           'Controls the hosted image_generation bridge and client-declared image tools on Codex /responses text requests. Hosted auto-injection applies only to non-Responses Lite requests. Account policy takes precedence over channel and global settings; standalone image-generation endpoints are unaffected.',
