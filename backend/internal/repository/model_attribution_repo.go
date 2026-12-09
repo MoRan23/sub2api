@@ -430,15 +430,28 @@ func enqueueAttribution(ctx context.Context, tx *sql.Tx, id int64, c service.Att
 }
 
 func (r *attributionRepository) Claim(ctx context.Context) (*service.AttributionJob, error) {
+	// Lease recovery is a terminal execution failure too. Use the same fenced
+	// writeback as workers so the third interrupted round can apply a mismatch.
+	rows, err := r.db.QueryContext(ctx, `SELECT `+attributionColumns+` FROM model_attribution_jobs WHERE status='running' AND (lease_until IS NULL OR lease_until<NOW()) ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	expired, err := attributionRows(rows)
+	_ = rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	for _, j := range expired {
+		j.Status, j.Reason = "failed", "interrupted"
+		if err = r.finish(ctx, j, true); err != nil {
+			return nil, err
+		}
+	}
 	tx, err := r.transaction(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	expired, err := tx.ExecContext(ctx, `WITH ended AS (UPDATE model_attribution_jobs SET status='failed',reason='interrupted',finished_at=NOW(),lease_until=NULL,claim_id=NULL,checkpoint=NULL,next_attempt_at=NULL WHERE status='running' AND (lease_until IS NULL OR lease_until<NOW()) RETURNING account_id) UPDATE model_attribution_state SET pass_streak=0 WHERE account_id IN (SELECT account_id FROM ended)`)
-	if err != nil {
-		return nil, err
-	}
 	c, err := attributionConfig(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -453,11 +466,6 @@ func (r *attributionRepository) Claim(ctx context.Context) (*service.Attribution
 			return nil, err
 		}
 	}
-	n, err := expired.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	_ = n
 	_ = disabledCount // History is pruned by account, outside the claim critical section.
 	limit := c.MaxConcurrentJobs
 	if limit == 0 {
@@ -585,6 +593,44 @@ func validAttributionAuthorization(old service.AttributionSnapshot, a *service.A
 	return old.Authorization == service.AttributionDigest([]any{current.Authorization, a.ParentAccountID})
 }
 
+func attributionExecutionFailureBaseline(snapshot service.AttributionSnapshot) string {
+	// Automatic model/group/scheduling changes must not reset execution failures.
+	return service.AttributionDigest([]any{snapshot.ConfigVersion, snapshot.Authorization, snapshot.Daybreak, service.AttributionPolicyDigest(snapshot)})
+}
+
+func previousAttributionExecutionFailureStreak(ctx context.Context, tx *sql.Tx, j *service.AttributionJob) (int, error) {
+	var status, authorization string
+	var snapshotJSON, resultJSON []byte
+	err := tx.QueryRowContext(ctx, `SELECT status,snapshot,authorization_digest,result
+		FROM model_attribution_jobs WHERE account_id=$1 AND id<$2 AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1`, j.AccountID, j.ID).
+		Scan(&status, &snapshotJSON, &authorization, &resultJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 1, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if status != "failed" && status != "mismatch" {
+		return 1, nil
+	}
+	var previous service.AttributionResult
+	if err = json.Unmarshal(resultJSON, &previous); err != nil {
+		return 0, err
+	}
+	if status == "mismatch" && !previous.ExecutionFailureAsMismatch {
+		return 1, nil
+	}
+	var previousSnapshot service.AttributionSnapshot
+	if err = json.Unmarshal(snapshotJSON, &previousSnapshot); err != nil {
+		return 0, err
+	}
+	previousSnapshot.Authorization = authorization
+	if attributionExecutionFailureBaseline(previousSnapshot) != attributionExecutionFailureBaseline(j.Snapshot) {
+		return 1, nil
+	}
+	return previous.ExecutionFailureStreak + 1, nil
+}
+
 func applyAttributionOverrides(s *service.AttributionSnapshot, options service.AttributionProbeOptions) {
 	if options.Model != "" {
 		s.Policy.Model = options.Model
@@ -705,13 +751,28 @@ func (r *attributionRepository) Cancel(ctx context.Context, id int64) (*service.
 	return j, tx.Commit()
 }
 
-func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.AttributionJob) error {
+func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.AttributionJob, expired bool) error {
 	tx, err := r.transaction(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	owned, err := ownsAttributionClaim(ctx, tx, j)
+	owned := false
+	if !expired {
+		owned, err = ownsAttributionClaim(ctx, tx, j)
+	}
+	if expired {
+		current, readErr := scanAttribution(tx.QueryRowContext(ctx, `SELECT `+attributionColumns+` FROM model_attribution_jobs WHERE id=$1 AND COALESCE(claim_id::text,'')=$2 AND status='running' AND (lease_until IS NULL OR lease_until<NOW()) FOR UPDATE`, j.ID, j.Claim))
+		if errors.Is(readErr, sql.ErrNoRows) {
+			return nil
+		}
+		if readErr != nil {
+			return readErr
+		}
+		*j = *current
+		j.Status, j.Reason = "failed", "interrupted"
+		owned = true
+	}
 	if err != nil {
 		return err
 	}
@@ -722,7 +783,9 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 	accountChanged := false
 	var qqAccount *service.Account
 	j.Result.PassStreak = 0
-	if j.Status == "passed" || j.Status == "mismatch" {
+	j.Result.ExecutionFailureStreak = 0
+	j.Result.ExecutionFailureAsMismatch = false
+	if j.Status == "passed" || j.Status == "mismatch" || j.Status == "failed" {
 		c, e := attributionConfig(ctx, tx)
 		if e != nil {
 			return e
@@ -762,12 +825,26 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 			s.Authorization = j.Snapshot.Authorization
 		}
 		valid = valid && !modeChanged && !schedulingChanged && !groupsChanged
-		if valid {
+		executionFailureThresholdReached := false
+		if j.Status == "failed" && a != nil && a.IsOpenAIOAuth() && valid {
+			j.Result.ExecutionFailureStreak, e = previousAttributionExecutionFailureStreak(ctx, tx, j)
+			if e != nil {
+				return e
+			}
+			if j.Result.ExecutionFailureStreak >= 3 {
+				j.Status = "mismatch"
+				executionFailureThresholdReached = true
+				j.Result.ExecutionFailureAsMismatch = true
+			}
+		}
+		if valid && j.Status != "failed" {
 			qqAccount = a
 		}
 		// Exclusions restrict writeback only: a running diagnostic retains its
 		// verdict even when protection was added after it started.
-		if authorizationValid && (j.Snapshot.AutomaticChangesExcluded || s.AutomaticChangesExcluded) {
+		if j.Status == "failed" {
+			j.Result.Action = "none"
+		} else if authorizationValid && (j.Snapshot.AutomaticChangesExcluded || s.AutomaticChangesExcluded) {
 			qqAccount = a
 			j.Result.Action, j.Reason = "record_only", "automatic_changes_excluded"
 		} else if !valid {
@@ -797,7 +874,7 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 			j.Result.Action, j.Reason = "record_only", "engine_models_managed_by_upstream"
 		} else if j.Snapshot.Version >= 3 && j.Snapshot.Daybreak != nil && *j.Snapshot.Daybreak != service.ReadDiagnosticDaybreakPreferences(a) {
 			j.Result.Action, j.Reason = "stale_policy", "daybreak_preferences_changed"
-		} else if issue := service.AttributionDaybreakIssue(j.Snapshot, j.Result); issue != "" {
+		} else if issue := service.AttributionDaybreakIssue(j.Snapshot, j.Result); issue != "" && !executionFailureThresholdReached {
 			j.Result.Action, j.Reason = "stale_policy", issue
 		} else if j.Snapshot.EffectiveResultMode() == service.AttributionResultModeReplace && (len(s.Policy.HighModels) == 0 || len(s.Policy.LowModels) == 0) {
 			// Manual diagnostics work before automatic allowlist management is set up.
@@ -903,8 +980,8 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 			}
 		}
 	}
-	// Failed, abnormal, skipped, stale and unconfigured results break a streak,
-	// but do not change the latest valid verdict, allowlist or scheduling state.
+	// Non-passing results break the pass streak. Failed results below the OAuth
+	// threshold, abnormal, skipped, stale and unconfigured results keep the last verdict.
 	// This is committed with the job, account change and outbox, including on recovery.
 	if _, err = tx.ExecContext(ctx, `UPDATE model_attribution_state SET pass_streak=$2 WHERE account_id=$1`, j.AccountID, passStreak); err != nil {
 		return err
@@ -916,7 +993,7 @@ func (r *attributionRepository) finishAttempt(ctx context.Context, j *service.At
 	if err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE model_attribution_jobs SET status=$3,reason=$4,result=$5,finished_at=NOW(),lease_until=NULL,claim_id=NULL,checkpoint=NULL,next_attempt_at=NULL WHERE id=$1 AND claim_id=$2 AND status='running'`, j.ID, j.Claim, j.Status, j.Reason, b); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE model_attribution_jobs SET status=$3,reason=$4,result=$5,finished_at=NOW(),lease_until=NULL,claim_id=NULL,checkpoint=NULL,next_attempt_at=NULL WHERE id=$1 AND COALESCE(claim_id::text,'')=$2 AND status='running'`, j.ID, j.Claim, j.Status, j.Reason, b); err != nil {
 		return err
 	}
 	if err = qqRecordAttribution(ctx, tx, qqAccount, j, accountChanged); err != nil {

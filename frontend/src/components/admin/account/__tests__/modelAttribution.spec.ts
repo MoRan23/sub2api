@@ -46,6 +46,30 @@ beforeEach(() => { vi.clearAllMocks(); api.config.mockResolvedValue(config()); a
 afterEach(() => { vi.useRealTimers() })
 
 describe('attribution account UI', () => {
+  it('shows execution failure counts and threshold handling without changing the failure reason', async () => {
+    const failed = job(1, 'failed')
+    failed.reason = 'probe_failed'
+    failed.result = { duration_ms: 1200, action: 'none', execution_failure_streak: 2 }
+    const wrapper = mount(AttributionResult, { props: { job: failed } })
+    expect(wrapper.text()).toContain('attribution.status.failed')
+    expect(wrapper.text()).toContain('attribution.reasons.probe_failed')
+    expect(wrapper.get('[data-testid="attribution-execution-failure-streak"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="attribution-result-action"]').text()).toBe('attribution.actions.none')
+
+    const mismatch = job(2, 'mismatch')
+    mismatch.reason = 'probe_failed'
+    mismatch.result = { duration_ms: 1200, action: 'low', execution_failure_streak: 4, execution_failure_as_mismatch: true }
+    await wrapper.setProps({ job: mismatch })
+    expect(wrapper.text()).toContain('attribution.status.mismatch')
+    expect(wrapper.text()).toContain('attribution.reasons.probe_failed')
+    expect(wrapper.get('[data-testid="attribution-execution-failure-streak"]').text()).toBe('4')
+    expect(wrapper.get('[data-testid="attribution-result-action"]').text()).toBe('attribution.actions.low · attribution.executionFailureApplied')
+
+    await wrapper.setProps({ job: job(3, 'abnormal') })
+    expect(wrapper.find('[data-testid="attribution-execution-failure-streak"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('attribution.executionFailureApplied')
+    wrapper.unmount()
+  })
   it('shows frozen applied tier and ordered group changes, without inferring legacy evidence', async () => {
     const current = job()
     current.snapshot.version = 5

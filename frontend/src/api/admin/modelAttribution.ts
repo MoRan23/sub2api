@@ -34,6 +34,8 @@ export interface AttributionJob {
     completed_probes?: number
     action: string
     pass_streak?: number
+    execution_failure_streak?: number
+    execution_failure_as_mismatch?: boolean
     before?: Record<string, unknown> | null
     after?: Record<string, unknown> | null
     applied_tier?: 'high' | 'low'

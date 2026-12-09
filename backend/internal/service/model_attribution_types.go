@@ -522,23 +522,25 @@ func (s AttributionSnapshot) EffectiveResultMode() string {
 }
 
 type AttributionResult struct {
-	AppliedTier      string                        `json:"applied_tier,omitempty"`
-	GroupsBefore     *[]int64                      `json:"groups_before,omitempty"`
-	GroupsAfter      *[]int64                      `json:"groups_after,omitempty"`
-	CompletedProbes  int                           `json:"completed_probes"`
-	Daybreak         []*DiagnosticDaybreakEvidence `json:"daybreak,omitempty"`
-	Analysis         *AttributionAnalysis          `json:"analysis,omitempty"`
-	Usage            []*OpenAIUsage                `json:"usage,omitempty"`
-	ActualModels     []string                      `json:"actual_models,omitempty"`
-	UpstreamModels   []string                      `json:"upstream_models,omitempty"`
-	DurationMS       int64                         `json:"duration_ms"`
-	Retries          int                           `json:"retries,omitempty"`
-	Action           string                        `json:"action"`
-	PassStreak       int                           `json:"pass_streak,omitempty"`
-	Before           map[string]any                `json:"before"`
-	After            map[string]any                `json:"after"`
-	SchedulingBefore *bool                         `json:"scheduling_before,omitempty"`
-	SchedulingAfter  *bool                         `json:"scheduling_after,omitempty"`
+	AppliedTier                string                        `json:"applied_tier,omitempty"`
+	GroupsBefore               *[]int64                      `json:"groups_before,omitempty"`
+	GroupsAfter                *[]int64                      `json:"groups_after,omitempty"`
+	CompletedProbes            int                           `json:"completed_probes"`
+	Daybreak                   []*DiagnosticDaybreakEvidence `json:"daybreak,omitempty"`
+	Analysis                   *AttributionAnalysis          `json:"analysis,omitempty"`
+	Usage                      []*OpenAIUsage                `json:"usage,omitempty"`
+	ActualModels               []string                      `json:"actual_models,omitempty"`
+	UpstreamModels             []string                      `json:"upstream_models,omitempty"`
+	DurationMS                 int64                         `json:"duration_ms"`
+	Retries                    int                           `json:"retries,omitempty"`
+	Action                     string                        `json:"action"`
+	PassStreak                 int                           `json:"pass_streak,omitempty"`
+	ExecutionFailureStreak     int                           `json:"execution_failure_streak,omitempty"`
+	ExecutionFailureAsMismatch bool                          `json:"execution_failure_as_mismatch,omitempty"`
+	Before                     map[string]any                `json:"before"`
+	After                      map[string]any                `json:"after"`
+	SchedulingBefore           *bool                         `json:"scheduling_before,omitempty"`
+	SchedulingAfter            *bool                         `json:"scheduling_after,omitempty"`
 }
 type AttributionJob struct {
 	ID            int64                  `json:"id"`

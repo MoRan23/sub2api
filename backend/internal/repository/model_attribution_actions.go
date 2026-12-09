@@ -17,6 +17,10 @@ import (
 // Retrying a failed commit only retries database work. Each attempt receives a
 // fresh result so rolled-back actions cannot leak into the eventual audit row.
 func (r *attributionRepository) Finish(ctx context.Context, j *service.AttributionJob) error {
+	return r.finish(ctx, j, false)
+}
+
+func (r *attributionRepository) finish(ctx context.Context, j *service.AttributionJob, expired bool) error {
 	if j == nil {
 		return nil
 	}
@@ -30,7 +34,7 @@ func (r *attributionRepository) Finish(ctx context.Context, j *service.Attributi
 		if err = json.Unmarshal(result, &candidate.Result); err != nil {
 			return err
 		}
-		err = r.finishAttempt(ctx, &candidate)
+		err = r.finishAttempt(ctx, &candidate, expired)
 		if err == nil {
 			*j = candidate
 			return nil
