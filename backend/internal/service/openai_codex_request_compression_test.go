@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/gin-gonic/gin"
 	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
 )
 
 func newCodexCompressionAccount(accountType string, extra map[string]any) *Account {
@@ -178,12 +180,14 @@ func TestApplyCodexRequestCompressionSupportsSetupTokenAccounts(t *testing.T) {
 
 // codexCompressionCaptureUpstream records the last request it receives.
 type codexCompressionCaptureUpstream struct {
-	header http.Header
-	body   []byte
-	length int64
+	request *http.Request
+	header  http.Header
+	body    []byte
+	length  int64
 }
 
 func (u *codexCompressionCaptureUpstream) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	u.request = req
 	u.header = req.Header.Clone()
 	u.length = req.ContentLength
 	body, err := io.ReadAll(req.Body)
@@ -222,8 +226,11 @@ func TestDoOpenAIUpstreamSendsCompressedCodexPassthroughBodyByDefault(t *testing
 
 	require.Equal(t, "zstd", upstream.header.Get("Content-Encoding"))
 	require.Equal(t, int64(len(upstream.body)), upstream.length)
-	require.Equal(t, semanticBody, decodeZstd(t, upstream.body))
+	orderedBody := orderCodexResponsesRoutingFields(semanticBody)
+	require.Equal(t, orderedBody, decodeZstd(t, upstream.body))
+	require.Equal(t, orderedBody, openAIUpstreamRequestBodySnapshot(upstream.request, nil))
 	require.Equal(t, semanticBody, openAIUpstreamRequestBodySnapshot(req, nil))
+	require.Empty(t, req.Header.Get("Content-Encoding"))
 }
 
 func TestDoOpenAIUpstreamKeepsCodexBodyWhenAccountSwitchOff(t *testing.T) {
@@ -237,5 +244,63 @@ func TestDoOpenAIUpstreamKeepsCodexBodyWhenAccountSwitchOff(t *testing.T) {
 	_ = resp.Body.Close()
 
 	require.Empty(t, upstream.header.Get("Content-Encoding"))
-	require.Equal(t, body, upstream.body)
+	require.Equal(t, orderCodexResponsesRoutingFields(body), upstream.body)
+}
+
+func TestDoOpenAIUpstreamRoutingOrderBeforeCompressionAndAfterRebuild(t *testing.T) {
+	account := newCodexCompressionAccount(AccountTypeOAuth, nil)
+	body := []byte(`{"input":[{"content":"<raw>"}],"service_tier":"ultrafast","stream":true,"model":"gpt-6.2-sol"}`)
+	request := newCodexUpstreamTestRequest(t, chatgptCodexURL, body)
+	upstream := &codexCompressionCaptureUpstream{}
+	svc := &OpenAIGatewayService{httpUpstream: upstream}
+	for range 2 {
+		semanticBody := openAIUpstreamRequestBodySnapshot(request, nil)
+		resp, err := svc.doOpenAIUpstream(request, "", account)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		wire := decodeZstd(t, upstream.body)
+		require.True(t, bytes.HasPrefix(wire, []byte(`{"model":"gpt-6.2-sol","stream":true,"service_tier":"ultrafast",`)))
+		require.Equal(t, wire, openAIUpstreamRequestBodySnapshot(upstream.request, nil))
+		require.Equal(t, semanticBody, openAIUpstreamRequestBodySnapshot(request, nil))
+		require.JSONEq(t, string(semanticBody), string(wire))
+		require.Empty(t, request.Header.Get("Content-Encoding"), "compression must leave the semantic request unencoded")
+		replay, err := upstream.request.GetBody()
+		require.NoError(t, err)
+		replayedWire := readRequestBody(t, replay)
+		require.Equal(t, upstream.body, replayedWire)
+		require.Equal(t, wire, decodeZstd(t, replayedWire))
+		require.NoError(t, replay.Close())
+		require.Equal(t, "ultrafast", gjson.GetBytes(wire, "service_tier").String())
+
+		// Recovery can rebuild a map after an attempt; the next physical send
+		// must restore routing order after that encoder has sorted its fields.
+		rebuilt, err := marshalOpenAIUpstreamJSON(map[string]any{
+			"model": "gpt-6.2-sol", "stream": true, "service_tier": "ultrafast",
+			"input": []string{"recovered"},
+		})
+		require.NoError(t, err)
+		setOpenAIRequestBodySnapshot(request, rebuilt)
+	}
+}
+
+func TestOpenAIForwardResetRetryKeepsCompressedRoutingOrder(t *testing.T) {
+	upstream := &openAIResetRetryUpstream{
+		errors: []error{syscall.ECONNRESET, nil},
+		responses: []*http.Response{
+			nil,
+			openAIResetRetryStreamResponse("rid-routing-retry", io.NopCloser(strings.NewReader(openAIResetRetryCompletedStream))),
+		},
+	}
+	c, _, body, svc := newOpenAIResetRetryForward(t, upstream, nil)
+	result, err := svc.Forward(c.Request.Context(), c, newOpenAIResetRetryAccount(), body)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Len(t, upstream.bodies, 2)
+	for index, wire := range upstream.bodies {
+		require.Equal(t, "zstd", upstream.requests[index].Header.Get("Content-Encoding"))
+		decoded := decodeZstd(t, wire)
+		require.True(t, bytes.HasPrefix(decoded, []byte(`{"model":"gpt-5.5","stream":true,`)))
+		require.Equal(t, decoded, openAIUpstreamRequestBodySnapshot(upstream.requests[index], nil))
+	}
+	require.Equal(t, upstream.bodies[0], upstream.bodies[1])
 }

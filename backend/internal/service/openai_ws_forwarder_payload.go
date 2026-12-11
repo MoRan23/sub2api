@@ -174,6 +174,14 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeadersWithBody(
 	sessionResolution := resolveOpenAIWSSessionHeaders(c, promptCacheKey)
 	if c != nil && c.Request != nil {
 		copyOpenAITimingMetricsHeader(headers, c.Request.Header)
+		for name, values := range c.Request.Header {
+			if !strings.EqualFold(name, openAICodexExcludeHeader) && !strings.EqualFold(name, openAICodexExcludeStreamFieldsHeader) {
+				continue
+			}
+			for _, value := range values {
+				headers.Add(name, value)
+			}
+		}
 		if v := strings.TrimSpace(c.Request.Header.Get("accept-language")); v != "" {
 			headers.Set("accept-language", v)
 		}
@@ -320,6 +328,7 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeadersWithBody(
 			headers.Set("user-agent", resolveCodexClientIdentityPlan(CodexClientIdentityNormalize, "").UserAgent)
 		}
 	}
+	applyOpenAICodexResponseExclusionDefaults(headers, account)
 	// 账号级请求头覆写（仅 openai api_key 账号启用时生效；OAuth 路径 no-op）。
 	// 覆盖所有 WS 模式（ctx_pool/dedicated/passthrough）的握手头。
 	account.ApplyHeaderOverrides(withHeaderOverrideConnectionScope(ctx), headers)

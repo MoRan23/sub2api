@@ -7,8 +7,8 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// Bundled metadata from openai/codex rust-v0.173.0, with the existing local
-// Daybreak descriptors preserved. Main instructions (instructions_template and
+// Bundled metadata from openai/codex rust-v0.173.0, verified against local 0.177.1,
+// with the existing local Daybreak descriptors preserved. Main instructions (instructions_template and
 // the compatibility base_instructions copy) are omitted: pkg/openai embeds them
 // separately for both catalog generation and requests without instructions.
 //

@@ -15,13 +15,13 @@ import (
 )
 
 // CodexWireProfileCommit records the original fixture baseline. The typed
-// metadata shape is verified against local Codex 0.173.0 responses_metadata.rs;
+// metadata shape is verified against local Codex 0.177.1 responses_metadata.rs;
 // this does not claim that the entire local source tree matches a remote commit. These
 // constants are plan bookkeeping and are never serialized onto the wire.
 const (
 	CodexWireProfileRevision             = "responses_metadata"
 	CodexWireProfileCommit               = "316795b"
-	CodexWireProfileCompatibilityVersion = "0.173.0"
+	CodexWireProfileCompatibilityVersion = "0.177.1"
 )
 
 type CodexTurnIDKind string

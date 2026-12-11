@@ -179,6 +179,78 @@ func TestCodexTelemetryAnalyticsFailureIsNotAnExplicitInterrupt(t *testing.T) {
 	require.Nil(t, tool.EventParams["originating_response_id"])
 }
 
+func TestCodexTelemetryAnalyticsErrorSubreasonRemainsUnknown(t *testing.T) {
+	for _, test := range []struct {
+		status     string
+		httpStatus int
+	}{
+		{"completed", 200},
+		{"failed", 403},
+		{"failed", 429},
+	} {
+		profile := codexTelemetryEventTestProfile()
+		event := codexMainTurnEvent(profile, codexTelemetryTerminal{status: test.status, httpStatus: test.httpStatus, finished: profile.started.Add(time.Second)})
+		body, err := json.Marshal(event.EventParams)
+		require.NoError(t, err)
+		var params map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(body, &params))
+		require.Equal(t, "null", string(params["codex_error_subreason"]), "HTTP status alone does not identify a client error subreason: %d", test.httpStatus)
+	}
+}
+
+func TestCodexTelemetryAnalyticsTitlePhasesPartitionDuration(t *testing.T) {
+	for _, duration := range []int64{0, 100, 101} {
+		t.Run((time.Duration(duration) * time.Millisecond).String(), func(t *testing.T) {
+			profile := codexTelemetryEventTestProfile()
+			profile.ended = profile.started.Add(time.Duration(duration) * time.Millisecond)
+			event := codexTitleTurnEvent(profile, "synthetic-title-thread")
+			body, err := json.Marshal(event.EventParams)
+			require.NoError(t, err)
+			var params struct {
+				Duration       int64           `json:"duration_ms"`
+				Before         int64           `json:"before_first_sampling_ms"`
+				Sampling       int64           `json:"sampling_ms"`
+				Between        int64           `json:"between_sampling_overhead_ms"`
+				After          int64           `json:"after_last_sampling_ms"`
+				ToolBlocking   int64           `json:"tool_blocking_ms"`
+				Compaction     int64           `json:"compaction_ms"`
+				SamplingCount  int             `json:"sampling_request_count"`
+				Interrupt      json.RawMessage `json:"explicit_client_interrupt_requested_at_ms"`
+				ErrorSubreason json.RawMessage `json:"codex_error_subreason"`
+			}
+			require.NoError(t, json.Unmarshal(body, &params))
+			require.Equal(t, duration, params.Duration)
+			require.Equal(t, params.Duration, params.Before+params.Sampling+params.Between+params.After+params.ToolBlocking+params.Compaction)
+			require.Equal(t, 1, params.SamplingCount)
+			require.Zero(t, params.Between)
+			require.Equal(t, duration%2, params.After)
+			require.Equal(t, "null", string(params.Interrupt))
+			require.Equal(t, "null", string(params.ErrorSubreason))
+			require.Equal(t, "simulated", event.source)
+		})
+	}
+}
+
+func TestCodexTelemetryAnalyticsGuardianPreservesRootTurn(t *testing.T) {
+	for _, test := range []struct {
+		rootTurnID string
+		expected   string
+	}{
+		{"actual-root-turn", `"actual-root-turn"`},
+		{"", `null`},
+	} {
+		profile := codexTelemetryEventTestProfile()
+		profile.rootTurnID = test.rootTurnID
+		event := codexGuardianReviewEvent(profile)
+		body, err := json.Marshal(event.EventParams)
+		require.NoError(t, err)
+		var params map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(body, &params))
+		require.Equal(t, test.expected, string(params["root_turn_id"]))
+		require.Equal(t, "simulated", event.source)
+	}
+}
+
 func TestCodexTelemetryAnalyticsDesktopAndCLIIdentity(t *testing.T) {
 	for _, test := range []struct {
 		name, userAgent, version, product, appVersion, transport, os, osVersion, arch string

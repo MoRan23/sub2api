@@ -102,16 +102,18 @@ type openAIWSAcquireRequest struct {
 }
 
 type openAIWSHandshakeCompatibilityKey struct {
-	betaFeatures     string
-	timingMetrics    string
-	guardian         string
-	parentPinID      string
-	routingScope     [32]byte
-	originator       string
-	identityDigest   string
-	reportedIdentity [32]byte
-	residency        string
-	transportScope   openAIWSTransportScope
+	betaFeatures       string
+	timingMetrics      string
+	responseExclusions openAIWSResponseExclusionKey
+	streamExclusions   openAIWSResponseExclusionKey
+	guardian           string
+	parentPinID        string
+	routingScope       [32]byte
+	originator         string
+	identityDigest     string
+	reportedIdentity   [32]byte
+	residency          string
+	transportScope     openAIWSTransportScope
 }
 
 type openAIWSConnLease struct {
@@ -873,7 +875,8 @@ func (c *openAIWSConn) matchesHandshakeCompatibility(compatibility openAIWSHands
 	// pre-V2 mirror fields instead of dialing it through the pool.
 	return c.handshakeCompatibility == (openAIWSHandshakeCompatibilityKey{}) &&
 		c.betaFeatures == compatibility.betaFeatures &&
-		c.identityDigest == compatibility.identityDigest && compatibility.residency == "" && compatibility.timingMetrics == "" && compatibility.guardian == "" && compatibility.parentPinID == "" && compatibility.originator == "" && compatibility.routingScope == ([32]byte{}) && compatibility.reportedIdentity == ([32]byte{})
+		c.identityDigest == compatibility.identityDigest && compatibility.residency == "" && compatibility.timingMetrics == "" && compatibility.guardian == "" && compatibility.parentPinID == "" && compatibility.originator == "" && compatibility.routingScope == ([32]byte{}) && compatibility.reportedIdentity == ([32]byte{}) &&
+		compatibility.responseExclusions == (openAIWSResponseExclusionKey{}) && compatibility.streamExclusions == (openAIWSResponseExclusionKey{})
 }
 
 // A timing request is advisory and fixed at handshake. A continuation pinned to
@@ -2590,12 +2593,14 @@ func normalizeOpenAIWSHandshakeCompatibility(headers http.Header, identityDigest
 		identityDigest = stringsTrim(identityDigests[0])
 	}
 	return openAIWSHandshakeCompatibilityKey{
-		betaFeatures:   normalizeOpenAIWSBetaFeatures(headers),
-		timingMetrics:  openAITimingMetricsCompatibility(headers),
-		guardian:       openAIGuardianCompatibility(headers),
-		originator:     headers.Get("originator"),
-		identityDigest: identityDigest,
-		residency:      normalizeOpenAIWSResidency(headers),
+		betaFeatures:       normalizeOpenAIWSBetaFeatures(headers),
+		timingMetrics:      openAITimingMetricsCompatibility(headers),
+		responseExclusions: openAIWSResponseExclusionCompatibility(headers, openAICodexExcludeHeader),
+		streamExclusions:   openAIWSResponseExclusionCompatibility(headers, openAICodexExcludeStreamFieldsHeader),
+		guardian:           openAIGuardianCompatibility(headers),
+		originator:         headers.Get("originator"),
+		identityDigest:     identityDigest,
+		residency:          normalizeOpenAIWSResidency(headers),
 	}
 }
 

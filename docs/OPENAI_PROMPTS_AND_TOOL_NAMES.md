@@ -12,7 +12,7 @@ Python 保留名兼容补丁已移除：不再把 `python` 自动改成 `python_
 
 账号连接测试、compact 测试、服务端合成模型目录与业务缺省指令共用按模型选择的官方模板。糖果测试继续使用专用题目指令。
 
-主流模型的主模板及能力字段与本地 Codex **0.173.0** 源码的 `codex-rs/models-manager/models.json` 对齐。完整目录与精简目录包含 12 条同步的非 Daybreak 模型及两条保留的本地 Daybreak 条目；Daybreak Blue/Red 和旧版 `instructions.txt` 保留既有模板。实时上游和管理员显式覆盖继续优先。同步例外见 [0.173 适配说明](codex-0.173-compatibility.md)。主模板来源如下：
+主流模型的主模板及能力字段已对照本地 Codex **0.177.1** 源码的 `codex-rs/models-manager/models.json` 核对。完整目录与精简目录沿用 12 条已对齐的非 Daybreak 模型及两条本地 Daybreak 条目；Daybreak Blue/Red 和旧版 `instructions.txt` 保留既有模板。实时上游和管理员显式覆盖继续优先。保留的本地扩展见 [0.177.1 适配说明](codex-0.177.1-compatibility.md)。主模板来源如下：
 
 | 模型 | 本地模板 |
 | --- | --- |
@@ -35,7 +35,7 @@ GPT-6.1 Terra 已有默认目录条目、前端候选和映射预设。Terra 只
 
 官方当前目录已移除 GPT-5.4，按本项目要求不保留旧快照或专用模板，同时删除默认列表、前端主模型／日期候选、指向 5.4 的映射预设和 OpenCode 配置条目。GPT-5.4 Mini 也从默认列表、前端候选和 OpenCode 配置中删除。账号探测、缺省模型及旧别名兜底、未配置的 Opus / Haiku 分发改用当前列表首选 GPT-5.6 Sol；已保存的显式映射和历史记录不做迁移。计费兜底与探测默认模型解耦，保持既有金额规则。
 
-### Codex 0.173.0 目录默认值
+### Codex 0.177.1 核对后的目录默认值
 
 GPT-6.1 Terra 默认推理为 `low`，提供 `low / medium / high / xhigh / max / ultra`；默认上下文 500,000，最大上下文 872,000，最低 Codex 客户端版本 0.153.0。官方条目声明 `shell_command`、多代理 `v2`（Ultra 工作流推理为 `xhigh`）、`code_mode_only` 和 `use_responses_lite=true`；实际工具与传输能力仍按账号路径投影。
 

@@ -130,6 +130,7 @@ func codexTitleTurnEvent(profile codexTelemetryProfile, threadID string) codexAn
 	params := codexTurnEventBase(title, codexTurnSpec{threadID, turnID, profile.model, profile.effort})
 	params["approval_policy"], params["approvals_reviewer"] = "never", "user"
 	params["before_first_sampling_ms"], params["sampling_ms"] = duration/2, duration/2
+	params["between_sampling_overhead_ms"], params["after_last_sampling_ms"] = int64(0), duration-duration/2-duration/2
 	completed := codexActivityCompletedAt(profile)
 	params["started_at"], params["completed_at"], params["duration_ms"] = completed.Add(-time.Duration(duration)*time.Millisecond).Unix(), completed.Unix(), duration
 	params["ephemeral"], params["is_first_turn"] = true, true
@@ -223,8 +224,9 @@ func codexTurnEventBase(profile codexTelemetryProfile, spec codexTurnSpec) map[s
 	requestCount := max(profile.samplingCount, 1)
 	params := map[string]any{
 		"app_server_client": codexAppServerClient(profile), "cache_write_input_tokens": 0,
-		"cached_input_tokens": 0, "codex_error_http_status_code": nil, "codex_error_kind": nil,
-		"codex_turn_source": nil, "collaboration_mode": "default", "compaction_ms": 0,
+		"cached_input_tokens": 0, "codex_error_http_status_code": nil, "codex_error_kind": nil, "codex_error_subreason": nil,
+		"explicit_client_interrupt_requested_at_ms": nil,
+		"codex_turn_source":                         nil, "collaboration_mode": "default", "compaction_ms": 0,
 		"dynamic_tool_call_count": dynamicCount, "ephemeral": false, "file_change_count": fileCount,
 		"image_generation_count": 0, "image_preparations": []any{},
 		"initialization_mode": "new", "input_tokens": 0, "is_first_turn": profile.firstThread,
@@ -312,7 +314,7 @@ func codexGuardianReviewEvent(profile codexTelemetryProfile) codexAnalyticsEvent
 	return newCodexAnalyticsEvent(profile, "codex_guardian_review", map[string]any{
 		"guardian_context_mode": codexOptionalString(review.contextMode),
 		"session_id":            profile.sessionID, "app_server_client": codexAppServerClient(profile), "runtime": codexRuntime(profile),
-		"thread_id": profile.threadID, "turn_id": profile.turnID, "review_id": codexActivityID(profile, "guardian-review"),
+		"thread_id": profile.threadID, "turn_id": profile.turnID, "root_turn_id": codexOptionalString(profile.rootTurnID), "review_id": codexActivityID(profile, "guardian-review"),
 		"target_item_id": target, "approval_request_source": "main_turn", "reviewed_action": action, "reviewed_action_truncated": review.truncated,
 		"decision": "approved", "terminal_status": "approved", "failure_reason": nil, "attempt_count": 1,
 		"risk_level": codexOptionalString(review.risk), "user_authorization": codexOptionalString(review.authorization), "outcome": codexOptionalString(review.outcome), "guardian_thread_id": codexActivityID(profile, "guardian-thread"),
