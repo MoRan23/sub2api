@@ -1713,7 +1713,7 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 		// Provider-declared custom values are preserved, but a model suffix alone
 		// is only evidence for the established built-in effort names.
 		switch fixedLevel {
-		case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
+		case "none", "minimal", "low", "medium", "high", "xhigh", "max":
 		default:
 			fixedLevel = ""
 		}

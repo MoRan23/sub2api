@@ -167,7 +167,7 @@ func TestGPT62OfflineCodexCatalogAndAccountTiers(t *testing.T) {
 	for _, tc := range []struct {
 		model            string
 		window, priority int
-	}{{"gpt-6.2-sol", 500000, 1}, {"gpt-6.2-astra", 272000, 2}} {
+	}{{"gpt-6.2-sol", 500000, 2}, {"gpt-6.2-astra", 272000, 3}} {
 		var raw map[string]any
 		require.NoError(t, json.Unmarshal(newConfiguredCodexModelDescriptor(tc.model).officialMetadata, &raw))
 		require.EqualValues(t, tc.priority, raw["priority"])

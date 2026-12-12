@@ -36,7 +36,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		return s.forwardCodexEngine(ctx, c, account, body, endpoint, "")
 	}
-	ctx = withOpenAIDaybreakHTTPInboundModel(ctx, c, gjson.GetBytes(body, "model").String())
+	ingressModel := gjson.GetBytes(body, "model").String()
+	ctx = withOpenAIDaybreakHTTPInboundModel(ctx, c, ingressModel)
 	ctx, account, scopeErr := s.prepareOpenAIOAuthRequestScope(ctx, c, account, body)
 	if scopeErr != nil {
 		return nil, scopeErr
@@ -82,6 +83,15 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		SetActualOpenAIUpstreamEndpoint(c, "/v1/chat/completions")
 	}
 	originalReasoningBody := body
+	finalModel := ingressModel
+	if account.IsOpenAI() {
+		finalModel = s.resolveOpenAIResponsesHTTPFinalModel(c, account, ingressModel)
+		normalized, err := normalizeGPT63HTTPResponsesRequest(c, body, finalModel)
+		if err != nil {
+			return nil, err
+		}
+		body = normalized
+	}
 	filteredBody, filterErr := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
 	if filterErr != nil {
 		return nil, filterErr
@@ -120,7 +130,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return nil, errors.New("codex_cli_only restriction: only codex official clients are allowed")
 	}
 
-	s.prepareOpenAIHTTPProtocol(c, account, body, "responses", "")
+	s.freezeOpenAIHTTPProtocol(c, account, finalModel, body)
 	body = s.prepareOpenAIRequestTimezone(ctx, c, account, body, account.IsOpenAIPassthroughEnabled())
 	normalizedBody, normalized, err := normalizeOpenAICodexCompactReasoningEffortForAccount(c, account, body)
 	if err != nil {
@@ -145,8 +155,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	} else if toolSchemaSanitized {
 		body = sanitizedToolBody
 	}
-	if account.IsOpenAIOAuthLike() {
-		finalModel := s.resolveOpenAIResponsesHTTPFinalModel(c, account, gjson.GetBytes(body, "model").String())
+	if account.IsOpenAIOAuthLike() && openai.GPT63ModelID(finalModel) == "" {
 		reasoningBody, reasoningChanged, reasoningErr := normalizeOpenAIResponsesReasoningMode(body, finalModel)
 		if reasoningErr != nil {
 			return nil, fmt.Errorf("normalize OpenAI Responses reasoning.mode: %w", reasoningErr)
@@ -840,6 +849,16 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			}
 			requestView = newOpenAIRequestView(body)
 		}
+	}
+	if cappedBody, changed, policyErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, upstreamModel, body); policyErr != nil {
+		if IsReasoningEffortPolicyDenied(policyErr) {
+			writeOpenAIReasoningEffortPolicyDeniedResponse(c, policyErr)
+		}
+		return nil, policyErr
+	} else if changed {
+		body = cappedBody
+		requestView = newOpenAIRequestView(body)
+		reqBody = nil
 	}
 	// Run after orphan-output filtering and all request-map rebuilds so a
 	// compaction trigger cannot remain ahead of surviving history items.

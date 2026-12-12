@@ -135,6 +135,36 @@ func TestCodexEngineMultipartRejectsOversizedPart(t *testing.T) {
 	require.ErrorContains(t, parseOpenAIImagesMultipartRequest(body.Bytes(), writer.FormDataContentType(), parsed), "exceeds")
 }
 
+func TestGPT63CodexEngineMappedResponses(t *testing.T) {
+	for _, path := range []string{"/v1/responses", "/v1/responses/compact"} {
+		t.Run(path, func(t *testing.T) {
+			body := []byte(`{"model":"alias","input":"hi","temperature":0.3,"reasoning":{"effort":"disabled"}}`)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+			c.Request.Header.Set("Content-Type", "application/json")
+			account := engineAccount()
+			require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"alias":"gpt-6.3-astra"}}`), &account.Credentials))
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"usage":{"input_tokens":17,"output_tokens":8}}`)),
+			}}
+			svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+			ctx := WithOpenAIReasoningEffortPolicy(context.Background(), "high", nil, ReasoningEffortOverLimitDowngrade)
+			ctx, err := svc.PrepareOpenAIReasoningEffortContext(ctx, c, body, nil)
+			require.NoError(t, err)
+			routed, changed, err := ApplyOpenAIReasoningEffortBeforeRouting(ctx, body)
+			require.NoError(t, err)
+			require.False(t, changed)
+			result, err := svc.Forward(ctx, c, account, routed)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"model":"gpt-6.3-astra","input":"hi","reasoning":{"effort":"high"}}`, string(upstream.lastBody))
+			require.Equal(t, "high", *result.ReasoningEffort)
+			require.Equal(t, "disabled", *result.RequestedReasoningEffort)
+		})
+	}
+}
+
 func TestCodexEngineEntrypointsPreserveProtocol(t *testing.T) {
 	for _, path := range []string{"/v1/responses", "/v1/responses/compact", "/v1/chat/completions", "/v1/messages", "/v1/messages/count_tokens", "/v1/alpha/search", "/v1/images/generations", "/v1/images/edits"} {
 		t.Run(path, func(t *testing.T) {

@@ -1068,7 +1068,12 @@ func (r *accountRepository) UpdateCredentials(ctx context.Context, id int64, cre
 				AND credentials IS DISTINCT FROM (`+guardedCredentials("$1::jsonb")+`)
 				THEN COALESCE(extra, '{}'::jsonb) - 'upstream_billing_probe'
 				ELSE extra
-		END`)+`,
+		END`)+` - CASE
+			WHEN platform = 'openai' AND type = 'apikey'
+				AND (credentials ->> 'base_url') IS DISTINCT FROM ($1::jsonb ->> 'base_url')
+			THEN ARRAY['`+service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey+`']
+			ELSE ARRAY[]::text[]
+		END,
 			updated_at = NOW()
 		FROM previous_profile
 		WHERE id = previous_profile.profile_account_id AND deleted_at IS NULL
@@ -3767,8 +3772,14 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 				" AND COALESCE(btrim("+credentialPlaceholder+"::jsonb ->> 'account_mode') <> 'zen', true) IS NOT TRUE")
 	}
 
-	if len(updates.Extra) > 0 || len(ollamaGroupIdentityChanges) > 0 || len(opencodeGroupIdentityChanges) > 0 || ollamaProxyIdentityChanged != "" || credentialPlaceholder != "" {
+	_, changesBaseURL := updates.Credentials["base_url"]
+	_, explicitTier := updates.Extra[service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey]
+	resetTier := changesBaseURL && !explicitTier
+	if resetTier || len(updates.Extra) > 0 || len(ollamaGroupIdentityChanges) > 0 || len(opencodeGroupIdentityChanges) > 0 || ollamaProxyIdentityChanged != "" || credentialPlaceholder != "" {
 		extraExpression := "COALESCE(extra, '{}'::jsonb)"
+		if resetTier {
+			extraExpression = "(CASE WHEN platform = 'openai' AND (credentials ->> 'base_url') IS DISTINCT FROM (" + credentialPlaceholder + "::jsonb ->> 'base_url') THEN " + extraExpression + " - '" + service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey + "' ELSE " + extraExpression + " END)"
+		}
 		if len(updates.Extra) > 0 {
 			payload, err := json.Marshal(updates.Extra)
 			if err != nil {

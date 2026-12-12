@@ -14,7 +14,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/gin-gonic/gin"
-	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
@@ -393,19 +392,6 @@ func TestNormalizeOpenAIResponsesRejectedFieldRetryBodyRejectsUnsafeIndexedMutat
 	}
 }
 
-func openAIRejectedFieldWireBody(t *testing.T, upstream *httpUpstreamRecorder, index int) []byte {
-	t.Helper()
-	if upstream.requests[index].Header.Get("Content-Encoding") != codexRequestContentEncoding {
-		return upstream.bodies[index]
-	}
-	decoder, err := zstd.NewReader(nil)
-	require.NoError(t, err)
-	defer decoder.Close()
-	body, err := decoder.DecodeAll(upstream.bodies[index], nil)
-	require.NoError(t, err)
-	return body
-}
-
 func TestOpenAIGatewayService_OAuthRetriesExactRejectedStatus(t *testing.T) {
 	body := []byte(`{"model":"gpt-5.5","stream":true,"instructions":"test","input":[{"type":"message","role":"user","status":"completed","content":"hello"}]}`)
 	upstream := &httpUpstreamRecorder{responses: []*http.Response{
@@ -422,8 +408,8 @@ func TestOpenAIGatewayService_OAuthRetriesExactRejectedStatus(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Len(t, upstream.bodies, 2)
-	require.Equal(t, "completed", gjson.GetBytes(openAIRejectedFieldWireBody(t, upstream, 0), "input.0.status").String())
-	require.False(t, gjson.GetBytes(openAIRejectedFieldWireBody(t, upstream, 1), "input.0.status").Exists())
+	require.Equal(t, "completed", gjson.GetBytes(upstream.decodedBody(t, 0), "input.0.status").String())
+	require.False(t, gjson.GetBytes(upstream.decodedBody(t, 1), "input.0.status").Exists())
 }
 
 func TestOpenAIGatewayService_APIKeyRetriesExactRejectedNullMessageContent(t *testing.T) {
@@ -627,7 +613,7 @@ func TestOpenAIGatewayService_OpenAIHTTPStripsInputNamespacesBeforeFirstForward(
 				require.NoError(t, err)
 				require.NotNil(t, result)
 				require.Len(t, upstream.bodies, 1, "namespace must be removed before the first upstream request")
-				wireBody := openAIRejectedFieldWireBody(t, upstream, 0)
+				wireBody := upstream.decodedBody(t, 0)
 				require.False(t, gjson.GetBytes(wireBody, "input.0.namespace").Exists())
 				require.Equal(t, "nested-keep", gjson.GetBytes(wireBody, "input.0.content.0.namespace").String())
 			})

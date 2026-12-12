@@ -54,7 +54,7 @@ func TestForcedServiceTierNativeResponsesWire(t *testing.T) {
 			if supported {
 				expected = "ultrafast"
 			}
-			require.Equal(t, expected, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+			require.Equal(t, expected, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 			require.NotNil(t, result.ServiceTier)
 			require.Equal(t, expected, *result.ServiceTier)
 		})

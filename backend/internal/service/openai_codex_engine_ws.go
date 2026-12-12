@@ -186,7 +186,9 @@ func (s *OpenAIGatewayService) proxyCodexEngineWebSocket(ctx context.Context, c 
 			if result != nil {
 				result.OpenAIWSMode = true
 				result.Model = currentModel
-				result.ReasoningEffort = effectiveOpenAIEffortForBody(turnCtx, body, currentModel)
+				if result.ReasoningEffort == nil {
+					result.ReasoningEffort = effectiveOpenAIEffortForBody(turnCtx, body, currentModel)
+				}
 				result.RequestedReasoningEffort = RequestedReasoningEffortFromContext(turnCtx)
 				if err == nil {
 					_ = s.RecordOpenAIResponseEffort(turnCtx, c, body, result.ResponseID, account)

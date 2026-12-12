@@ -25,7 +25,7 @@ func TestNormalizeKnownOpenAICodexModelGPT6Families(t *testing.T) {
 				require.Equal(t, family, normalizeCodexModel(model))
 				require.True(t, isOpenAIGPT6Model(model))
 				require.False(t, isOpenAIGPT6AstraModel(model))
-				require.True(t, supportsOpenAIReasoningEffortMax(model))
+				require.False(t, usesLegacyOpenAIMaxEffort(model))
 				require.Equal(t, "max", normalizeOpenAIReasoningEffortForModel("max", model))
 			})
 		}

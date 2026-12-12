@@ -289,6 +289,22 @@ func (s *OpenAIGatewayService) forwardCodexEngine(ctx context.Context, c *gin.Co
 		billingModel = upstreamModel
 	}
 	var err error
+	responses := endpoint == "/v1/responses" || endpoint == "/v1/responses/compact"
+	if responses {
+		body, err = normalizeGPT63HTTPResponsesRequest(c, body, upstreamModel)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if responses || endpoint == "/v1/chat/completions" {
+		body, _, err = enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, upstreamModel, body)
+		if err != nil {
+			if IsReasoningEffortPolicyDenied(err) {
+				writeOpenAIReasoningEffortPolicyDeniedResponse(c, err)
+			}
+			return nil, err
+		}
+	}
 	if upstreamModel != "" && upstreamModel != model {
 		body, err = sjson.SetBytes(body, "model", upstreamModel)
 	}

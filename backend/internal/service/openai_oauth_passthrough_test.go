@@ -21,6 +21,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/gin-gonic/gin"
+	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -38,6 +39,22 @@ type httpUpstreamRecorder struct {
 	resp      *http.Response
 	responses []*http.Response
 	err       error
+}
+
+// decodedBody exposes the JSON for an attempt without changing the wire bytes
+// used by compression, ContentLength and replay assertions.
+func (u *httpUpstreamRecorder) decodedBody(t *testing.T, index int) []byte {
+	t.Helper()
+	require.Greater(t, len(u.bodies), index)
+	if u.requests[index].Header.Get("Content-Encoding") != codexRequestContentEncoding {
+		return u.bodies[index]
+	}
+	decoder, err := zstd.NewReader(nil)
+	require.NoError(t, err)
+	defer decoder.Close()
+	body, err := decoder.DecodeAll(u.bodies[index], nil)
+	require.NoError(t, err)
+	return body
 }
 
 type passthroughErrReadCloser struct {
@@ -542,7 +559,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_GroupForceOpenAIFastInjectsMissin
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+	require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 	require.NotNil(t, result.ServiceTier)
 	require.Equal(t, OpenAIFastTierPriority, *result.ServiceTier)
 }
@@ -2140,7 +2157,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIFastInjectsMissingTier
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+	require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 	require.NotNil(t, result.ServiceTier)
 	require.Equal(t, OpenAIFastTierPriority, *result.ServiceTier)
 }
@@ -2175,7 +2192,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceStillHonorsGlobalFilter(t *t
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.False(t, gjson.GetBytes(upstream.lastBody, "service_tier").Exists())
+	require.False(t, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").Exists())
 	require.Nil(t, result.ServiceTier)
 }
 
@@ -3736,7 +3753,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_GroupForceOpenAIUltrafastOverride
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+	require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 	require.NotNil(t, result.ServiceTier)
 	require.Equal(t, OpenAIFastTierUltrafast, *result.ServiceTier)
 }
@@ -3776,7 +3793,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIUltrafast(t *testing.T
 		result, upstream, err := forward(t, DefaultOpenAIFastPolicySettings(),
 			[]byte(`{"model":"gpt-6.1-sol","stream":false,"input":[{"type":"text","text":"hi"}]}`))
 		require.NoError(t, err)
-		require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+		require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 		require.NotNil(t, result.ServiceTier)
 		require.Equal(t, OpenAIFastTierUltrafast, *result.ServiceTier)
 	})
@@ -3785,7 +3802,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIUltrafast(t *testing.T
 		result, upstream, err := forward(t, DefaultOpenAIFastPolicySettings(),
 			[]byte(`{"model":"gpt-6.1-sol","stream":false,"service_tier":"fast","input":[{"type":"text","text":"hi"}]}`))
 		require.NoError(t, err)
-		require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+		require.Equal(t, OpenAIFastTierUltrafast, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 		require.NotNil(t, result.ServiceTier)
 		require.Equal(t, OpenAIFastTierUltrafast, *result.ServiceTier)
 	})
@@ -3795,7 +3812,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIUltrafast(t *testing.T
 			ServiceTier: OpenAIFastTierUltrafast, Action: BetaPolicyActionFilter, Scope: BetaPolicyScopeAll,
 		}}}, []byte(`{"model":"gpt-6.1-sol","stream":false,"input":[{"type":"text","text":"hi"}]}`))
 		require.NoError(t, err)
-		require.False(t, gjson.GetBytes(upstream.lastBody, "service_tier").Exists())
+		require.False(t, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").Exists())
 		require.Nil(t, result.ServiceTier)
 	})
 
@@ -3804,7 +3821,7 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIUltrafast(t *testing.T
 			ServiceTier: OpenAIFastTierUltrafast, Action: OpenAIFastPolicyActionForcePriority, Scope: BetaPolicyScopeAll,
 		}}}, []byte(`{"model":"gpt-6.1-sol","stream":false,"input":[{"type":"text","text":"hi"}]}`))
 		require.NoError(t, err)
-		require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.lastBody, "service_tier").String())
+		require.Equal(t, OpenAIFastTierPriority, gjson.GetBytes(upstream.decodedBody(t, 0), "service_tier").String())
 		require.NotNil(t, result.ServiceTier)
 		require.Equal(t, OpenAIFastTierPriority, *result.ServiceTier)
 	})

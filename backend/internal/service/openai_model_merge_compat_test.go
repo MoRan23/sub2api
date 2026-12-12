@@ -28,7 +28,7 @@ func TestMergedGPT6AliasesShareCatalogAndWireSemantics(t *testing.T) {
 				require.Equal(t, family != "gpt-6-astra", changed)
 				require.Equal(t, family == "gpt-6-astra", gjson.GetBytes(wire, "temperature").Exists())
 				// Catalog support does not change the local Ultra forwarding rule.
-				require.Equal(t, normalizeOpenAIReasoningEffort("ultra"), normalizeOpenAIReasoningEffortForModel("ultra", model))
+				require.Empty(t, normalizeOpenAIReasoningEffortForModel("ultra", model))
 			})
 		}
 	}

@@ -52,6 +52,9 @@ func (s *OpenAIGatewayService) prepareOpenAIHTTPProtocol(c *gin.Context, account
 // Match forwarding before model-sensitive normalization. Passthrough preserves
 // the wire model except for compact fallback; normal Responses applies mapping.
 func (s *OpenAIGatewayService) resolveOpenAIResponsesHTTPFinalModel(c *gin.Context, account *Account, model string) string {
+	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
+		return resolveOpenAIAccountUpstreamModelForRequest(account, model, false)
+	}
 	if isOpenAIResponsesCompactPath(c) {
 		if compactModel := s.resolveOpenAICompactFallbackModel(account, model); compactModel != "" {
 			return compactModel

@@ -396,7 +396,7 @@ func TestGatewayModels_UnmappedOpenAIAccountsSupplementMappedModels(t *testing.T
 	// defaults are not added unless an account mapping or exact group allowlist
 	// makes them visible; dedicated Images remain in the standard API catalog.
 	publicDefaults := []string{
-		"gpt-6.2-sol", "gpt-6.2-astra",
+		"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra",
 		"gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna",
 		"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
 		"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5",

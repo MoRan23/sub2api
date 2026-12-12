@@ -123,7 +123,7 @@ func TestOpenAIGatewayService_Forward_NormalizesCompactionTriggerAfterHistoryCle
 	result, err := svc.Forward(context.Background(), c, account, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	items := gjson.GetBytes(upstream.lastBody, "input").Array()
+	items := gjson.GetBytes(upstream.decodedBody(t, 0), "input").Array()
 	require.Len(t, items, 4)
 	require.Equal(t, "function_call", items[0].Get("type").String())
 	require.Equal(t, "function_call_output", items[1].Get("type").String())
@@ -168,7 +168,7 @@ func TestOpenAIGatewayService_Forward_NonCompactRequestIgnoresCompactOnlyModelMa
 	require.NotNil(t, result)
 	require.Equal(t, "gpt-5.4", result.Model)
 	require.Equal(t, "gpt-5.4", result.UpstreamModel)
-	require.Equal(t, "gpt-5.4", gjson.GetBytes(upstream.lastBody, "model").String())
+	require.Equal(t, "gpt-5.4", gjson.GetBytes(upstream.decodedBody(t, 0), "model").String())
 }
 
 func TestOpenAIGatewayService_OAuthPassthrough_CompactOnlyModelMappingOverridesUpstreamModel(t *testing.T) {

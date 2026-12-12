@@ -67,8 +67,8 @@ func isValidServiceTierComparisonCost(cost *CostBreakdown) bool {
 // selected credential. Public OpenAI API responses declare the actual tier and
 // may lower billing when resolved pricing proves they are no more expensive.
 // The private ChatGPT Codex endpoint commonly reports default for effective Fast
-// turns, so OAuth-like credentials retain the final outbound tier while still
-// exposing the observed value.
+// turns, so OAuth-like credentials and opted-in custom API key relays
+// retain the outbound tier while still exposing the observed value.
 func ResolveOpenAIServiceTierBilling(account *Account, requested, observed string) ServiceTierBillingResolution {
 	return ResolveOpenAIServiceTierBillingWithCosts(account, requested, observed, nil, nil)
 }
@@ -76,7 +76,7 @@ func ResolveOpenAIServiceTierBilling(account *Account, requested, observed strin
 // ResolveOpenAIServiceTierBillingWithCosts combines the selected credential's
 // response contract with the exact channel pricing used for this request.
 func ResolveOpenAIServiceTierBillingWithCosts(account *Account, requested, observed string, requestedCost, observedCost *CostBreakdown) ServiceTierBillingResolution {
-	if account != nil && account.IsOpenAIOAuthLike() && codexOAuthResponseTierIsNonAuthoritative(observed) {
+	if account != nil && account.IgnoresOpenAIDefaultServiceTierDowngrade() && codexOAuthResponseTierIsNonAuthoritative(observed) {
 		return ServiceTierBillingResolution{
 			Requested: normalizeBillingServiceTier(requested),
 			Observed:  normalizeBillingServiceTier(observed),

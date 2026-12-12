@@ -1588,6 +1588,11 @@ function generateOpenCodeConfig(platform: string, baseUrl: string, apiKey: strin
       options: { store: false },
       variants: { none: {}, low: {}, medium: {}, high: {}, xhigh: {}, max: {} }
     },
+    'gpt-6.3-astra': {
+      name: 'GPT-6.3 Astra',
+      limit: { context: 272000, output: 128000 },
+      ...solAstraOptions
+    },
     'gpt-6.2-sol': {
       name: 'GPT-6.2 Sol',
       limit: { context: 500000, output: 128000 },

@@ -14,9 +14,9 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 		Models []map[string]json.RawMessage `json:"models"`
 	}
 	require.NoError(t, json.Unmarshal(bundledOfficialCodexCatalogJSON, &catalog))
-	require.Len(t, catalog.Models, 14)
-	require.Len(t, bundledOfficialCodexDescriptors, 14)
-	require.Len(t, bundledCodexModelDefaults, 14)
+	require.Len(t, catalog.Models, 15)
+	require.Len(t, bundledOfficialCodexDescriptors, 15)
+	require.Len(t, bundledCodexModelDefaults, 15)
 	seen := make(map[string]bool, len(catalog.Models))
 	for _, model := range catalog.Models {
 		var slug string
@@ -31,7 +31,7 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 		require.NotEmpty(t, instructions, "complete instructions for %s", slug)
 	}
 	for _, slug := range []string{
-		"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra",
+		"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra",
 		"gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
 		"gpt-daybreak-blue-latest", "gpt-daybreak-red-latest", "gpt-5.5", "codex-auto-review",
 	} {
@@ -39,8 +39,8 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 	}
 }
 
-func TestGPT62GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+func TestGPT62And63GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *testing.T) {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra"} {
 		t.Run(model, func(t *testing.T) {
 			raw, sourceID := selectOpenAIGroupCodexDescriptor(model, model, nil, nil, nil)
 			require.Equal(t, model, sourceID)
@@ -206,6 +206,14 @@ func TestUserCatalog0173ResourcesStayConsistent(t *testing.T) {
 	} {
 		require.JSONEq(t, string(resource), string(bundledOfficialCodexDescriptors[slug]), slug)
 	}
+	// The upstream 6.3 resource only includes the nested instruction template.
+	var astra map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(bundledOfficialCodexDescriptors["gpt-6.3-astra"], &astra))
+	require.Contains(t, astra, "base_instructions")
+	delete(astra, "base_instructions")
+	raw, err := json.Marshal(astra)
+	require.NoError(t, err)
+	require.JSONEq(t, string(openai.CodexGPT63AstraMetadata), string(raw))
 }
 
 func TestUserCatalog0173SubpromptsAndNulls(t *testing.T) {

@@ -161,7 +161,7 @@ func TestBundledCodexModelDefaults0173MessageFields(t *testing.T) {
 		} `json:"models"`
 	}
 	require.NoError(t, json.Unmarshal(bundledCodexModelDefaultsJSON, &catalog))
-	require.Len(t, catalog.Models, 14)
+	require.Len(t, catalog.Models, 15)
 	seen := make(map[string]bool)
 	for _, model := range catalog.Models {
 		require.False(t, seen[model.Slug], "duplicate catalog model %s", model.Slug)

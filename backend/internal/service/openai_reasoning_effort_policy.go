@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/tidwall/gjson"
 )
 
@@ -492,7 +494,7 @@ func ApplyOpenAIReasoningEffortPolicyFromContext(ctx context.Context, body []byt
 	if !ok {
 		return body, false, nil
 	}
-	return applyEffectiveOpenAIEffortPolicy(ctx, body, policy.maxEffort, policy.mappings, policy.overLimit)
+	return applyEffectiveOpenAIEffortPolicy(body, currentOpenAIEffortState(ctx), policy, "")
 }
 
 func mapReasoningEffort(raw string, mappings []ReasoningEffortMapping, requestModel string) (string, bool) {
@@ -535,9 +537,23 @@ func sanitizeGroupReasoningEffortPolicy(group *Group) {
 // deny values above the ceiling. A mapping whose target is deny rejects the
 // request when that source value is present. Omitted values remain untouched
 // so upstream defaults stay in control. It understands both OpenAI and
-// Anthropic request field shapes.
+// Anthropic request field shapes, including Responses input[] configuration_update
+// items used by Codex CLI for mid-session reasoning effort updates.
 func ApplyReasoningEffortPolicy(body []byte, maxEffort string, mappings []ReasoningEffortMapping, overLimit string) ([]byte, bool, error) {
-	return applyEffectiveOpenAIEffortPolicy(context.Background(), body, maxEffort, mappings, overLimit)
+	policy := openAIReasoningEffortPolicy{maxEffort: maxEffort, mappings: mappings, overLimit: overLimit}
+	return applyEffectiveOpenAIEffortPolicy(body, nil, policy, "")
+}
+
+// ApplyCompositeOpenAIEffortPolicy keeps rules keyed by the public name but
+// checks Persistent against the selected account's actual model. Each pool
+// attempt must resolve independently, including retries on a different account.
+func ApplyCompositeOpenAIEffortPolicy(body []byte, group *Group, account *Account, compact bool) ([]byte, bool, error) {
+	policy := openAIReasoningEffortPolicy{maxEffort: group.MaxReasoningEffort, mappings: group.ReasoningEffortMappings, overLimit: group.MaxReasoningEffortOverLimit}
+	var resolvedModel string
+	if policy.maxEffort != "" {
+		resolvedModel = resolveOpenAIAccountUpstreamModelForRequest(account, gjson.GetBytes(body, "model").Str, compact)
+	}
+	return applyEffectiveOpenAIEffortPolicy(body, &openAIEffortRequestState{}, policy, resolvedModel)
 }
 
 func applyOpenAIWSReasoningEffortPolicy(payload []byte, hooks *OpenAIWSIngressHooks) ([]byte, error) {
@@ -554,7 +570,58 @@ func applyOpenAIWSReasoningEffortPolicy(payload []byte, hooks *OpenAIWSIngressHo
 	return payload, nil
 }
 
+// enforceOpenAIWSGPT63PersistentCeiling enforces max_reasoning_effort on GPT-6.3
+// Persistent mode ("disabled") once the frame's effective model is resolved
+// (after session-model inheritance or channel/account model_mapping).
+func enforceOpenAIWSGPT63PersistentCeiling(payload []byte, model string, hooks *OpenAIWSIngressHooks, state *openAIEffortRequestState) ([]byte, error) {
+	normalized, err := normalizeGPT63ResponsesRequest(payload, model)
+	if err != nil {
+		return payload, err
+	}
+	payload = normalized
+	if hooks == nil || strings.TrimSpace(hooks.MaxReasoningEffort) == "" {
+		return payload, nil
+	}
+	capped, changed, err := enforceResolvedPersistentCeiling(payload, model, state, hooks.MaxReasoningEffort, hooks.MaxReasoningEffortOverLimit)
+	if err != nil {
+		return payload, err
+	}
+	if changed {
+		return capped, nil
+	}
+	return payload, nil
+}
+
+// enforceOpenAIGPT63PersistentCeilingFromContext enforces the group's
+// max_reasoning_effort ceiling on GPT-6.3 Persistent mode ("disabled") once
+// upstreamModel is resolved (after channel/account model_mapping), without
+// re-applying ReasoningEffortMappings.
+func enforceOpenAIGPT63PersistentCeilingFromContext(ctx context.Context, account *Account, upstreamModel string, body []byte) ([]byte, bool, error) {
+	if account == nil || account.Platform != PlatformOpenAI {
+		return body, false, nil
+	}
+	maxEffort, overLimit := "", ""
+	if ctx != nil {
+		if policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy); ok {
+			maxEffort, overLimit = policy.maxEffort, policy.overLimit
+		} else if group, _ := ctx.Value(ctxkey.Group).(*Group); IsGroupContextValid(group) &&
+			(group.Platform == PlatformOpenAI || group.Platform == PlatformComposite || group.Platform == PlatformAnthropic) {
+			maxEffort, overLimit = group.MaxReasoningEffort, group.MaxReasoningEffortOverLimit
+		}
+	}
+	if strings.TrimSpace(maxEffort) == "" {
+		return body, false, nil
+	}
+	return enforceResolvedPersistentCeiling(body, upstreamModel, currentOpenAIEffortState(ctx), maxEffort, overLimit)
+}
+
 // ApplyOpenAIReasoningEffortPolicy is retained for OpenAI forwarding callers.
 func ApplyOpenAIReasoningEffortPolicy(body []byte, maxEffort string, mappings []ReasoningEffortMapping, overLimit string) ([]byte, bool, error) {
 	return ApplyReasoningEffortPolicy(body, maxEffort, mappings, overLimit)
+}
+
+// isGPT63PersistentEffort reports Codex CLI's wire value ("disabled") for
+// GPT-6.3 Persistent mode, which runs beyond fixed reasoning ceilings.
+func isGPT63PersistentEffort(model, effort string) bool {
+	return openai.GPT63ModelID(model) != "" && strings.EqualFold(strings.TrimSpace(effort), "disabled")
 }

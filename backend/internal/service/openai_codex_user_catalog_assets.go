@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 )
 
-// Complete offline fallback from openai/codex rust-v0.173.0, verified against
-// local 0.177.1 codex-rs/models-manager/models.json, retaining the local Daybreak descriptors
+// Complete offline fallback verified against local 0.177.1, with GPT-6.3 Astra
+// from rust-v0.177.3, retaining the local Daybreak descriptors
 // and GPT-6.2 Sol audio declaration.
 // Unlike the legacy synthesis defaults, this preserves every official field,
 // including instructions and explicit nulls. It is metadata, not account access

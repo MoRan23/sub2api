@@ -469,6 +469,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			normalized = next
 		}
+		if next, policyErr := enforceOpenAIWSGPT63PersistentCeiling(normalized, upstreamModel, hooks, currentOpenAIEffortState(effortCtx)); policyErr != nil {
+			return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
+		} else {
+			normalized = next
+		}
 		SetOpsUpstreamModel(c, upstreamModel)
 		if codexBridgeEnabled {
 			// The selected upstream model owns the default template. Delay only
@@ -602,6 +607,17 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	turnState := strings.TrimSpace(c.GetHeader(openAIWSTurnStateHeader))
 	stateStore := s.getOpenAIWSStateStore()
 	groupID := getOpenAIGroupIDFromContext(c)
+	bindResponseLineage := func(responseID, connID string) {
+		if responseID == "" || stateStore == nil {
+			return
+		}
+		ttl := s.openAIWSResponseStickyTTL()
+		if connID != "" {
+			stateStore.BindResponseConn(responseID, connID, ttl)
+		}
+		_ = s.RecordOpenAIResponseEffort(ctx, c, nil, responseID, account)
+		logOpenAIWSBindResponseAccountWarn(groupID, account.ID, responseID, stateStore.BindResponseAccount(ctx, groupID, responseID, account.ID, ttl))
+	}
 	apiKeyID := getAPIKeyIDFromContext(c)
 	storeDisabledConnMode := s.openAIWSStoreDisabledConnMode()
 	sessionHash := ""
@@ -1045,11 +1061,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			if result.UpstreamTerminalEvent == "response.completed" || result.UpstreamTerminalEvent == "response.done" {
 				bridgeLastResponseID = responseID
 			}
-			if responseID != "" && stateStore != nil {
-				ttl := s.openAIWSResponseStickyTTL()
-				logOpenAIWSBindResponseAccountWarn(groupID, account.ID, responseID, stateStore.BindResponseAccount(ctx, groupID, responseID, account.ID, ttl))
-				_ = s.RecordOpenAIResponseEffort(ctx, c, nil, responseID, account)
-			}
+			bindResponseLineage(responseID, "")
 			nextClientMessage, readErr := readClientMessage()
 			if readErr != nil {
 				if isOpenAIWSSessionPreempted(ctx) {
@@ -1273,9 +1285,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 
 	var rejectedFieldRetryState *openAIResponsesRejectedFieldRetryState
 	var telemetry *codexTelemetryWSTurn
+	var lineageBound bool
 	defer func() { telemetry.finish(false) }()
 	sendAndRelay := func(turn int, lease *openAIWSConnLease, payload []byte, payloadBytes int, originalModel string, imageBillingModel string, imageSizeTier string, imageInputSize string, requestedReasoningEffort *string, serviceTierPolicy *FingerprintServiceTierPolicy, allowPrevResponseRecovery bool) (*OpenAIForwardResult, error) {
 		telemetry = nil
+		lineageBound = false
 		responseModelObserver := &upstreamResponseModelObserver{}
 		if lease == nil {
 			return nil, errors.New("upstream websocket lease is nil")
@@ -1672,6 +1686,12 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					if stripped, ok := stripOpenAISafetyReviewDetailsForClient(clientMessage); ok {
 						clientMessage = stripped
 					}
+				}
+				// A new socket can continue immediately after this frame, before
+				// AfterTurn finishes. Only publish successful upstream responses here.
+				if (eventType == "response.completed" || eventType == "response.done") && !cyberRejected && !nativeControl.mustRetire() {
+					bindResponseLineage(responseID, lease.ConnID())
+					lineageBound = true
 				}
 				if err := writeClientMessage(clientMessage); err != nil {
 					telemetry.markDelivery(false)
@@ -2550,11 +2570,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			lastTurnPayload = nil
 		}
 
-		if responseID != "" && stateStore != nil {
-			ttl := s.openAIWSResponseStickyTTL()
-			logOpenAIWSBindResponseAccountWarn(groupID, account.ID, responseID, stateStore.BindResponseAccount(ctx, groupID, responseID, account.ID, ttl))
-			_ = s.RecordOpenAIResponseEffort(ctx, c, nil, responseID, account)
-			stateStore.BindResponseConn(responseID, connID, ttl)
+		if !lineageBound {
+			bindResponseLineage(responseID, connID)
 		}
 		if stateStore != nil && storeDisabled && sessionHash != "" {
 			stateStore.BindSessionConn(groupID, sessionHash, connID, s.openAIWSSessionStickyTTL())

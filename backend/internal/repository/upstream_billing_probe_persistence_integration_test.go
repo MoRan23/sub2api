@@ -290,6 +290,46 @@ func TestAccountUpdateClearsProbeSnapshotWhenIdentityChanges(t *testing.T) {
 	require.NotContains(t, got.Extra, service.UpstreamBillingProbeExtraKey)
 }
 
+func TestOpenAITierSettingFollowsRelayAddress(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	repo := newAccountRepositoryWithSQL(tx.Client(), tx, nil)
+	const key = service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey
+	const relay = "https://relay.example/v1"
+	account := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name:        "relay-tier",
+		Platform:    service.PlatformOpenAI,
+		Type:        service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "old", "base_url": relay},
+		Extra:       map[string]any{key: true, service.FreeOpenAIFastExtraKey: true},
+	})
+	check := func(enabled bool) {
+		t.Helper()
+		got, err := repo.GetByID(ctx, account.ID)
+		require.NoError(t, err)
+		require.Equal(t, true, got.Extra[service.FreeOpenAIFastExtraKey])
+		require.Equal(t, enabled, got.IgnoresOpenAIDefaultServiceTierDowngrade())
+		if !enabled {
+			require.NotContains(t, got.Extra, key)
+		}
+	}
+	require.NoError(t, repo.UpdateCredentials(ctx, account.ID, map[string]any{"api_key": "new", "base_url": relay}))
+	check(true)
+	require.NoError(t, repo.UpdateCredentials(ctx, account.ID, map[string]any{"api_key": "new", "base_url": "https://other.example"}))
+	check(false)
+	_, err := repo.BulkUpdate(ctx, []int64{account.ID}, service.AccountBulkUpdate{
+		Credentials: map[string]any{"base_url": relay},
+		Extra:       map[string]any{key: true},
+	})
+	require.NoError(t, err)
+	check(true)
+	_, err = repo.BulkUpdate(ctx, []int64{account.ID}, service.AccountBulkUpdate{
+		Credentials: map[string]any{"base_url": "https://new.example"},
+	})
+	require.NoError(t, err)
+	check(false)
+}
+
 func TestBulkUpdateAndCredentialUpdateDeleteProbeKey(t *testing.T) {
 	ctx := context.Background()
 	tx := testEntTx(t)

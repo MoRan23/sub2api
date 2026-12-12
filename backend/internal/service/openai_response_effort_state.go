@@ -209,7 +209,7 @@ func (s *OpenAIGatewayService) prepareOpenAIWSEffort(ctx context.Context, c *gin
 	if err != nil {
 		return ctx, body, err
 	}
-	result, _, err := ApplyOpenAIReasoningEffortPolicyFromContext(ctx, body)
+	result, _, err := ApplyOpenAIReasoningEffortBeforeRouting(ctx, body)
 	return ctx, result, err
 }
 

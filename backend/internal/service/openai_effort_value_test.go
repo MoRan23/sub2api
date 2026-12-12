@@ -120,7 +120,7 @@ func TestOpenAIEffortContinuationAndRetry(t *testing.T) {
 	require.ErrorContains(t, err, "resend")
 	unknown := &openAIEffortRequestState{previousID: "resp_previous"}
 	ctx = context.WithValue(context.Background(), openAIEffortContextKey{}, unknown)
-	got, changed, err := applyEffectiveOpenAIEffortPolicy(ctx, body, "", nil, "")
+	got, changed, err := ApplyOpenAIReasoningEffortPolicyFromContext(WithOpenAIReasoningEffortPolicy(ctx, "", nil, ""), body)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, body, got)
@@ -129,11 +129,35 @@ func TestOpenAIEffortContinuationAndRetry(t *testing.T) {
 	require.Equal(t, "low", selectOpenAIEffort(full, state).value.Value)
 	stringBody := []byte(`{"previous_response_id":"resp_previous","input":"Continue the report"}`)
 	stringCtx := context.WithValue(context.Background(), openAIEffortContextKey{}, state)
-	converted, changed, err := applyEffectiveOpenAIEffortPolicy(stringCtx, stringBody, "medium", nil, "")
+	converted, changed, err := ApplyOpenAIReasoningEffortPolicyFromContext(WithOpenAIReasoningEffortPolicy(stringCtx, "medium", nil, ""), stringBody)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, "Continue the report", gjson.GetBytes(converted, "input.0.content").Str)
 	require.Equal(t, "medium", gjson.GetBytes(converted, "input.1.reasoning.effort").Str)
+}
+
+func TestOpenAIEffortPendingPersistentResolvedOnce(t *testing.T) {
+	body := []byte(`{"model":"public","reasoning":{"effort":"disabled"}}`)
+	s := &OpenAIGatewayService{}
+	account := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey}
+	hooks := &OpenAIWSIngressHooks{
+		MaxReasoningEffort:      "high",
+		ReasoningEffortMappings: []ReasoningEffortMapping{{From: "high", To: "low"}},
+	}
+	ctx, routed, err := s.prepareOpenAIWSEffort(context.Background(), nil, body, account, hooks)
+	require.NoError(t, err)
+	require.Equal(t, body, routed)
+	state := currentOpenAIEffortState(ctx)
+	_, err = enforceOpenAIWSGPT63PersistentCeiling(routed, "gpt-6.2-sol", hooks, state)
+	require.ErrorAs(t, err, new(*ReasoningEffortContinuationError))
+	capped, err := enforceOpenAIWSGPT63PersistentCeiling(routed, "gpt-6.3-astra", hooks, state)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"model":"public","reasoning":{"effort":"high"}}`, string(capped))
+	again, err := enforceOpenAIWSGPT63PersistentCeiling(capped, "gpt-6.3-astra", hooks, state)
+	require.NoError(t, err)
+	require.Equal(t, capped, again)
+	require.Equal(t, "disabled", *RequestedReasoningEffortFromContext(ctx))
+	require.Equal(t, "high", *EffectiveOpenAIReasoningEffort(ctx))
 }
 
 func TestOpenAIEffortMapAndRawAgree(t *testing.T) {

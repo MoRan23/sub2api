@@ -211,6 +211,9 @@ func applyOpenAIReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.
 	if err != nil {
 		return body, false, err
 	}
+	if effectiveAPIKeyPlatform(c, apiKey) == service.PlatformOpenAI {
+		return service.ApplyOpenAIReasoningEffortBeforeRouting(ctx, body)
+	}
 	return service.ApplyOpenAIReasoningEffortPolicyFromContext(ctx, body)
 }
 
@@ -234,6 +237,9 @@ func applyOpenAIReasoningEffortPolicyForRequestWithFields(
 	c.Request = c.Request.WithContext(ctx)
 	if err != nil {
 		return body, false, err
+	}
+	if effectiveAPIKeyPlatform(c, apiKey) == service.PlatformOpenAI {
+		return service.ApplyOpenAIReasoningEffortBeforeRouting(ctx, body)
 	}
 	return service.ApplyOpenAIReasoningEffortPolicyFromContext(ctx, body)
 }
@@ -333,12 +339,22 @@ func applyCompositePoolReasoningEffortPolicyForSelectedAccount(c *gin.Context, a
 	if _, isPool := compositeAccountPoolCandidates(c); !isPool {
 		return body, false, nil
 	}
-	if account.Platform != service.PlatformOpenAI && account.Platform != service.PlatformAnthropic {
+	if account.Platform == service.PlatformOpenAI {
+		return service.ApplyCompositeOpenAIEffortPolicy(body, apiKey.Group, account, service.IsOpenAIResponsesCompactPath(c))
+	}
+	if account.Platform != service.PlatformAnthropic {
 		return body, false, nil
 	}
-	maxEffort, mappings := apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings
-	if account.Platform == service.PlatformAnthropic {
-		maxEffort, mappings = anthropicCompatibleReasoningEffortPolicy(maxEffort, mappings)
-	}
+	maxEffort, mappings := anthropicCompatibleReasoningEffortPolicy(apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings)
 	return service.ApplyOpenAIReasoningEffortPolicy(body, maxEffort, mappings, apiKey.Group.MaxReasoningEffortOverLimit)
+}
+
+func openAIWSReasoningEffortPolicyForAccount(c *gin.Context, apiKey *service.APIKey, account *service.Account) (string, []service.ReasoningEffortMapping, string, bool) {
+	if maxEffort, mappings, overLimit, ok := openAIReasoningEffortPolicyForRequest(c, apiKey); ok {
+		return maxEffort, mappings, overLimit, true
+	}
+	if compositePoolAttemptPolicyApplies(c, apiKey) && account != nil && account.Platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil {
+		return apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings, apiKey.Group.MaxReasoningEffortOverLimit, true
+	}
+	return "", nil, "", false
 }

@@ -39,9 +39,10 @@ func TestDaybreakMaxReasoningEffort(t *testing.T) {
 		})
 	}
 
-	for _, model := range []string{"gpt-5.5", "gpt-daybreak-green-latest", "gpt-daybreak-blue-latest-other", "gpt-daybreak-red-latest-other"} {
+	require.Equal(t, "xhigh", normalizeOpenAIReasoningEffortForModel("max", "gpt-5.5"))
+	for _, model := range []string{"gpt-daybreak-green-latest", "gpt-daybreak-blue-latest-other", "gpt-daybreak-red-latest-other"} {
 		t.Run(model, func(t *testing.T) {
-			require.Equal(t, "xhigh", normalizeOpenAIReasoningEffortForModel("max", model))
+			require.Equal(t, "max", normalizeOpenAIReasoningEffortForModel("max", model))
 		})
 	}
 }
@@ -69,8 +70,9 @@ func TestDaybreakForwardPreservesMaxInPayloadAndUsage(t *testing.T) {
 				result, err := svc.Forward(context.Background(), c, account, body)
 				require.NoError(t, err)
 				require.NotNil(t, result)
-				require.Equal(t, model, gjson.GetBytes(upstream.lastBody, "model").String())
-				require.Equal(t, "max", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+				wireBody := upstream.decodedBody(t, 0)
+				require.Equal(t, model, gjson.GetBytes(wireBody, "model").String())
+				require.Equal(t, "max", gjson.GetBytes(wireBody, "reasoning.effort").String())
 				require.NotNil(t, result.ReasoningEffort)
 				require.Equal(t, "max", *result.ReasoningEffort)
 			})

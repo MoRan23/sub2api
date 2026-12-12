@@ -64,7 +64,6 @@ type OpenAIAutoResetCreditState struct {
 
 type openAIAutoResetQuota interface {
 	QueryUsage(ctx context.Context, accountID int64) (*OpenAIQuotaUsage, error)
-	CacheResetCreditsSnapshot(ctx context.Context, accountID int64, credits *OpenAIRateLimitResetCredits) error
 	CachePostResetSnapshot(ctx context.Context, accountID int64, usage *OpenAIQuotaUsage) error
 	ResetCreditTargeted(ctx context.Context, accountID int64, creditID, redeemRequestID string) (*OpenAIQuotaResetResult, error)
 }
@@ -331,11 +330,11 @@ func (s *OpenAIQuotaAutoResetService) evaluateAccount(ctx context.Context, accou
 		needsQuery = false
 	}
 	if !needsQuery {
-		if !queryBackoff && !assessment.pauseReached && state != nil && state.TriggerWindow != "" {
+		if !queryBackoff && !assessment.pauseReached && state != nil && state.TriggerWindow != "" &&
+			(state.Status == OpenAIAutoResetStatusAvailable || state.Status == OpenAIAutoResetStatusNoCredit || state.Status == OpenAIAutoResetStatusSuccess) {
 			nextState := *state
 			nextState.TriggerWindow = ""
 			nextState.ErrorCode = ""
-			nextState.CheckedAt = now.UTC().Format(time.RFC3339)
 			if nextState.AvailableCount > 0 {
 				nextState.Status = OpenAIAutoResetStatusAvailable
 			} else {
@@ -377,38 +376,41 @@ func (s *OpenAIQuotaAutoResetService) evaluateAccount(ctx context.Context, accou
 	if !isOpenAIAutoResetAccountEligible(account, config) {
 		return nil
 	}
-	state = openAIAutoResetStateFromExtra(account.Extra)
+	latestState := openAIAutoResetStateFromExtra(account.Extra)
+	if latestState != nil && (latestState.Status == OpenAIAutoResetStatusResetting || latestState.Status == OpenAIAutoResetStatusSuccess) &&
+		(state == nil || *state != *latestState) {
+		return nil
+	}
+	state = latestState
 	assessment = s.assessUsage(usage, account, config, now)
 	available := usage.RateLimitResetCredits.AvailableCount
 	cycleHash := openAIAutoResetCycleHash(usage, state)
 	if isCompletedOpenAIAutoResetAttempt(state, cycleHash) {
 		return nil
 	}
-	if !assessment.resetReached {
-		status := OpenAIAutoResetStatusNoCredit
-		if available > 0 {
-			status = OpenAIAutoResetStatusAvailable
-		}
-		_, persistErr := s.persistOpenAIAutoResetPreflightCAS(ctx, accountID, expectedAccount, usage, now, state, &OpenAIAutoResetCreditState{
-			Status:         status,
-			TriggerWindow:  assessment.triggerWindow,
-			AvailableCount: available,
-			CheckedAt:      now.UTC().Format(time.RFC3339),
-		})
-		if persistErr != nil {
-			return s.persistOpenAIAutoResetQueryFailure(ctx, accountID, expectedAccount, state, assessment, "USAGE_SNAPSHOT_WRITE_FAILED", persistErr)
-		}
-		return persistErr
+	observation := OpenAIAutoResetCreditState{
+		Status:         OpenAIAutoResetStatusNoCredit,
+		TriggerWindow:  assessment.triggerWindow,
+		AvailableCount: available,
+		CheckedAt:      now.UTC().Format(time.RFC3339),
 	}
-	if available <= 0 {
-		_, persistErr := s.persistOpenAIAutoResetPreflightCAS(ctx, accountID, expectedAccount, usage, now, state, &OpenAIAutoResetCreditState{
-			Status:         OpenAIAutoResetStatusNoCredit,
-			TriggerWindow:  assessment.triggerWindow,
-			AvailableCount: 0,
-			CheckedAt:      now.UTC().Format(time.RFC3339),
-			LastResultAt:   now.UTC().Format(time.RFC3339),
-			ErrorCode:      "NO_RESET_CREDIT",
-		})
+	if state != nil {
+		observation.AttemptCycleHash = state.AttemptCycleHash
+		observation.AttemptCreditHash = state.AttemptCreditHash
+	}
+	if available > 0 {
+		observation.Status = OpenAIAutoResetStatusAvailable
+	}
+	if !assessment.resetReached || available <= 0 {
+		if state != nil && state.Status == OpenAIAutoResetStatusResetting {
+			return nil
+		}
+		if assessment.resetReached {
+			observation.AvailableCount = 0
+			observation.LastResultAt = observation.CheckedAt
+			observation.ErrorCode = "NO_RESET_CREDIT"
+		}
+		_, persistErr := s.persistOpenAIAutoResetPreflightCAS(ctx, accountID, expectedAccount, usage, now, state, &observation)
 		if persistErr != nil {
 			return s.persistOpenAIAutoResetQueryFailure(ctx, accountID, expectedAccount, state, assessment, "USAGE_SNAPSHOT_WRITE_FAILED", persistErr)
 		}
@@ -417,7 +419,10 @@ func (s *OpenAIQuotaAutoResetService) evaluateAccount(ctx context.Context, accou
 
 	candidate, selectErr := selectOpenAIAutoResetCandidate(usage.autoResetCandidates, available, state, cycleHash)
 	if selectErr != nil {
-		return selectErr
+		if state != nil && state.Status == OpenAIAutoResetStatusResetting {
+			return nil
+		}
+		return s.persistOpenAIAutoResetQueryFailure(ctx, accountID, expectedAccount, state, assessment, infraerrors.Reason(selectErr), selectErr)
 	}
 	creditHash := shortOpenAIAutoResetHash(candidate.ID)
 	// Inferred reset instants use overlapping bucket locks. Concurrent observations
@@ -439,7 +444,20 @@ func (s *OpenAIQuotaAutoResetService) evaluateAccount(ctx context.Context, accou
 	if err != nil || account == nil {
 		return err
 	}
-	if !isOpenAIAutoResetAccountEligible(account, ResolveOpenAIAutoResetCreditConfig(account)) {
+	// Reuse the queried utilization. Only a configuration change requires
+	// recalculating which window still authorizes this redemption.
+	stillTriggered := func(current *Account) bool {
+		currentConfig := ResolveOpenAIAutoResetCreditConfig(current)
+		if !isOpenAIAutoResetAccountEligible(current, currentConfig) {
+			return false
+		}
+		if currentConfig != config {
+			config = currentConfig
+			assessment = s.buildAssessment(current, config, assessment.utilization5h, assessment.utilization7d)
+		}
+		return assessment.resetReached
+	}
+	if !stillTriggered(account) {
 		return nil
 	}
 	attemptPersisted := false
@@ -463,18 +481,31 @@ func (s *OpenAIQuotaAutoResetService) evaluateAccount(ctx context.Context, accou
 		if loadErr != nil {
 			return nil, loadErr
 		}
-		if !isOpenAIAutoResetAccountEligible(latestAccount, ResolveOpenAIAutoResetCreditConfig(latestAccount)) {
+		if !stillTriggered(latestAccount) {
 			return nil, errOpenAIAutoResetEligibilityChanged
 		}
-		if persistErr := s.persistFreshUsageAndState(execCtx, accountID, usage, now, resetting); persistErr != nil {
+		resetting.TriggerWindow = assessment.triggerWindow
+		persisted, persistErr := s.persistOpenAIAutoResetPreflightCAS(execCtx, accountID, expectedAccount, usage, now, state, resetting)
+		if persistErr != nil {
 			return nil, persistErr
+		}
+		if !persisted {
+			return nil, errOpenAIAutoResetEligibilityChanged
 		}
 		attemptPersisted = true
 		latestAccount, loadErr = s.accountRepo.GetByID(execCtx, accountID)
 		if loadErr != nil {
 			return nil, loadErr
 		}
-		if !isOpenAIAutoResetAccountEligible(latestAccount, ResolveOpenAIAutoResetCreditConfig(latestAccount)) {
+		if !stillTriggered(latestAccount) {
+			observation.TriggerWindow = assessment.triggerWindow
+			_, restoreErr := s.persistOpenAIAutoResetPreflightCAS(execCtx, accountID, expectedAccount, nil, now, resetting, &observation)
+			if restoreErr != nil {
+				return nil, restoreErr
+			}
+			return nil, errOpenAIAutoResetEligibilityChanged
+		}
+		if current := openAIAutoResetStateFromExtra(latestAccount.Extra); current == nil || *current != *resetting {
 			return nil, errOpenAIAutoResetEligibilityChanged
 		}
 		resetResult, resetErr := s.quota.ResetCreditTargeted(execCtx, accountID, candidate.ID, redeemRequestID)
@@ -736,8 +767,8 @@ func (s *OpenAIQuotaAutoResetService) buildAssessment(account *Account, config O
 		threshold5h:   config.Threshold5h,
 		threshold7d:   config.Threshold7d,
 	}
-	reset5h := utilization5h >= config.Threshold5h
-	reset7d := utilization7d >= config.Threshold7d
+	reset5h := !config.Disabled5h && utilization5h >= config.Threshold5h
+	reset7d := !config.Disabled7d && utilization7d >= config.Threshold7d
 	assessment.resetReached = reset5h || reset7d
 	assessment.triggerWindow = joinOpenAIAutoResetWindows(reset5h, reset7d)
 
@@ -748,8 +779,8 @@ func (s *OpenAIQuotaAutoResetService) buildAssessment(account *Account, config O
 			account,
 		)
 	}
-	pauseReached5h := !resolveAccountExtraBool(account.Extra, "auto_pause_5h_disabled") && pause5h > 0 && utilization5h >= pause5h
-	pauseReached7d := !resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled") && pause7d > 0 && utilization7d >= pause7d
+	pauseReached5h := !config.Disabled5h && !resolveAccountExtraBool(account.Extra, "auto_pause_5h_disabled") && pause5h > 0 && utilization5h >= pause5h
+	pauseReached7d := !config.Disabled7d && !resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled") && pause7d > 0 && utilization7d >= pause7d
 	assessment.pauseReached = pauseReached5h || pauseReached7d || assessment.resetReached
 	if assessment.triggerWindow == "" {
 		assessment.triggerWindow = joinOpenAIAutoResetWindows(pauseReached5h, pauseReached7d)
@@ -796,22 +827,6 @@ func buildOpenAIAutoResetUsageUpdates(usage *OpenAIQuotaUsage, now time.Time) ma
 	applyWindow(rateLimit.PrimaryWindow, true)
 	applyWindow(rateLimit.SecondaryWindow, false)
 	return buildCodexUsageExtraUpdates(snapshot, now)
-}
-
-func (s *OpenAIQuotaAutoResetService) persistFreshUsageAndState(ctx context.Context, accountID int64, usage *OpenAIQuotaUsage, now time.Time, state *OpenAIAutoResetCreditState) error {
-	updates := buildOpenAIAutoResetUsageUpdates(usage, now)
-	if state != nil {
-		if updates == nil {
-			updates = make(map[string]any, 1)
-		}
-		updates[OpenAIAutoResetCreditStateExtraKey] = state
-	}
-	if len(updates) > 0 {
-		if err := s.accountRepo.UpdateExtra(ctx, accountID, updates); err != nil {
-			return err
-		}
-	}
-	return s.quota.CacheResetCreditsSnapshot(ctx, accountID, usage.RateLimitResetCredits)
 }
 
 func (s *OpenAIQuotaAutoResetService) persistOpenAIAutoResetPreflightCAS(

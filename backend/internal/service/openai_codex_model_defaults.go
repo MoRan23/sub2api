@@ -7,7 +7,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// Bundled metadata from openai/codex rust-v0.173.0, verified against local 0.177.1,
+// Bundled metadata verified against local 0.177.1, plus GPT-6.3 Astra from rust-v0.177.3,
 // with the existing local Daybreak descriptors preserved. Main instructions (instructions_template and
 // the compatibility base_instructions copy) are omitted: pkg/openai embeds them
 // separately for both catalog generation and requests without instructions.
@@ -47,6 +47,9 @@ func bundledCodexModelDefault(modelID string) json.RawMessage {
 	// existing conservative fallback instead of inheriting unrelated metadata.
 	if raw := bundledCodexModelDefaults[getNormalizedCodexModel(canonical)]; raw != nil {
 		return raw
+	}
+	if base := openai.GPT63ModelID(canonical); base != "" {
+		return bundledCodexModelDefaults[base]
 	}
 	if base := openai.GPT62ModelID(canonical); base != "" {
 		return bundledCodexModelDefaults[base]

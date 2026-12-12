@@ -34,7 +34,7 @@ func TestCyberReasoningEffortsAndMappingBoundaries(t *testing.T) {
 	require.Equal(t, "max", *extractOpenAIReasoningEffortFromBody(body, "gpt-6-cyber", "public"))
 	require.Equal(t, "xhigh", *extractOpenAIReasoningEffortFromBody(body, "gpt-5.4", "gpt-6-cyber"))
 	for _, model := range []string{"gpt-6-cyber-preview", "gpt-5.6-cyber-custom", "gpt-6-cyberpunk"} {
-		require.Equal(t, "xhigh", normalizeOpenAIReasoningEffortForModel("max", model))
+		require.Equal(t, "max", normalizeOpenAIReasoningEffortForModel("max", model))
 	}
 	// Reasoning capability must not extend the GPT-5.6 compact downgrade rule.
 	for _, model := range []string{"gpt-5.6-cyber", "gpt-6-cyber"} {
@@ -99,8 +99,9 @@ func TestCyberResponsesEffortMatchesPayloadAndUsage(t *testing.T) {
 							result, err := svc.Forward(context.Background(), c, account, body)
 							require.NoError(t, err)
 							require.NotNil(t, result)
-							require.Equal(t, model, gjson.GetBytes(upstream.lastBody, "model").String())
-							require.Equal(t, effort, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+							wireBody := upstream.decodedBody(t, 0)
+							require.Equal(t, model, gjson.GetBytes(wireBody, "model").String())
+							require.Equal(t, effort, gjson.GetBytes(wireBody, "reasoning.effort").String())
 							require.Equal(t, effort, optionalStringValue(result.ReasoningEffort))
 							usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
 							billingRepo := &openAIRecordUsageBillingRepoStub{result: &UsageBillingApplyResult{Applied: true}}

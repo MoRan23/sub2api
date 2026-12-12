@@ -301,6 +301,14 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			wantEffort:    "max",
 		},
 		{
+			name:       "未登记的上游模型保留 max",
+			account:    rawGPT56ResponsesAPIKeyAccount("public", "future-model"),
+			model:      "public",
+			effort:     "max",
+			wantModel:  "future-model",
+			wantEffort: "max",
+		},
+		{
 			name:       "old model still maps max to xhigh",
 			account:    rawGPT56ResponsesAPIKeyAccount("gpt-5.5", "gpt-5.5"),
 			model:      "gpt-5.5",
@@ -340,8 +348,9 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			require.NoError(t, err)
 			require.NotNil(t, result)
 			require.Equal(t, tt.wantModel, result.UpstreamModel)
-			require.Equal(t, tt.wantModel, gjson.GetBytes(upstream.lastBody, "model").String())
-			require.Equal(t, tt.wantEffort, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+			wireBody := upstream.decodedBody(t, 0)
+			require.Equal(t, tt.wantModel, gjson.GetBytes(wireBody, "model").String())
+			require.Equal(t, tt.wantEffort, gjson.GetBytes(wireBody, "reasoning.effort").String())
 			require.NotNil(t, result.ReasoningEffort)
 			require.Equal(t, tt.wantEffort, *result.ReasoningEffort)
 		})
