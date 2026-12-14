@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -452,7 +453,9 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				}
 				return
 			}
-			result, err = h.geminiCompatService.ForwardAsChatCompletions(attemptCtx, c, account, forwardBody)
+			result, err = forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Chat, forwardBody, func(payload []byte) (*service.ForwardResult, error) {
+				return h.geminiCompatService.ForwardAsChatCompletions(attemptCtx, c, account, payload)
+			})
 		} else if shouldUseAntigravityCompat(account) {
 			if h.antigravityGatewayService == nil {
 				h.chatCompletionsErrorResponse(c, http.StatusBadGateway, "upstream_error", "Antigravity compatibility service is not configured")
@@ -462,21 +465,27 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				return
 			}
 			setActualUpstreamEndpoint(c, EndpointAntigravityGenerateContent)
-			result, err = h.antigravityGatewayService.ForwardAsChatCompletions(attemptCtx, c, account, forwardBody, parsedReq)
+			result, err = forwardParsedWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Chat, forwardBody, parsedReq, func(payload []byte, current *service.ParsedRequest) (*service.ForwardResult, error) {
+				return h.antigravityGatewayService.ForwardAsChatCompletions(attemptCtx, c, account, payload, current)
+			})
 		} else if compositeOrPoolDispatchActive(isPoolRequest, schedAPIKey) && compositePoolAccountDelegatesChatCompletionsToOpenAI(account) {
 			// OpenAI 兼容族账号在池激活时委派 OpenAI 网关 CC 链：入站同族优先
 			//（零转换，adaptive 账号由该链直转供应商原生 CC 端点），响应写回与
 			// failover 错误信封都由该链完成，错误信封已是 OpenAI CC 风格，不再二次
 			// 包装。defaultMappedModel 传 ""，与 OpenAI handler CC 路径一致。
 			h.openAIHandler.setCodexEngineBillingInputAt(attemptCtx, c, account, apiKey, subscription, billingChannelMapping, reqModel, body, pricingAt)
-			openAIResult, delegateErr := h.openAIGatewayService.ForwardAsChatCompletions(
-				attemptCtx, c, account, forwardBody, poolPromptCacheKey, "")
+			openAIResult, delegateErr := forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Chat, forwardBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+				return h.openAIGatewayService.ForwardAsChatCompletions(
+					attemptCtx, c, account, payload, poolPromptCacheKey, "")
+			})
 			delegated = true
 			delegatedResult = openAIResult
 			result = adaptOpenAIForwardResultToForwardResult(openAIResult)
 			err = delegateErr
 		} else {
-			result, err = h.gatewayService.ForwardAsChatCompletions(attemptCtx, c, account, forwardBody, parsedReq)
+			result, err = forwardParsedWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Chat, forwardBody, parsedReq, func(payload []byte, current *service.ParsedRequest) (*service.ForwardResult, error) {
+				return h.gatewayService.ForwardAsChatCompletions(attemptCtx, c, account, payload, current)
+			})
 		}
 
 		if accountReleaseFunc != nil {

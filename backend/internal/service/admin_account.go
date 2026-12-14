@@ -699,6 +699,9 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 	if err != nil {
 		return nil, err
 	}
+	if err := s.validateWebToolDelegation(ctx, &Account{Extra: accountExtra}); err != nil {
+		return nil, err
+	}
 	if err := ValidateUpstreamRequestIDHeaderExtra(accountExtra); err != nil {
 		return nil, err
 	}
@@ -901,10 +904,13 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		if err != nil {
 			return nil, err
 		}
+		if err := s.validateWebToolDelegation(ctx, &Account{Extra: normalizedExtra}); err != nil {
+			return nil, err
+		}
 		if err := ValidateUpstreamRequestIDHeaderExtra(normalizedExtra); err != nil {
 			return nil, err
 		}
-		for _, key := range []string{OpenAIDaybreakBlueEnabledKey, OpenAIDaybreakRedEnabledKey, OpenAIAPIKeyAutoAttributionEnabledExtraKey, OpenAIAttributionReplaceWhitelistEnabledExtraKey} {
+		for _, key := range []string{WebToolDelegationKey, OpenAIDaybreakBlueEnabledKey, OpenAIDaybreakRedEnabledKey, OpenAIAPIKeyAutoAttributionEnabledExtraKey, OpenAIAttributionReplaceWhitelistEnabledExtraKey} {
 			if _, explicit := input.Extra[key]; !explicit {
 				if value, exists := account.Extra[key]; exists {
 					normalizedExtra[key] = value
@@ -1490,6 +1496,9 @@ func (s *adminServiceImpl) RegenerateOpenAIInstallationIDForOS(ctx context.Conte
 // BulkUpdateAccounts updates multiple accounts in one request.
 // It merges credentials/extra keys instead of overwriting the whole object.
 func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUpdateAccountsInput) (*BulkUpdateAccountsResult, error) {
+	if err := s.validateWebToolDelegation(ctx, &Account{Extra: input.Extra}); err != nil {
+		return nil, err
+	}
 	input.Extra = StripRetiredCodexStateExtra(input.Extra)
 	delete(input.Extra, openAIPinnedInstallationIDKey)
 	delete(input.Extra, openAIInstallationRotateEnabledKey)

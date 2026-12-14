@@ -51,7 +51,7 @@ func TestForward_OAuthWebSearchHistoryDeclaresTool(t *testing.T) {
 			require.NotNil(t, s.upstream.lastReq)
 			require.Equal(t, astraProCodexResponsesURL, s.upstream.lastReq.URL.String())
 
-			forwarded := s.upstream.lastBody
+			forwarded := s.upstream.decodedBody(t, 0)
 			require.Equal(t, "web_search_call", gjson.GetBytes(forwarded, "input.1.type").String())
 			require.Equal(t, "none", gjson.GetBytes(forwarded, "tool_choice").String())
 			items := gjson.GetBytes(forwarded, "input").Array()

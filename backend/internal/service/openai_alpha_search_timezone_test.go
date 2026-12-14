@@ -126,7 +126,7 @@ func TestForwardAlphaSearchTimezonePolicyAndObservation(t *testing.T) {
 					if enabled {
 						timezone = OpenAIRequestTimezone
 					}
-					requireAlphaSearchTimezoneWire(t, route, upstream.lastBody, timezone)
+					requireAlphaSearchTimezoneWire(t, route, upstream.decodedBody(t, len(upstream.bodies)-1), timezone)
 					require.Equal(t, alphaSearchTimezoneRequest, string(body), "the ingress body must remain reusable for account failover")
 					entries := SnapshotFingerprintObservations(0)
 					if observe {
@@ -162,7 +162,7 @@ func TestForwardAlphaSearchTimezoneAccountFailoverResetsPathMapping(t *testing.T
 			var failover *UpstreamFailoverError
 			require.ErrorAs(t, err, &failover)
 			require.False(t, c.Writer.Written())
-			requireAlphaSearchTimezoneWire(t, firstRoute, upstream.lastBody, OpenAIRequestTimezone)
+			requireAlphaSearchTimezoneWire(t, firstRoute, upstream.decodedBody(t, len(upstream.bodies)-1), OpenAIRequestTimezone)
 
 			secondRoute := "pat"
 			if firstRoute == "pat" {
@@ -173,7 +173,7 @@ func TestForwardAlphaSearchTimezoneAccountFailoverResetsPathMapping(t *testing.T
 			result, err = service.ForwardAlphaSearch(context.Background(), c, secondAccount, body)
 			require.NoError(t, err)
 			require.NotNil(t, result)
-			requireAlphaSearchTimezoneWire(t, secondRoute, upstream.lastBody, OpenAIRequestTimezone)
+			requireAlphaSearchTimezoneWire(t, secondRoute, upstream.decodedBody(t, len(upstream.bodies)-1), OpenAIRequestTimezone)
 			entries := SnapshotFingerprintObservations(0)
 			require.Len(t, entries, 2)
 			for _, entry := range entries {

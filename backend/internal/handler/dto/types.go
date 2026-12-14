@@ -645,7 +645,17 @@ type DeepSeekToolUsage struct {
 	RateMultiplier float64 `json:"rate_multiplier"`
 }
 
+type WebToolDelegation struct {
+	ParentID  string  `json:"parent_id"`
+	Round     int     `json:"round"`
+	Operation string  `json:"operation"`
+	Calls     int     `json:"calls"`
+	ToolCost  float64 `json:"tool_cost"`
+	TokenCost float64 `json:"token_cost"`
+}
+
 type UsageLog struct {
+	WebToolDelegation   *WebToolDelegation   `json:"web_tool_delegation,omitempty"`
 	DeepSeekToolUsage   *DeepSeekToolUsage   `json:"deepseek_tool_usage,omitempty"`
 	GrokSafetyRejection *GrokSafetyRejection `json:"grok_safety_rejection,omitempty"`
 	ID                  int64                `json:"id"`
@@ -739,6 +749,7 @@ type UsageLog struct {
 
 // AdminUsageLog 是管理员接口使用的 usage log DTO（包含管理员字段）。
 type AdminUsageLog struct {
+	WebToolDelegation *service.WebToolDelegation `json:"web_tool_delegation,omitempty"`
 	UsageLog
 	GrokSafetyRejection *service.GrokSafetyRejection `json:"grok_safety_rejection,omitempty"`
 

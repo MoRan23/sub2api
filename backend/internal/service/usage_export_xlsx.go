@@ -14,7 +14,15 @@ import (
 	"unicode/utf8"
 )
 
-const usageExportColumnCount = 44
+const usageExportColumnCount = 56
+
+// Zero-based columns, including the two-letter range AA through ZZ.
+func usageExportColumn(index int) string {
+	if index < 26 {
+		return string(rune('A' + index))
+	}
+	return string([]byte{byte('A' + index/26 - 1), byte('A' + index%26)})
+}
 
 // The worksheet is written directly into its ZIP entry. Memory is independent
 // of the number of rows; inline strings avoid a workbook-sized string table.
@@ -81,11 +89,7 @@ func (x *usageXLSX) WriteRow(values []any) error {
 		if value == nil {
 			continue
 		}
-		column := string(rune('A' + i))
-		if i >= 26 {
-			column = "A" + string(rune('A'+i-26))
-		}
-		ref := column + row
+		ref := usageExportColumn(i) + row
 		var number string
 		switch v := value.(type) {
 		case int:
@@ -169,7 +173,7 @@ func (x *usageXLSX) Close() error {
 		return x.err
 	}
 	x.closed = true
-	x.write(`</sheetData><autoFilter ref="A1:AR` + strconv.Itoa(x.rows) + `"/></worksheet>`)
+	x.write(`</sheetData><autoFilter ref="A1:` + usageExportColumn(usageExportColumnCount-1) + strconv.Itoa(x.rows) + `"/></worksheet>`)
 	if x.err == nil {
 		x.err = x.sheet.Flush()
 	}
@@ -191,6 +195,11 @@ func usageExportHeaders(language string) []any {
 		toolHeaders = []string{"DeepSeek 工具", "工具成功次数", "工具单价（USD/千次）", "工具适用倍率"}
 	}
 	headers = append(headers, toolHeaders...)
+	webHeaders := []string{"Web Request ID", "Round", "Operation", "Target group ID", "Target group", "Provider", "Execution mode", "Billed web calls", "Web unit price (USD/call)", "Web tool cost (user billed)", "Web model tokens (user billed)", "Web failure"}
+	if language == "zh" {
+		webHeaders = []string{"委托请求 ID", "轮次", "操作", "目标分组 ID", "目标分组", "服务商", "执行方式", "联网计费次数", "联网单价（USD/次）", "联网工具费用（用户扣费）", "联网模型 Token 费用（用户扣费）", "联网失败原因"}
+	}
+	headers = append(headers, webHeaders...)
 	row := make([]any, len(headers))
 	for i := range headers {
 		row[i] = headers[i]
@@ -367,5 +376,20 @@ func usageExportRow(log *UsageLog, spec UsageExportSpec) []any {
 		toolRate = strconv.FormatFloat(tool.RateMultiplier, 'f', 8, 64)
 	}
 	fixed := func(v float64) string { return strconv.FormatFloat(v, 'f', 6, 64) }
-	return []any{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, log.InputCost, log.OutputCost, log.ImageInputCost, log.ImageOutputCost, log.CacheReadCost, log.CacheCreationCost, usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID, toolOperation, toolCount, toolPrice, toolRate}
+	row := []interface{}{log.CreatedAt.Format(time.RFC3339Nano), user, username, key, account, model, upstream, usageExportString(log.UpstreamResponseModel), mismatch, usageExportEffort(requestedEffort), usageExportEffort(actualEffort), group, usageExportString(log.InboundEndpoint), usageExportString(log.UpstreamEndpoint), requestType, log.InputTokens, log.OutputTokens, log.CacheReadTokens, log.CacheCreationTokens, log.InputCost, log.OutputCost, log.ImageInputCost, log.ImageOutputCost, log.CacheReadCost, log.CacheCreationCost, usageExportPrecision(log.RateMultiplier), usageExportPrecision(accountRate), fixed(log.TotalCost), fixed(log.ActualCost), fixed(accountCost), usageExportInt(log.FirstTokenMs), usageExportInt(log.DurationMs), log.RequestID, usageExportString(log.UpstreamRequestID), usageExportString(log.UserAgent), usageExportString(log.IPAddress), result, tokenCost, fixedFee, clientID, toolOperation, toolCount, toolPrice, toolRate}
+	var web [12]string
+	if d := log.WebToolDelegation; d != nil {
+		web[0], web[1], web[2], web[11] = d.ParentID, strconv.Itoa(d.Round), d.Operation, d.Failure
+		if d.TargetGroupID > 0 {
+			web[3], web[4], web[5], web[6] = strconv.FormatInt(d.TargetGroupID, 10), d.TargetGroup, d.Provider, d.Mode
+			web[7] = strconv.Itoa(d.Calls)
+			web[8] = strconv.FormatFloat(d.UnitPrice, 'f', 8, 64)
+			web[9] = strconv.FormatFloat(d.ToolCost, 'f', 8, 64)
+			web[10] = strconv.FormatFloat(d.TokenCost, 'f', 8, 64)
+		}
+	}
+	for _, value := range web {
+		row = append(row, value)
+	}
+	return row
 }

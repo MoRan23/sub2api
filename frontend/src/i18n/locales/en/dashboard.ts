@@ -357,6 +357,18 @@ export default {
     description: 'View and analyze your API usage history',
     costDetails: 'Cost Breakdown',
     grokSafetyRejection: 'Safety review rejected (request failed)',
+    webDelegation: {
+      main: 'Main model',
+      search: 'Delegated search',
+      fetch: 'Delegated page read',
+      round: 'Round {round}',
+      parent: 'Related request',
+      deepseek: 'Standalone tool',
+      alpha: 'Standalone search',
+      hosted: 'Hosted search',
+      cost: 'Tool fee',
+      tokens: 'Search model tokens'
+    },
     deepseekTools: {
       search: 'DeepSeek Search',
       fetch: 'DeepSeek Fetch',

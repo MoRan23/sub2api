@@ -52,5 +52,5 @@ func TestDeepSeekToolUsageInsertMetadata(t *testing.T) {
 	_, row := deepSeekAtomicEvidence()
 	prepared := prepareUsageLogInsert(row)
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
-	require.Equal(t, "jsonb", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-1])
+	require.Equal(t, "jsonb", usageLogInsertArgTypes[65])
 }

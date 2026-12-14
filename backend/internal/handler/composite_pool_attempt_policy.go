@@ -492,6 +492,12 @@ func (h *GatewayHandler) submitDelegatedOpenAIUsage(c *gin.Context, in delegated
 		ChannelUsageFields: in.ChannelUsageFields,
 		CyberBlocked:       service.GetOpsCyberPolicy(c) != nil,
 	}
+	if res.WebToolDelegation != nil && h.openAIHandler != nil {
+		h.openAIHandler.submitFrozenOpenAIUsageRecord(c.Request.Context(), input, usageRecordTaskOptions{
+			component: in.LogComponent, failureEvent: "gateway.composite_pool.delegated_record_usage_failed", mandatory: true,
+		})
+		return
+	}
 	task := func(ctx context.Context) {
 		if err := h.openAIGatewayService.RecordUsage(ctx, input); err != nil {
 			logger.L().With(

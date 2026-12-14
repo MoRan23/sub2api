@@ -25,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -1014,7 +1015,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				forwardCtx = attemptPolicy.AttemptCtx
 			}
 			h.setCodexEngineBillingInput(forwardCtx, c, account, apiKey, subscription, attemptPolicy.Mapping, reqModel, body)
-			return h.gatewayService.Forward(forwardCtx, c, account, attemptBody)
+			return forwardWithWebTools(h, c, account, apiKey, subscription, webdelegate.Responses, attemptBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+				return h.gatewayService.Forward(forwardCtx, c, account, payload)
+			})
 		}()
 		if attemptRejected {
 			return
@@ -1783,7 +1786,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 				forwardCtx = attemptPolicyMsg.AttemptCtx
 			}
 			h.setCodexEngineBillingInput(forwardCtx, c, account, apiKey, subscription, attemptPolicyMsg.Mapping, reqModel, body)
-			return h.gatewayService.ForwardAsAnthropic(forwardCtx, c, account, forwardBody, promptCacheKey, defaultMappedModel)
+			return forwardWithWebTools(h, c, account, apiKey, subscription, webdelegate.Messages, forwardBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+				return h.gatewayService.ForwardAsAnthropic(forwardCtx, c, account, payload, promptCacheKey, defaultMappedModel)
+			})
 		}()
 		var cyberBlockBodyMsg []byte
 		if service.GetOpsCyberPolicy(c) != nil {

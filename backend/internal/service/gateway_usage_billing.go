@@ -256,7 +256,8 @@ func resolveUsageBillingRequestID(ctx context.Context, upstreamRequestID string)
 
 func isForcedUsageBillingRequestID(requestID string) bool {
 	id := strings.TrimSpace(requestID)
-	return strings.HasPrefix(id, "web_search:") ||
+	return strings.HasPrefix(id, "web_turn:") ||
+		strings.HasPrefix(id, "web_search:") ||
 		strings.HasPrefix(id, "grok-safety:") ||
 		strings.HasPrefix(id, "deepseek-search:") ||
 		strings.HasPrefix(id, "deepseek-fetch:") ||
@@ -1566,6 +1567,7 @@ func (s *GatewayService) buildRecordUsageLog(
 		UserID:                   user.ID,
 		APIKeyID:                 apiKey.ID,
 		AccountID:                account.ID,
+		WebToolDelegation:        result.WebToolDelegation,
 		RequestID:                requestID,
 		UpstreamRequestID:        usageRecordUpstreamRequestID(input.upstreamRequestID, func() *string { return usageUpstreamRequestIDPtr(account, result.UpstreamHeaders, false) }),
 		Model:                    result.Model,

@@ -21,6 +21,9 @@ import (
 
 // OpenAIRecordUsageInput input for recording usage
 type OpenAIRecordUsageInput struct {
+	// Used only during synchronous settlement of a delegated search. The payer
+	// and the subscription always belong to APIKey, never to this target.
+	webToolPricing          *WebToolPricing
 	Result                  *OpenAIForwardResult
 	APIKey                  *APIKey
 	User                    *User
@@ -327,6 +330,11 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	}
 
 	apiKey := input.APIKey
+	if pricing := input.webToolPricing; pricing != nil {
+		priceKey := *input.APIKey
+		priceKey.Group, priceKey.GroupID = pricing.Group, &pricing.Group.ID
+		apiKey = &priceKey
+	}
 	user := input.User
 	account := input.Account
 	subscription := input.Subscription
@@ -358,8 +366,11 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
-	if apiKey.GroupID != nil && apiKey.Group != nil {
+	if apiKey.GroupID != nil && apiKey.Group != nil && input.webToolPricing == nil {
 		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+	}
+	if input.webToolPricing != nil {
+		multiplier = input.webToolPricing.Multiplier
 	}
 	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。
 	// 高峰因子按请求级 PricingAt 现算（与利润门 D 同源同刻，跨峰谷请求不中途
@@ -545,8 +556,19 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		cost.ActualCost += rejection.Fee
 	}
 
-	// Determine billing type
-	isSubscriptionBilling := subscription != nil && apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
+	// Add the hosted search charge after all token repricing, including free tiers.
+	// Standalone Alpha Search has already been priced by the per-call branch.
+	if pricing := input.webToolPricing; pricing != nil {
+		detail := result.WebToolDelegation
+		search := s.billingService.CalculateWebSearchCost(detail.Calls, &detail.UnitPrice, pricing.Multiplier)
+		detail.ToolCost = search.ActualCost
+		if detail.Mode == "hosted" {
+			detail.TokenCost = cost.ActualCost
+			cost.TotalCost += search.TotalCost
+			cost.ActualCost += search.ActualCost
+		}
+	}
+	isSubscriptionBilling := subscription != nil && input.APIKey.Group != nil && input.APIKey.Group.IsSubscriptionType()
 	billingType := BillingTypeBalance
 	if isSubscriptionBilling {
 		billingType = BillingTypeSubscription
@@ -605,6 +627,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		UserID:                   user.ID,
 		APIKeyID:                 apiKey.ID,
 		AccountID:                account.ID,
+		WebToolDelegation:        result.WebToolDelegation,
 		RequestID:                requestID,
 		UpstreamRequestID:        usageRecordUpstreamRequestID(input.upstreamRequestID, func() *string { return usageUpstreamRequestIDPtr(account, result.UpstreamHeaders, result.OpenAIWSMode) }),
 		Model:                    result.Model,
@@ -700,9 +723,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// 添加 SessionID（客户端显式会话标识；缺失/无效时保持 nil）
 	usageLog.SessionID = optionalTrimmedStringPtr(input.SessionID)
 
-	if apiKey.GroupID != nil {
-		usageLog.GroupID = apiKey.GroupID
-	}
+	usageLog.GroupID = input.APIKey.GroupID
 	if subscription != nil {
 		usageLog.SubscriptionID = &subscription.ID
 	}
@@ -718,7 +739,8 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	simpleModeKeyRateLimitOnly := simpleModeKeyRateLimitBillingEnabled(s.cfg, apiKey)
 	simpleModeRecordOnly := s.cfg != nil && s.cfg.RunMode == config.RunModeSimple && !simpleModeKeyRateLimitOnly
-	if simpleModeRecordOnly && result.GrokSafetyRejection == nil {
+	atomicLog := result.GrokSafetyRejection != nil || input.webToolPricing != nil
+	if simpleModeRecordOnly && !atomicLog {
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.openai_gateway")
 		logger.LegacyPrintf("service.openai_gateway", "[SIMPLE MODE] Usage recorded (not billed): user=%d, tokens=%d", usageLog.UserID, usageLog.TotalTokens())
 		s.deferredService.ScheduleLastUsedUpdate(account.ID)
@@ -728,7 +750,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		Cost:                       cost,
 		User:                       user,
-		APIKey:                     apiKey,
+		APIKey:                     input.APIKey,
 		Account:                    account,
 		Subscription:               subscription,
 		RequestPayloadHash:         resolveUsageBillingPayloadFingerprint(ctx, input.RequestPayloadHash),
@@ -737,12 +759,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
-		AtomicUsageLog:             result.GrokSafetyRejection != nil,
+		AtomicUsageLog:             atomicLog,
 		RecordOnly:                 simpleModeRecordOnly,
 	}, s.billingDeps(), s.usageBillingRepo)
 
-	if result.GrokSafetyRejection != nil {
-		// The durable rejection row is part of the debit transaction. In
+	if atomicLog {
+		// The durable usage row is part of the debit transaction. In
 		// particular, a failed debit must not leave a zero-cost placeholder.
 		return billingErr
 	}

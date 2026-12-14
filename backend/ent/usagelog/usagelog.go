@@ -48,6 +48,8 @@ const (
 	FieldGrokSafetyRejection = "grok_safety_rejection"
 	// FieldDeepseekToolUsage holds the string denoting the deepseek_tool_usage field in the database.
 	FieldDeepseekToolUsage = "deepseek_tool_usage"
+	// FieldWebToolDelegation holds the string denoting the web_tool_delegation field in the database.
+	FieldWebToolDelegation = "web_tool_delegation"
 	// FieldGroupID holds the string denoting the group_id field in the database.
 	FieldGroupID = "group_id"
 	// FieldSubscriptionID holds the string denoting the subscription_id field in the database.
@@ -189,6 +191,7 @@ var Columns = []string{
 	FieldBillingMode,
 	FieldGrokSafetyRejection,
 	FieldDeepseekToolUsage,
+	FieldWebToolDelegation,
 	FieldGroupID,
 	FieldSubscriptionID,
 	FieldInputTokens,

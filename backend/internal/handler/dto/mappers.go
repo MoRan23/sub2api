@@ -734,13 +734,25 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 	if requestedModel == "" {
 		requestedModel = l.Model
 	}
+	accountID := l.AccountID
+	var delegation *WebToolDelegation
+	if detail := l.WebToolDelegation; detail != nil {
+		delegation = &WebToolDelegation{
+			ParentID: detail.ParentID, Round: detail.Round, Operation: detail.Operation,
+			Calls: detail.Calls, ToolCost: detail.ToolCost, TokenCost: detail.TokenCost,
+		}
+		if detail.Operation != "main" {
+			accountID = 0
+		}
+	}
 	return UsageLog{
+		WebToolDelegation:         delegation,
 		GrokSafetyRejection:       grokSafetyRejectionForUser(l.GrokSafetyRejection),
 		DeepSeekToolUsage:         deepSeekToolUsageForUser(l.DeepSeekToolUsage),
 		ID:                        l.ID,
 		UserID:                    l.UserID,
 		APIKeyID:                  l.APIKeyID,
-		AccountID:                 l.AccountID,
+		AccountID:                 accountID,
 		RequestID:                 l.RequestID,
 		Model:                     requestedModel,
 		ServiceTier:               l.ServiceTier,
@@ -835,7 +847,9 @@ func UsageLogFromServiceAdmin(l *service.UsageLog) *AdminUsageLog {
 	}
 	usageLog := usageLogFromServiceUser(l)
 	usageLog.UpstreamEndpoint = l.UpstreamEndpoint
+	usageLog.AccountID = l.AccountID
 	return &AdminUsageLog{
+		WebToolDelegation:       l.WebToolDelegation,
 		GrokSafetyRejection:     l.GrokSafetyRejection,
 		UsageLog:                usageLog,
 		UpstreamModel:           l.UpstreamModel,

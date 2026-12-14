@@ -41,6 +41,32 @@ func validateAtomicUsageEvidence(cmd *service.UsageBillingCommand, log *service.
 		}
 		return nil
 	}
+	if detail := log.WebToolDelegation; detail != nil && log.GrokSafetyRejection == nil {
+		if !strings.HasPrefix(cmd.RequestID, "web_search:delegate:") ||
+			detail.Provider != service.PlatformOpenAI || detail.ParentID == "" || detail.TargetGroupID <= 0 ||
+			(detail.Operation != "search" && detail.Operation != "fetch") ||
+			(detail.Mode != "alpha" && detail.Mode != "hosted") ||
+			(detail.Mode == "alpha" && (detail.Calls != 1 || detail.TokenCost != 0 || log.TotalTokens() != 0)) ||
+			detail.Calls < 0 || (cmd.PlatformQuotaCost > 0 && cmd.Platform != service.PlatformOpenAI) {
+			return errors.New("invalid delegated search evidence")
+		}
+		for _, amount := range []float64{detail.ToolCost, detail.TokenCost, detail.UnitPrice, log.ActualCost, log.TotalCost} {
+			if amount < 0 || math.IsNaN(amount) || math.IsInf(amount, 0) {
+				return errors.New("invalid delegated search price")
+			}
+		}
+		actual := service.QuantizeUsageBillingAmount(log.ActualCost)
+		if actual != service.QuantizeUsageBillingAmount(detail.TokenCost+detail.ToolCost) ||
+			cmd.BalanceCost > 0 && cmd.SubscriptionCost > 0 {
+			return errors.New("delegated search totals do not match usage")
+		}
+		for _, amount := range []float64{cmd.BalanceCost, cmd.SubscriptionCost, cmd.APIKeyQuotaCost, cmd.APIKeyRateLimitCost, cmd.PlatformQuotaCost} {
+			if amount != 0 && amount != actual {
+				return errors.New("delegated search debit does not match usage")
+			}
+		}
+		return nil
+	}
 	evidence := log.GrokSafetyRejection
 	if evidence == nil || evidence.Code != service.GrokSafetyRejectionCode || strings.TrimSpace(evidence.CallID) == "" ||
 		cmd.RequestID != "grok-safety:"+evidence.CallID || evidence.Fee < 0 || math.IsNaN(evidence.Fee) || math.IsInf(evidence.Fee, 0) {

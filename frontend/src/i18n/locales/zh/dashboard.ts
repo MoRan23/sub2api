@@ -362,6 +362,18 @@ export default {
     description: '查看和分析您的 API 使用历史',
     costDetails: '费用明细',
     grokSafetyRejection: '安全审核拒绝（请求失败）',
+    webDelegation: {
+      main: '主模型',
+      search: '委托搜索',
+      fetch: '委托读取网页',
+      round: '第 {round} 轮',
+      parent: '关联请求',
+      deepseek: '独立工具',
+      alpha: '独立搜索',
+      hosted: '联网模型',
+      cost: '工具费',
+      tokens: '联网模型 Token 费'
+    },
     deepseekTools: {
       search: 'DeepSeek 搜索',
       fetch: 'DeepSeek 网页读取',

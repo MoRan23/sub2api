@@ -246,6 +246,8 @@ type OpenAIUsage struct {
 
 // OpenAIForwardResult represents the result of forwarding
 type OpenAIForwardResult struct {
+	WebToolTurns        []*OpenAIForwardResult
+	WebToolDelegation   *WebToolDelegation
 	GrokSafetyRejection *GrokSafetyRejection
 	DeepSeekToolUsage   *DeepSeekToolUsage
 	RequestID           string

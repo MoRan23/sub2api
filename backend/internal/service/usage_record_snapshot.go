@@ -73,7 +73,8 @@ func (b *usageSnapshotBuilder) forward(out *ForwardResult, r *ForwardResult) *Fo
 		return nil
 	}
 	*out = ForwardResult{
-		RequestID: b.string(r.RequestID), Usage: r.Usage, Model: b.string(r.Model),
+		WebToolDelegation: r.WebToolDelegation.snapshot(),
+		RequestID:         b.string(r.RequestID), Usage: r.Usage, Model: b.string(r.Model),
 		UpstreamModel: b.string(r.UpstreamModel), UpstreamResponseModel: b.string(r.UpstreamResponseModel),
 		UpstreamResponseModelConflict: r.UpstreamResponseModelConflict, UpstreamResponseServiceTier: b.string(r.UpstreamResponseServiceTier),
 		Stream: r.Stream, Duration: r.Duration, FirstTokenMs: b.int(r.FirstTokenMs), ClientDisconnect: r.ClientDisconnect,
@@ -93,7 +94,8 @@ func (b *usageSnapshotBuilder) openAIResult(out *OpenAIForwardResult, r *OpenAIF
 		return nil
 	}
 	*out = OpenAIForwardResult{
-		RequestID: b.string(r.RequestID), ResponseID: b.string(r.ResponseID), Usage: r.Usage,
+		WebToolDelegation: r.WebToolDelegation.snapshot(),
+		RequestID:         b.string(r.RequestID), ResponseID: b.string(r.ResponseID), Usage: r.Usage,
 		Model: b.string(r.Model), BillingModel: b.string(r.BillingModel), UpstreamModel: b.string(r.UpstreamModel),
 		UpstreamResponseModel: b.string(r.UpstreamResponseModel), UpstreamResponseModelConflict: r.UpstreamResponseModelConflict,
 		UpstreamResponseServiceTier: b.string(r.UpstreamResponseServiceTier), UpstreamEndpoint: b.string(r.UpstreamEndpoint),

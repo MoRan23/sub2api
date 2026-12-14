@@ -79,6 +79,7 @@ func (UsageLog) Fields() []ent.Field {
 		field.String("billing_mode").MaxLen(20).Optional().Nillable().Comment("计费模式：token/per_request/image"),
 		field.JSON("grok_safety_rejection", map[string]any{}).Optional(),
 		field.JSON("deepseek_tool_usage", json.RawMessage{}).Optional(),
+		field.JSON("web_tool_delegation", json.RawMessage{}).Optional(),
 		field.Int64("group_id").
 			Optional().
 			Nillable(),

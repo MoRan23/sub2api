@@ -85,7 +85,16 @@
             </div>
             <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
             <div v-if="row.grok_safety_rejection" data-testid="grok-safety-rejection" class="text-xs font-medium text-red-600 dark:text-red-400">{{ t('usage.grokSafetyRejection') }}</div>
-            <div v-if="row.deepseek_tool_usage" data-testid="deepseek-tool-usage" class="text-xs text-primary-600 dark:text-primary-400">
+            <div v-if="row.web_tool_delegation" data-testid="web-tool-usage" class="text-xs text-primary-600 dark:text-primary-400">
+              {{ t('usage.webDelegation.' + row.web_tool_delegation.operation) }}
+              · {{ t('usage.webDelegation.round', { round: row.web_tool_delegation.round }) }}
+              <span v-if="row.web_tool_delegation.calls"> × {{ row.web_tool_delegation.calls }}</span>
+              <div v-if="showAccountBilling && row.web_tool_delegation.target_group">{{ row.web_tool_delegation.target_group }}</div>
+              <div v-if="showAccountBilling && row.web_tool_delegation.failure" class="text-amber-600 dark:text-amber-400">
+                {{ row.web_tool_delegation.failure }}
+              </div>
+            </div>
+            <div v-if="row.deepseek_tool_usage && !row.web_tool_delegation" data-testid="deepseek-tool-usage" class="text-xs text-primary-600 dark:text-primary-400">
               {{ t(`usage.deepseekTools.${row.deepseek_tool_usage.operation}`) }} × {{ row.deepseek_tool_usage.count }}
             </div>
             <div
@@ -451,6 +460,30 @@
                 <div v-if="tooltipData.grok_safety_rejection.upstream_request_id" class="max-w-md whitespace-normal break-all" data-testid="grok-safety-upstream-id">{{ t('admin.usage.upstreamRequestId') }}: {{ tooltipData.grok_safety_rejection.upstream_request_id }}</div>
                 <div v-if="tooltipData.grok_safety_rejection.upstream_client_request_id" class="max-w-md whitespace-normal break-all" data-testid="grok-safety-client-id">{{ t('usage.grokSafetyClientRequestId') }}: {{ tooltipData.grok_safety_rejection.upstream_client_request_id }}</div>
               </template>
+            </div>
+            <div v-if="tooltipData?.web_tool_delegation" class="mb-2 space-y-1.5 border-b border-gray-700 pb-2" data-testid="web-tool-costs">
+              <div class="font-medium">
+                {{ t('usage.webDelegation.' + tooltipData.web_tool_delegation.operation) }}
+                · {{ t('usage.webDelegation.round', { round: tooltipData.web_tool_delegation.round }) }}
+              </div>
+              <div class="break-all text-xs text-gray-400">{{ t('usage.webDelegation.parent') }} {{ tooltipData.web_tool_delegation.parent_id }}</div>
+              <template v-if="tooltipData.web_tool_delegation.operation !== 'main'">
+                <div v-if="showAccountBilling" class="text-gray-300">
+                  {{ tooltipData.web_tool_delegation.target_group }} · {{ tooltipData.web_tool_delegation.provider }}
+                  <span v-if="tooltipData.web_tool_delegation.mode"> · {{ t('usage.webDelegation.' + tooltipData.web_tool_delegation.mode) }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-4">
+                  <span class="text-gray-400">{{ t('usage.webDelegation.cost') }} × {{ tooltipData.web_tool_delegation.calls }}</span>
+                  <span>${{ tooltipData.web_tool_delegation.tool_cost.toFixed(8) }}</span>
+                </div>
+                <div v-if="tooltipData.web_tool_delegation.token_cost > 0" class="flex items-center justify-between gap-4">
+                  <span class="text-gray-400">{{ t('usage.webDelegation.tokens') }}</span>
+                  <span>${{ tooltipData.web_tool_delegation.token_cost.toFixed(8) }}</span>
+                </div>
+              </template>
+              <div v-if="showAccountBilling && tooltipData.web_tool_delegation.failure" class="text-amber-400">
+                {{ tooltipData.web_tool_delegation.failure }}
+              </div>
             </div>
             <div v-if="tooltipData?.deepseek_tool_usage" class="mb-2 space-y-1.5 border-b border-gray-700 pb-2" data-testid="deepseek-tool-costs">
               <div class="font-medium">{{ t(`usage.deepseekTools.${tooltipData.deepseek_tool_usage.operation}`) }}</div>

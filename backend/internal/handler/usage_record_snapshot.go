@@ -29,6 +29,14 @@ func (o usageRecordTaskOptions) snapshot() usageRecordTaskOptions {
 }
 
 func (h *GatewayHandler) submitFrozenUsageRecord(parent context.Context, input *service.RecordUsageInput, options usageRecordTaskOptions) {
+	if input != nil && input.Result != nil && input.Result.WebToolDelegation != nil {
+		options.mandatory = true
+		for _, turn := range input.Result.WebToolTurns {
+			round := *input
+			round.Result = turn
+			h.submitFrozenUsageRecord(parent, &round, options)
+		}
+	}
 	record := service.SnapshotRecordUsageInput(input)
 	if record == nil {
 		return
@@ -57,6 +65,14 @@ func (h *GatewayHandler) submitFrozenUsageRecord(parent context.Context, input *
 }
 
 func (h *OpenAIGatewayHandler) submitFrozenOpenAIUsageRecord(parent context.Context, input *service.OpenAIRecordUsageInput, options usageRecordTaskOptions) {
+	if input != nil && input.Result != nil && input.Result.WebToolDelegation != nil {
+		options.mandatory = true
+		for _, turn := range input.Result.WebToolTurns {
+			round := *input
+			round.Result = turn
+			h.submitFrozenOpenAIUsageRecord(parent, &round, options)
+		}
+	}
 	if input != nil && input.Result != nil && input.Result.DeepSeekToolUsage != nil {
 		owned := *input
 		if owned.TotalQuotaSpendSnapshot == nil {

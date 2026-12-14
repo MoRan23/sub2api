@@ -604,12 +604,12 @@ func TestOpenAIWSHTTPBridgeFullCustomToolHistoryWithoutPreviousResponseIDDoesNot
 	}
 
 	require.Len(t, upstream.bodies, 4)
-	orphanInput := gjson.GetBytes(upstream.bodies[1], "input").Array()
+	orphanInput := gjson.GetBytes(upstream.decodedBody(t, 1), "input").Array()
 	require.Len(t, orphanInput, 2)
 	require.Equal(t, "run pwd", orphanInput[0].String())
 	require.Equal(t, "user", orphanInput[1].Get("role").String())
-	for _, body := range upstream.bodies[2:] {
-		input := gjson.GetBytes(body, "input").Array()
+	for i := 2; i < len(upstream.bodies); i++ {
+		input := gjson.GetBytes(upstream.decodedBody(t, i), "input").Array()
 		require.Len(t, input, 3)
 		require.Equal(t, "custom_tool_call", input[0].Get("type").String())
 		require.Equal(t, "call_1", input[0].Get("call_id").String())
@@ -701,7 +701,7 @@ func TestOpenAIWSHTTPBridgeObjectToolOutputWithoutPreviousResponseIDReplaysMatch
 	}
 
 	require.Len(t, upstream.bodies, 2)
-	secondInput := gjson.GetBytes(upstream.bodies[1], "input").Array()
+	secondInput := gjson.GetBytes(upstream.decodedBody(t, 1), "input").Array()
 	require.Len(t, secondInput, 3)
 	require.Equal(t, "custom_tool_call", secondInput[1].Get("type").String())
 	require.Equal(t, "call_1", secondInput[1].Get("call_id").String())

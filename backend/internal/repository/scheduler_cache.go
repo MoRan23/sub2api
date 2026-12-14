@@ -1568,6 +1568,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		// 走网关报 no available accounts"。
 		"openai_passthrough",
 		"openai_passthrough_model_filter",
+		service.WebToolDelegationKey,
 		service.OpenAIAPIKeyModeExtraKey,
 		service.CodexEngineModelsSyncExtraKey,
 		service.OpenAIAPIKeyAutoAttributionEnabledExtraKey,

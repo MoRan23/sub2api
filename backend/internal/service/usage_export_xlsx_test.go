@@ -61,8 +61,8 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		require.Contains(t, sheet, `_x0000__x005F_x000A_`)
 		require.Contains(t, sheet, `<c r="C2"><v>123</v></c>`)
 		require.Contains(t, sheet, `<c r="D2"><v>4.5</v></c>`)
-		require.Contains(t, sheet, `<c r="AR2" t="inlineStr">`)
-		require.Contains(t, sheet, `<autoFilter ref="A1:AR2"/>`)
+		require.Contains(t, sheet, `<c r="BD2" t="inlineStr">`)
+		require.Contains(t, sheet, `<autoFilter ref="A1:BD2"/>`)
 		require.NotContains(t, sheet, `<f>`)
 		require.Error(t, writer.WriteRow(row))
 	}
@@ -102,7 +102,7 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	}
 	row := usageExportRow(log, UsageExportSpec{Language: "en", Timezone: "Asia/Tokyo"})
 	require.Len(t, row, usageExportColumnCount)
-	require.Len(t, row, 44)
+	require.Len(t, row, 56)
 	require.Equal(t, "Username", usageExportHeaders("en")[2])
 	require.Equal(t, "用户名", usageExportHeaders("zh")[2])
 	require.Equal(t, "2026-11-16T01:02:03.0000004Z", row[0])
@@ -130,6 +130,16 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	for _, cell := range row[36:] {
 		require.Equal(t, "", cell)
 	}
+}
+
+func TestUsageExportDelegatedSearch(t *testing.T) {
+	detail := &WebToolDelegation{ParentID: "p", Round: 2, Operation: "search", TargetGroupID: 16, TargetGroup: "target", Provider: "openai", Mode: "hosted", Calls: 1, UnitPrice: 0.02, ToolCost: 0.01, TokenCost: 0.03}
+	row := usageExportRow(&UsageLog{WebToolDelegation: detail}, UsageExportSpec{Language: "zh"})
+	require.Equal(t, "目标分组", usageExportHeaders("zh")[48])
+	require.Equal(t, "Web failure", usageExportHeaders("en")[55])
+	require.Equal(t, []interface{}{"p", "2", "search", "16", "target", "openai", "hosted", "1", "0.02000000", "0.01000000", "0.03000000", ""}, row[44:])
+	require.Equal(t, "AZ", usageExportColumn(51))
+	require.Equal(t, "BA", usageExportColumn(52))
 }
 
 func TestUsageExportDeepSeekToolDetails(t *testing.T) {

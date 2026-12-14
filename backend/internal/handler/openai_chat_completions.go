@@ -10,6 +10,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -360,7 +361,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				forwardCtx = attemptPolicy.AttemptCtx
 			}
 			h.setCodexEngineBillingInput(forwardCtx, c, account, apiKey, subscription, attemptPolicy.Mapping, reqModel, body)
-			return h.gatewayService.ForwardAsChatCompletions(forwardCtx, c, account, forwardBody, promptCacheKey, "")
+			return forwardWithWebTools(h, c, account, apiKey, subscription, webdelegate.Chat, forwardBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+				return h.gatewayService.ForwardAsChatCompletions(forwardCtx, c, account, payload, promptCacheKey, "")
+			})
 		}()
 		// A conversion failure is a client error, including if the user queue has
 		// already emitted an SSE keepalive. Do not account usage or penalize/retry

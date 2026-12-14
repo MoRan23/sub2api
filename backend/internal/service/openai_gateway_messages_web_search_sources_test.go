@@ -85,7 +85,7 @@ func TestForwardAsAnthropic_WebSearchRequestsSources(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			upstream, _ := forwardMessagesWebSearch(t, account, messagesWebSearchBody, webSearchCompletedSSE)
-			require.Equal(t, []string{"reasoning.encrypted_content", "web_search_call.action.sources"}, upstreamInclude(upstream.lastBody))
+			require.Equal(t, []string{"reasoning.encrypted_content", "web_search_call.action.sources"}, upstreamInclude(upstream.decodedBody(t, 0)))
 		})
 	}
 }
@@ -97,13 +97,13 @@ func TestForwardAsAnthropic_WebSearchSourcesNotRequestedWithoutTool(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			upstream, _ := forwardMessagesWebSearch(t, account, messagesWithoutWebSearchBody, webSearchCompletedSSE)
-			require.NotContains(t, upstreamInclude(upstream.lastBody), "web_search_call.action.sources")
+			require.NotContains(t, upstreamInclude(upstream.decodedBody(t, 0)), "web_search_call.action.sources")
 		})
 	}
 	t.Run("grok with web_search tool", func(t *testing.T) {
 		upstream := forwardGrokMessages(t, messagesWebSearchBody)
 		require.NotEmpty(t, gjson.GetBytes(upstream.lastBody, "tools").Array(), "the web_search tool reaches xAI")
-		require.NotContains(t, upstreamInclude(upstream.lastBody), "web_search_call.action.sources")
+		require.NotContains(t, upstreamInclude(upstream.decodedBody(t, 0)), "web_search_call.action.sources")
 	})
 }
 

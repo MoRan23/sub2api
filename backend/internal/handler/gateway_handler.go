@@ -25,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -513,19 +514,23 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			// 记录 Forward 前已写入字节数，Forward 后若增加则说明 SSE 内容已发，禁止 failover
 			writerSizeBeforeForward := c.Writer.Size()
 			if account.Platform == service.PlatformAntigravity {
-				result, err = h.antigravityGatewayService.ForwardGemini(
-					requestCtx,
-					c,
-					account,
-					reqModel,
-					"generateContent",
-					reqStream,
-					body,
-					hasBoundSession,
-					service.WithForwardGeminiSession(derefGroupID(apiKey.GroupID), sessionKey),
-				)
+				result, err = forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Messages, body, func(payload []byte) (*service.ForwardResult, error) {
+					return h.antigravityGatewayService.ForwardGemini(
+						requestCtx,
+						c,
+						account,
+						reqModel,
+						"generateContent",
+						reqStream,
+						payload,
+						hasBoundSession,
+						service.WithForwardGeminiSession(derefGroupID(apiKey.GroupID), sessionKey),
+					)
+				})
 			} else {
-				result, err = h.geminiCompatService.Forward(requestCtx, c, account, body)
+				result, err = forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Messages, body, func(payload []byte) (*service.ForwardResult, error) {
+					return h.geminiCompatService.Forward(requestCtx, c, account, payload)
+				})
 			}
 			if accountReleaseFunc != nil {
 				accountReleaseFunc()
@@ -1077,14 +1082,18 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			// 记录 Forward 前已写入字节数，Forward 后若增加则说明 SSE 内容已发，禁止 failover
 			writerSizeBeforeForward := c.Writer.Size()
 			if account.Platform == service.PlatformAntigravity && account.Type != service.AccountTypeAPIKey {
-				result, err = h.antigravityGatewayService.Forward(requestCtx, c, account, attemptBody, hasBoundSession)
+				result, err = forwardWithWebTools(h.openAIHandler, c, account, currentAPIKey, currentSubscription, webdelegate.Messages, attemptBody, func(payload []byte) (*service.ForwardResult, error) {
+					return h.antigravityGatewayService.Forward(requestCtx, c, account, payload, hasBoundSession)
+				})
 			} else if canCrossFamilyDispatch && account.Platform == service.PlatformGemini {
 				// Gemini 账号经 Gemini 兼容链转换（与非池 gemini 分支同一实现）；generic
 				// Forward 只能发往 Anthropic 协议上游，会把 Google 凭据发错主机。
 				if h.geminiCompatService == nil {
 					err = errors.New("gemini compatibility service is not configured")
 				} else {
-					result, err = h.geminiCompatService.Forward(requestCtx, c, account, attemptBody)
+					result, err = forwardWithWebTools(h.openAIHandler, c, account, currentAPIKey, currentSubscription, webdelegate.Messages, attemptBody, func(payload []byte) (*service.ForwardResult, error) {
+						return h.geminiCompatService.Forward(requestCtx, c, account, payload)
+					})
 				}
 			} else if canCrossFamilyDispatch && compositePoolAccountDelegatesToOpenAI(account) {
 				// 纯 OpenAI 族账号（无 Anthropic 协议能力）在池激活或跨组切入 composite 时委派 OpenAI 网关的
@@ -1093,15 +1102,19 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				// promptCacheKey 传 ""（内部按 cache_control / metadata 会话种子兜底）；
 				// defaultMappedModel 与 OpenAI handler Messages 路径同源。
 				h.openAIHandler.setCodexEngineBillingInputAt(requestCtx, c, account, currentAPIKey, currentSubscription, billingChannelMapping, reqModel, body, pricingAt)
-				openAIResult, delegateErr := h.openAIGatewayService.ForwardAsAnthropic(
-					requestCtx, c, account, attemptBody, "",
-					strings.TrimSpace(resolveOpenAIMessagesDispatchMappedModel(c, schedAPIKey, reqModel)))
+				openAIResult, delegateErr := forwardWithWebTools(h.openAIHandler, c, account, currentAPIKey, currentSubscription, webdelegate.Messages, attemptBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+					return h.openAIGatewayService.ForwardAsAnthropic(
+						requestCtx, c, account, payload, "",
+						strings.TrimSpace(resolveOpenAIMessagesDispatchMappedModel(c, schedAPIKey, reqModel)))
+				})
 				delegated = true
 				delegatedResult = openAIResult
 				result = adaptOpenAIForwardResultToForwardResult(openAIResult)
 				err = delegateErr
 			} else {
-				result, err = h.gatewayService.Forward(requestCtx, c, account, attemptParsedReq)
+				result, err = forwardParsedWebTools(h.openAIHandler, c, account, currentAPIKey, currentSubscription, webdelegate.Messages, attemptBody, attemptParsedReq, func(payload []byte, current *service.ParsedRequest) (*service.ForwardResult, error) {
+					return h.gatewayService.Forward(requestCtx, c, account, current)
+				})
 			}
 
 			// 兜底释放串行锁（正常情况已通过回调提前释放）

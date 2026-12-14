@@ -1982,7 +1982,23 @@ export interface AdminGrokSafetyRejection extends GrokSafetyRejection {
   upstream_client_request_id?: string
 }
 
+export interface WebToolUsage {
+  parent_id: string
+  round: number
+  operation: 'main' | 'search' | 'fetch'
+  calls: number
+  tool_cost: number
+  token_cost: number
+  target_group_id?: number
+  target_group?: string
+  provider?: string
+  mode?: 'deepseek' | 'alpha' | 'hosted'
+  unit_price?: number
+  failure?: string
+}
+
 export interface UsageLog {
+  web_tool_delegation?: WebToolUsage | null
   id: number
   user_id: number
   api_key_id: number

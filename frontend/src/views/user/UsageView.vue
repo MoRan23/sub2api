@@ -680,6 +680,7 @@ const exportToCSV = async () => {
       appStore.showWarning(t('usage.noDataToExport'))
       return
     }
+    const withWebTools = allLogs.some((log) => log.web_tool_delegation)
     const headers = [
       'Time',
       'API Key Name',
@@ -705,6 +706,14 @@ const exportToCSV = async () => {
       'Successful Tool Calls',
       'Tool Price (USD/1000)',
       'Tool Rate Multiplier',
+      ...(withWebTools ? [
+        'Web Request ID',
+        'Round',
+        'Operation',
+        'Billed Web Calls',
+        'Web Tool Cost',
+        'Web Model Token Cost',
+      ] : []),
     ]
     const rows = allLogs.map((log) => [
       log.created_at,
@@ -731,6 +740,14 @@ const exportToCSV = async () => {
       log.deepseek_tool_usage?.count ?? '',
       log.deepseek_tool_usage?.price_per_1k ?? '',
       log.deepseek_tool_usage?.rate_multiplier ?? '',
+      ...(withWebTools ? [
+        log.web_tool_delegation?.parent_id ?? '',
+        log.web_tool_delegation?.round ?? '',
+        log.web_tool_delegation?.operation ?? '',
+        log.web_tool_delegation?.calls ?? '',
+        log.web_tool_delegation?.tool_cost ?? '',
+        log.web_tool_delegation?.token_cost ?? '',
+      ] : []),
     ].map(escapeCSVValue))
     const csvContent = [
       headers.map(escapeCSVValue).join(','),

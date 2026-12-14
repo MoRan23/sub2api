@@ -58,6 +58,8 @@ type UsageLog struct {
 	GrokSafetyRejection map[string]interface{} `json:"grok_safety_rejection,omitempty"`
 	// DeepseekToolUsage holds the value of the "deepseek_tool_usage" field.
 	DeepseekToolUsage jsontext.Value `json:"deepseek_tool_usage,omitempty"`
+	// WebToolDelegation holds the value of the "web_tool_delegation" field.
+	WebToolDelegation jsontext.Value `json:"web_tool_delegation,omitempty"`
 	// GroupID holds the value of the "group_id" field.
 	GroupID *int64 `json:"group_id,omitempty"`
 	// SubscriptionID holds the value of the "subscription_id" field.
@@ -213,7 +215,7 @@ func (*UsageLog) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case usagelog.FieldGrokSafetyRejection, usagelog.FieldDeepseekToolUsage, usagelog.FieldImageSizeBreakdown:
+		case usagelog.FieldGrokSafetyRejection, usagelog.FieldDeepseekToolUsage, usagelog.FieldWebToolDelegation, usagelog.FieldImageSizeBreakdown:
 			values[i] = new([]byte)
 		case usagelog.FieldUpstreamModelMismatch, usagelog.FieldLongContextBillingApplied, usagelog.FieldStream, usagelog.FieldCacheTTLOverridden:
 			values[i] = new(sql.NullBool)
@@ -360,6 +362,14 @@ func (_m *UsageLog) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.DeepseekToolUsage); err != nil {
 					return fmt.Errorf("unmarshal field deepseek_tool_usage: %w", err)
+				}
+			}
+		case usagelog.FieldWebToolDelegation:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field web_tool_delegation", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.WebToolDelegation); err != nil {
+					return fmt.Errorf("unmarshal field web_tool_delegation: %w", err)
 				}
 			}
 		case usagelog.FieldGroupID:
@@ -724,6 +734,9 @@ func (_m *UsageLog) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("deepseek_tool_usage=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DeepseekToolUsage))
+	builder.WriteString(", ")
+	builder.WriteString("web_tool_delegation=")
+	builder.WriteString(fmt.Sprintf("%v", _m.WebToolDelegation))
 	builder.WriteString(", ")
 	if v := _m.GroupID; v != nil {
 		builder.WriteString("group_id=")

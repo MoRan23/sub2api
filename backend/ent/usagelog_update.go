@@ -341,6 +341,24 @@ func (_u *UsageLogUpdate) ClearDeepseekToolUsage() *UsageLogUpdate {
 	return _u
 }
 
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (_u *UsageLogUpdate) SetWebToolDelegation(v jsontext.Value) *UsageLogUpdate {
+	_u.mutation.SetWebToolDelegation(v)
+	return _u
+}
+
+// AppendWebToolDelegation appends value to the "web_tool_delegation" field.
+func (_u *UsageLogUpdate) AppendWebToolDelegation(v jsontext.Value) *UsageLogUpdate {
+	_u.mutation.AppendWebToolDelegation(v)
+	return _u
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (_u *UsageLogUpdate) ClearWebToolDelegation() *UsageLogUpdate {
+	_u.mutation.ClearWebToolDelegation()
+	return _u
+}
+
 // SetGroupID sets the "group_id" field.
 func (_u *UsageLogUpdate) SetGroupID(v int64) *UsageLogUpdate {
 	_u.mutation.SetGroupID(v)
@@ -1335,6 +1353,17 @@ func (_u *UsageLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DeepseekToolUsageCleared() {
 		_spec.ClearField(usagelog.FieldDeepseekToolUsage, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.WebToolDelegation(); ok {
+		_spec.SetField(usagelog.FieldWebToolDelegation, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedWebToolDelegation(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, usagelog.FieldWebToolDelegation, value)
+		})
+	}
+	if _u.mutation.WebToolDelegationCleared() {
+		_spec.ClearField(usagelog.FieldWebToolDelegation, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)
 	}
@@ -2005,6 +2034,24 @@ func (_u *UsageLogUpdateOne) AppendDeepseekToolUsage(v jsontext.Value) *UsageLog
 // ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
 func (_u *UsageLogUpdateOne) ClearDeepseekToolUsage() *UsageLogUpdateOne {
 	_u.mutation.ClearDeepseekToolUsage()
+	return _u
+}
+
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (_u *UsageLogUpdateOne) SetWebToolDelegation(v jsontext.Value) *UsageLogUpdateOne {
+	_u.mutation.SetWebToolDelegation(v)
+	return _u
+}
+
+// AppendWebToolDelegation appends value to the "web_tool_delegation" field.
+func (_u *UsageLogUpdateOne) AppendWebToolDelegation(v jsontext.Value) *UsageLogUpdateOne {
+	_u.mutation.AppendWebToolDelegation(v)
+	return _u
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (_u *UsageLogUpdateOne) ClearWebToolDelegation() *UsageLogUpdateOne {
+	_u.mutation.ClearWebToolDelegation()
 	return _u
 }
 
@@ -3031,6 +3078,17 @@ func (_u *UsageLogUpdateOne) sqlSave(ctx context.Context) (_node *UsageLog, err 
 	}
 	if _u.mutation.DeepseekToolUsageCleared() {
 		_spec.ClearField(usagelog.FieldDeepseekToolUsage, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.WebToolDelegation(); ok {
+		_spec.SetField(usagelog.FieldWebToolDelegation, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedWebToolDelegation(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, usagelog.FieldWebToolDelegation, value)
+		})
+	}
+	if _u.mutation.WebToolDelegationCleared() {
+		_spec.ClearField(usagelog.FieldWebToolDelegation, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)

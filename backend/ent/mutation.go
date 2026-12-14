@@ -52502,6 +52502,8 @@ type UsageLogMutation struct {
 	grok_safety_rejection        *map[string]interface{}
 	deepseek_tool_usage          *jsontext.Value
 	appenddeepseek_tool_usage    jsontext.Value
+	web_tool_delegation          *jsontext.Value
+	appendweb_tool_delegation    jsontext.Value
 	input_tokens                 *int
 	addinput_tokens              *int
 	output_tokens                *int
@@ -53475,6 +53477,71 @@ func (m *UsageLogMutation) ResetDeepseekToolUsage() {
 	m.deepseek_tool_usage = nil
 	m.appenddeepseek_tool_usage = nil
 	delete(m.clearedFields, usagelog.FieldDeepseekToolUsage)
+}
+
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (m *UsageLogMutation) SetWebToolDelegation(j jsontext.Value) {
+	m.web_tool_delegation = &j
+	m.appendweb_tool_delegation = nil
+}
+
+// WebToolDelegation returns the value of the "web_tool_delegation" field in the mutation.
+func (m *UsageLogMutation) WebToolDelegation() (r jsontext.Value, exists bool) {
+	v := m.web_tool_delegation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebToolDelegation returns the old "web_tool_delegation" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldWebToolDelegation(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebToolDelegation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebToolDelegation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebToolDelegation: %w", err)
+	}
+	return oldValue.WebToolDelegation, nil
+}
+
+// AppendWebToolDelegation adds j to the "web_tool_delegation" field.
+func (m *UsageLogMutation) AppendWebToolDelegation(j jsontext.Value) {
+	m.appendweb_tool_delegation = append(m.appendweb_tool_delegation, j...)
+}
+
+// AppendedWebToolDelegation returns the list of values that were appended to the "web_tool_delegation" field in this mutation.
+func (m *UsageLogMutation) AppendedWebToolDelegation() (jsontext.Value, bool) {
+	if len(m.appendweb_tool_delegation) == 0 {
+		return nil, false
+	}
+	return m.appendweb_tool_delegation, true
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (m *UsageLogMutation) ClearWebToolDelegation() {
+	m.web_tool_delegation = nil
+	m.appendweb_tool_delegation = nil
+	m.clearedFields[usagelog.FieldWebToolDelegation] = struct{}{}
+}
+
+// WebToolDelegationCleared returns if the "web_tool_delegation" field was cleared in this mutation.
+func (m *UsageLogMutation) WebToolDelegationCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldWebToolDelegation]
+	return ok
+}
+
+// ResetWebToolDelegation resets all changes to the "web_tool_delegation" field.
+func (m *UsageLogMutation) ResetWebToolDelegation() {
+	m.web_tool_delegation = nil
+	m.appendweb_tool_delegation = nil
+	delete(m.clearedFields, usagelog.FieldWebToolDelegation)
 }
 
 // SetGroupID sets the "group_id" field.
@@ -55568,7 +55635,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 53)
+	fields := make([]string, 0, 54)
 	if m.user != nil {
 		fields = append(fields, usagelog.FieldUserID)
 	}
@@ -55619,6 +55686,9 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.deepseek_tool_usage != nil {
 		fields = append(fields, usagelog.FieldDeepseekToolUsage)
+	}
+	if m.web_tool_delegation != nil {
+		fields = append(fields, usagelog.FieldWebToolDelegation)
 	}
 	if m.group != nil {
 		fields = append(fields, usagelog.FieldGroupID)
@@ -55770,6 +55840,8 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.GrokSafetyRejection()
 	case usagelog.FieldDeepseekToolUsage:
 		return m.DeepseekToolUsage()
+	case usagelog.FieldWebToolDelegation:
+		return m.WebToolDelegation()
 	case usagelog.FieldGroupID:
 		return m.GroupID()
 	case usagelog.FieldSubscriptionID:
@@ -55885,6 +55957,8 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldGrokSafetyRejection(ctx)
 	case usagelog.FieldDeepseekToolUsage:
 		return m.OldDeepseekToolUsage(ctx)
+	case usagelog.FieldWebToolDelegation:
+		return m.OldWebToolDelegation(ctx)
 	case usagelog.FieldGroupID:
 		return m.OldGroupID(ctx)
 	case usagelog.FieldSubscriptionID:
@@ -56084,6 +56158,13 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeepseekToolUsage(v)
+		return nil
+	case usagelog.FieldWebToolDelegation:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebToolDelegation(v)
 		return nil
 	case usagelog.FieldGroupID:
 		v, ok := value.(int64)
@@ -56682,6 +56763,9 @@ func (m *UsageLogMutation) ClearedFields() []string {
 	if m.FieldCleared(usagelog.FieldDeepseekToolUsage) {
 		fields = append(fields, usagelog.FieldDeepseekToolUsage)
 	}
+	if m.FieldCleared(usagelog.FieldWebToolDelegation) {
+		fields = append(fields, usagelog.FieldWebToolDelegation)
+	}
 	if m.FieldCleared(usagelog.FieldGroupID) {
 		fields = append(fields, usagelog.FieldGroupID)
 	}
@@ -56773,6 +56857,9 @@ func (m *UsageLogMutation) ClearField(name string) error {
 		return nil
 	case usagelog.FieldDeepseekToolUsage:
 		m.ClearDeepseekToolUsage()
+		return nil
+	case usagelog.FieldWebToolDelegation:
+		m.ClearWebToolDelegation()
 		return nil
 	case usagelog.FieldGroupID:
 		m.ClearGroupID()
@@ -56874,6 +56961,9 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldDeepseekToolUsage:
 		m.ResetDeepseekToolUsage()
+		return nil
+	case usagelog.FieldWebToolDelegation:
+		m.ResetWebToolDelegation()
 		return nil
 	case usagelog.FieldGroupID:
 		m.ResetGroupID()

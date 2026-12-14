@@ -145,6 +145,28 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it.each([true, false])('separates search charges and hides target details in user rows (admin=%s)', async showAccountBilling => {
+    const row = { ...baseImageRow, image_count: 0, web_tool_delegation: {
+      parent_id: 'parent-id', round: 1, operation: 'search' as const,
+      target_group: 'private-group', provider: 'openai', mode: 'hosted' as const,
+      calls: 2, tool_cost: 0.01, token_cost: 0.05, failure: 'private-error'
+    } }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], columns: [], showAccountBilling },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    expect(wrapper.get('[data-testid="web-tool-usage"]').text()).toContain('usage.webDelegation.search')
+    const triggers = wrapper.findAll('.group.relative')
+    await triggers[triggers.length - 1].trigger('mouseenter')
+    const costs = wrapper.get('[data-testid="web-tool-costs"]').text()
+    expect(costs).toContain('parent-id')
+    expect(costs).toContain('$0.01000000')
+    expect(costs).toContain('$0.05000000')
+    expect(wrapper.text().includes('private-group')).toBe(showAccountBilling)
+    expect(wrapper.text().includes('private-error')).toBe(showAccountBilling)
+    wrapper.unmount()
+  })
+
   it.each(['search', 'fetch'] as const)('shows DeepSeek %s operation pricing in user and admin rows', async operation => {
     for (const showAccountBilling of [true, false]) {
       const row = { ...baseImageRow, image_count: 0, billing_mode: 'per_request', total_cost: 0.005, actual_cost: 0.0025,

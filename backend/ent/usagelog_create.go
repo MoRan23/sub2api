@@ -210,6 +210,12 @@ func (_c *UsageLogCreate) SetDeepseekToolUsage(v jsontext.Value) *UsageLogCreate
 	return _c
 }
 
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (_c *UsageLogCreate) SetWebToolDelegation(v jsontext.Value) *UsageLogCreate {
+	_c.mutation.SetWebToolDelegation(v)
+	return _c
+}
+
 // SetGroupID sets the "group_id" field.
 func (_c *UsageLogCreate) SetGroupID(v int64) *UsageLogCreate {
 	_c.mutation.SetGroupID(v)
@@ -1106,6 +1112,10 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(usagelog.FieldDeepseekToolUsage, field.TypeJSON, value)
 		_node.DeepseekToolUsage = value
 	}
+	if value, ok := _c.mutation.WebToolDelegation(); ok {
+		_spec.SetField(usagelog.FieldWebToolDelegation, field.TypeJSON, value)
+		_node.WebToolDelegation = value
+	}
 	if value, ok := _c.mutation.InputTokens(); ok {
 		_spec.SetField(usagelog.FieldInputTokens, field.TypeInt, value)
 		_node.InputTokens = value
@@ -1658,6 +1668,24 @@ func (u *UsageLogUpsert) UpdateDeepseekToolUsage() *UsageLogUpsert {
 // ClearDeepseekToolUsage clears the value of the "deepseek_tool_usage" field.
 func (u *UsageLogUpsert) ClearDeepseekToolUsage() *UsageLogUpsert {
 	u.SetNull(usagelog.FieldDeepseekToolUsage)
+	return u
+}
+
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (u *UsageLogUpsert) SetWebToolDelegation(v jsontext.Value) *UsageLogUpsert {
+	u.Set(usagelog.FieldWebToolDelegation, v)
+	return u
+}
+
+// UpdateWebToolDelegation sets the "web_tool_delegation" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateWebToolDelegation() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldWebToolDelegation)
+	return u
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (u *UsageLogUpsert) ClearWebToolDelegation() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldWebToolDelegation)
 	return u
 }
 
@@ -2668,6 +2696,27 @@ func (u *UsageLogUpsertOne) UpdateDeepseekToolUsage() *UsageLogUpsertOne {
 func (u *UsageLogUpsertOne) ClearDeepseekToolUsage() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.ClearDeepseekToolUsage()
+	})
+}
+
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (u *UsageLogUpsertOne) SetWebToolDelegation(v jsontext.Value) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetWebToolDelegation(v)
+	})
+}
+
+// UpdateWebToolDelegation sets the "web_tool_delegation" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateWebToolDelegation() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateWebToolDelegation()
+	})
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (u *UsageLogUpsertOne) ClearWebToolDelegation() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearWebToolDelegation()
 	})
 }
 
@@ -3950,6 +3999,27 @@ func (u *UsageLogUpsertBulk) UpdateDeepseekToolUsage() *UsageLogUpsertBulk {
 func (u *UsageLogUpsertBulk) ClearDeepseekToolUsage() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.ClearDeepseekToolUsage()
+	})
+}
+
+// SetWebToolDelegation sets the "web_tool_delegation" field.
+func (u *UsageLogUpsertBulk) SetWebToolDelegation(v jsontext.Value) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetWebToolDelegation(v)
+	})
+}
+
+// UpdateWebToolDelegation sets the "web_tool_delegation" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateWebToolDelegation() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateWebToolDelegation()
+	})
+}
+
+// ClearWebToolDelegation clears the value of the "web_tool_delegation" field.
+func (u *UsageLogUpsertBulk) ClearWebToolDelegation() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearWebToolDelegation()
 	})
 }
 

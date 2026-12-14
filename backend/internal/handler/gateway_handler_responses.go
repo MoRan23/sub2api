@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -503,7 +504,9 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				}
 				return
 			}
-			result, err = h.geminiCompatService.ForwardAsResponses(attemptCtx, c, account, forwardBody)
+			result, err = forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Responses, forwardBody, func(payload []byte) (*service.ForwardResult, error) {
+				return h.geminiCompatService.ForwardAsResponses(attemptCtx, c, account, payload)
+			})
 		} else if shouldUseAntigravityCompat(account) {
 			if h.antigravityGatewayService == nil {
 				h.responsesErrorResponse(c, http.StatusBadGateway, "upstream_error", "Antigravity compatibility service is not configured")
@@ -513,7 +516,9 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				return
 			}
 			setActualUpstreamEndpoint(c, EndpointAntigravityGenerateContent)
-			result, err = h.antigravityGatewayService.ForwardAsResponses(attemptCtx, c, account, forwardBody, parsedReq)
+			result, err = forwardParsedWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Responses, forwardBody, parsedReq, func(payload []byte, current *service.ParsedRequest) (*service.ForwardResult, error) {
+				return h.antigravityGatewayService.ForwardAsResponses(attemptCtx, c, account, payload, current)
+			})
 		} else if compositeOrPoolDispatchActive(isPoolRequest, schedAPIKey) && compositePoolAccountDelegatesResponsesToOpenAI(account) {
 			// 纯 OpenAI 族 / 原生 Responses 账号在池激活时委派 OpenAI 网关 Responses
 			// 链：入站同族优先（零或近零转换），响应写回与 failover 错误信封都由该
@@ -521,13 +526,17 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 			// promptCacheKey 由链内从 body 派生（与 OpenAI handler Responses 路径一致）。
 			setOpenAIClientTransportHTTP(c)
 			h.openAIHandler.setCodexEngineBillingInputAt(attemptCtx, c, account, apiKey, subscription, billingChannelMapping, reqModel, body, pricingAt)
-			openAIResult, delegateErr := h.openAIGatewayService.Forward(attemptCtx, c, account, forwardBody)
+			openAIResult, delegateErr := forwardWithWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Responses, forwardBody, func(payload []byte) (*service.OpenAIForwardResult, error) {
+				return h.openAIGatewayService.Forward(attemptCtx, c, account, payload)
+			})
 			delegated = true
 			delegatedResult = openAIResult
 			result = adaptOpenAIForwardResultToForwardResult(openAIResult)
 			err = delegateErr
 		} else {
-			result, err = h.gatewayService.ForwardAsResponses(attemptCtx, c, account, forwardBody, parsedReq)
+			result, err = forwardParsedWebTools(h.openAIHandler, c, account, apiKey, subscription, webdelegate.Responses, forwardBody, parsedReq, func(payload []byte, current *service.ParsedRequest) (*service.ForwardResult, error) {
+				return h.gatewayService.ForwardAsResponses(attemptCtx, c, account, payload, current)
+			})
 		}
 
 		if accountReleaseFunc != nil {

@@ -1185,6 +1185,16 @@ func DeepseekToolUsageNotNil() predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldNotNull(FieldDeepseekToolUsage))
 }
 
+// WebToolDelegationIsNil applies the IsNil predicate on the "web_tool_delegation" field.
+func WebToolDelegationIsNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIsNull(FieldWebToolDelegation))
+}
+
+// WebToolDelegationNotNil applies the NotNil predicate on the "web_tool_delegation" field.
+func WebToolDelegationNotNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotNull(FieldWebToolDelegation))
+}
+
 // GroupIDEQ applies the EQ predicate on the "group_id" field.
 func GroupIDEQ(v int64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldGroupID, v))

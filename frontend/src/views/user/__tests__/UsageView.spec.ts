@@ -484,6 +484,19 @@ describe('user UsageView', () => {
     expect(csvContent).toContain('0.00250000,0.00500000')
     expect(csvContent).not.toContain('private-tool-call')
 
+    query.mockResolvedValueOnce({
+      items: [{ ...usageLog, web_tool_delegation: {
+        parent_id: 'parent-1', round: 2, operation: 'search', calls: 1, tool_cost: 0.02,
+        token_cost: 0.01, target_group: 'private-group', failure: 'private-diagnostic',
+      } }, usageLog],
+      total: 2, pages: 1,
+    })
+    await (wrapper.vm as unknown as { exportToCSV: () => Promise<void> }).exportToCSV()
+    expect(csvContent).toContain('Web Request ID,Round,Operation,Billed Web Calls,Web Tool Cost,Web Model Token Cost')
+    expect(csvContent).toContain('parent-1,2,search,1,0.02,0.01')
+    expect(csvContent).not.toContain('private-')
+    expect(csvContent.trim().split('\n').map(row => row.split(',').length)).toEqual([30, 30, 30])
+
     window.URL.createObjectURL = originalCreateObjectURL
     window.URL.revokeObjectURL = originalRevokeObjectURL
     vi.unstubAllGlobals()

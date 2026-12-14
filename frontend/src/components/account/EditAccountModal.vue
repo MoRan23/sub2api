@@ -3674,6 +3674,8 @@
         </div>
       </div>
 
+      <WebToolDelegationSettings v-if="!isSparkShadow" v-model="webTools" :groups="groups" />
+
       <!-- Group Selection - 仅标准模式显示 -->
       <GroupSelector
         v-model="form.group_ids"
@@ -3783,6 +3785,8 @@ import OpenAIOAuthOSProfiles from './OpenAIOAuthOSProfiles.vue'
 import { supportsManagedOpenAIOAuthIdentity } from './openaiOAuthOS'
 import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
+import WebToolDelegationSettings from './WebToolDelegationSettings.vue'
+import { readWebToolSettings, webToolSettingsError, webToolSettingsPayload } from './webToolDelegation'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import OpenAIAccessModeSelect from '@/components/account/OpenAIAccessModeSelect.vue'
 import OpenAIDaybreakSettings from '@/components/account/OpenAIDaybreakSettings.vue'
@@ -4953,6 +4957,8 @@ const mixedChannelWarningMessageText = computed(() => {
   return mixedChannelWarningRawMessage.value
 })
 
+const webTools = ref(readWebToolSettings())
+
 const form = reactive({
   name: '',
   notes: '',
@@ -5117,6 +5123,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   mixedScheduling.value = false
   allowOverages.value = false
 	const extra = newAccount.extra as Record<string, unknown> | undefined
+  webTools.value = readWebToolSettings(extra)
 	mixedScheduling.value = extra?.mixed_scheduling === true
 	allowOverages.value = extra?.allow_overages === true
 	upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
@@ -6257,6 +6264,11 @@ const submitUpdateAccount = async (accountID: number, updatePayload: Record<stri
 const handleSubmit = async () => {
   if (!props.account) return
   const accountID = props.account.id
+  const webError = webToolSettingsError(webTools.value, props.groups)
+  if (!isSparkShadow.value && webError) {
+    appStore.showError(t(webError))
+    return
+  }
 
   if (form.status !== 'active' && form.status !== 'inactive' && form.status !== 'error') {
     appStore.showError(t('admin.accounts.pleaseSelectStatus'))
@@ -7129,6 +7141,9 @@ const handleSubmit = async () => {
       delete extra.tls_fingerprint_profile_id
     }
     const protectedEdits: Record<string, unknown> = {}
+    if (!isSparkShadow.value && (webTools.value.enabled || props.account.extra?.web_tool_delegation)) {
+      protectedEdits.web_tool_delegation = webToolSettingsPayload(webTools.value)
+    }
     if (props.account.platform === 'openai' && props.account.type === 'oauth' && !isSparkShadow.value) {
       Object.assign(protectedEdits, openAIShortTermSettingsPatch(openAIShortTermSettings.value, initialOpenAIShortTermSettings))
     }

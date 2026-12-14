@@ -306,6 +306,18 @@ func applyAccountStatsCost(
 		fixedFee = usageLog.GrokSafetyRejection.Fee
 		totalCost -= fixedFee
 	}
+	if usageLog != nil && usageLog.WebToolDelegation != nil && usageLog.WebToolDelegation.Provider == PlatformOpenAI {
+		web := usageLog.WebToolDelegation
+		if web.Mode == "alpha" {
+			// Alpha has no model tokens to reprice.
+			usageLog.AccountStatsCost = &totalCost
+			return
+		}
+		if web.Mode == "hosted" {
+			fixedFee = web.UnitPrice * float64(web.Calls)
+			totalCost -= fixedFee
+		}
+	}
 	if usageLog != nil && usageLog.ImageCount > 0 {
 		requestCount = usageLog.ImageCount
 	}

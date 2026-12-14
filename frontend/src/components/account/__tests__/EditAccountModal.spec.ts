@@ -383,6 +383,26 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
+  it('loads search delegation and explicitly disables it while preserving other settings', async () => {
+    const account = buildAccount()
+    account.extra = {
+      web_tool_delegation: { enabled: true, provider: 'openai', openai_model: 'search-model', max_rounds: 3 },
+      custom_field: 'preserve'
+    }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    expect((wrapper.get('[data-testid="web-tool-model"]').element as HTMLInputElement).value).toBe('search-model')
+    await wrapper.get('[data-testid="web-tool-enabled"]').trigger('click')
+    expect(wrapper.find('[data-testid="web-tool-rounds"]').exists()).toBe(false)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0][1].extra).toMatchObject({
+      web_tool_delegation: { enabled: false }, custom_field: 'preserve'
+    })
+    wrapper.unmount()
+  })
+
   it.each([
     { enabled: true, catalogUrl: '' },
     { enabled: true, catalogUrl: ' /custom/models ' },

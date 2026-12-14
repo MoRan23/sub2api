@@ -77,7 +77,8 @@ func (s *OpenAIGatewayService) recordDeepSeekToolUsage(ctx context.Context, inpu
 	}
 	durationMs := int(input.Result.Duration.Milliseconds())
 	usage := &UsageLog{
-		UserID: input.User.ID, APIKeyID: input.APIKey.ID, AccountID: input.Account.ID,
+		WebToolDelegation: input.Result.WebToolDelegation,
+		UserID:            input.User.ID, APIKeyID: input.APIKey.ID, AccountID: input.Account.ID,
 		RequestID: evidence.RequestID(), Model: model, RequestedModel: requestedModel,
 		GroupID: input.APIKey.GroupID, BillingType: billingType,
 		TotalCost: cost.TotalCost, ActualCost: cost.ActualCost, RateMultiplier: evidence.RateMultiplier,
