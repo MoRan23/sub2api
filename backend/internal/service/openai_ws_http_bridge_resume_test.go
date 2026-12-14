@@ -264,13 +264,14 @@ func TestOpenAIWSHTTPBridgeLaterTurn429RetriesCurrentTurnOnReplacementAccount(t 
 		t.Fatal("timed out waiting for replacement-account completion")
 	}
 	require.Len(t, upstream.bodies, 3)
-	require.Contains(t, string(upstream.bodies[0]), "first")
-	firstSessionID := gjson.GetBytes(upstream.bodies[1], "client_metadata.session_id").String()
-	firstThreadID := gjson.GetBytes(upstream.bodies[1], "client_metadata.thread_id").String()
-	require.NotContains(t, string(upstream.bodies[2]), "previous_response_id")
-	require.Contains(t, string(upstream.bodies[2]), "second")
-	nextSessionID := gjson.GetBytes(upstream.bodies[2], "client_metadata.session_id").String()
-	nextThreadID := gjson.GetBytes(upstream.bodies[2], "client_metadata.thread_id").String()
+	bodies := upstream.decodedBodies(t)
+	require.Contains(t, string(bodies[0]), "first")
+	firstSessionID := gjson.GetBytes(bodies[1], "client_metadata.session_id").String()
+	firstThreadID := gjson.GetBytes(bodies[1], "client_metadata.thread_id").String()
+	require.NotContains(t, string(bodies[2]), "previous_response_id")
+	require.Contains(t, string(bodies[2]), "second")
+	nextSessionID := gjson.GetBytes(bodies[2], "client_metadata.session_id").String()
+	nextThreadID := gjson.GetBytes(bodies[2], "client_metadata.thread_id").String()
 	for _, mappedID := range []string{firstSessionID, firstThreadID, nextSessionID, nextThreadID} {
 		parsed, parseErr := uuid.Parse(mappedID)
 		require.NoError(t, parseErr)
@@ -432,26 +433,27 @@ func TestOpenAIWSHTTPBridgeDelegatedSessionCompactionDoesNotReplayOldWindowHisto
 	}
 
 	require.Len(t, upstream.bodies, 4)
+	bodies := upstream.decodedBodies(t)
 	// Turn 2 stitched Turn 1 history + call_1 + tool-ok.
-	require.Contains(t, string(upstream.bodies[1]), "first-window-msg")
-	require.Contains(t, string(upstream.bodies[1]), "call_1")
+	require.Contains(t, string(bodies[1]), "first-window-msg")
+	require.Contains(t, string(bodies[1]), "call_1")
 
 	// The frame-level boundary clears old replay history. A bare client window_id
 	// does not advance the canonical outbound window without the local native
 	// transition signals, so the generated identity remains stable.
-	scopedWindow1 := gjson.Get(gjson.GetBytes(upstream.bodies[2], "client_metadata.x-codex-turn-metadata").String(), "window_id").String()
+	scopedWindow1 := gjson.Get(gjson.GetBytes(bodies[2], "client_metadata.x-codex-turn-metadata").String(), "window_id").String()
 	require.NotEmpty(t, scopedWindow1)
-	window0 := gjson.Get(gjson.GetBytes(upstream.bodies[0], "client_metadata.x-codex-turn-metadata").String(), "window_id").String()
+	window0 := gjson.Get(gjson.GetBytes(bodies[0], "client_metadata.x-codex-turn-metadata").String(), "window_id").String()
 	require.Equal(t, window0, scopedWindow1)
-	require.NotContains(t, string(upstream.bodies[2]), "first-window-msg")
-	require.NotContains(t, string(upstream.bodies[2]), "call_1")
-	require.Contains(t, string(upstream.bodies[2]), "compacted-summary")
+	require.NotContains(t, string(bodies[2]), "first-window-msg")
+	require.NotContains(t, string(bodies[2]), "call_1")
+	require.Contains(t, string(bodies[2]), "compacted-summary")
 	require.NotEqual(t, "window-1", scopedWindow1, "outbound window retains the canonical identity contract")
 
 	// Turn 4 (continuation in window-1) stitches from Turn 3's compacted history and stays on window-1.
-	require.NotContains(t, string(upstream.bodies[3]), "first-window-msg")
-	require.NotContains(t, string(upstream.bodies[3]), "call_1")
-	require.Contains(t, string(upstream.bodies[3]), "compacted-summary")
-	require.Contains(t, string(upstream.bodies[3]), "after-compaction")
-	require.Equal(t, scopedWindow1, gjson.Get(gjson.GetBytes(upstream.bodies[3], "client_metadata.x-codex-turn-metadata").String(), "window_id").String())
+	require.NotContains(t, string(bodies[3]), "first-window-msg")
+	require.NotContains(t, string(bodies[3]), "call_1")
+	require.Contains(t, string(bodies[3]), "compacted-summary")
+	require.Contains(t, string(bodies[3]), "after-compaction")
+	require.Equal(t, scopedWindow1, gjson.Get(gjson.GetBytes(bodies[3], "client_metadata.x-codex-turn-metadata").String(), "window_id").String())
 }

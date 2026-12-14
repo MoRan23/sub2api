@@ -174,6 +174,7 @@ export default {
         sources: { automatic: '自动补充', client: '客户端指定', not_added: '未自动补充', unobserved: '来源未采集' },
         reasons: {
           automatic: '账号策略允许按原始请求模型补充所选字段值', client_supplied: '保留客户端显式值',
+          composer_prediction: 'Codex 输入框预测请求不自动补充 Daybreak 字段',
           blue_disabled: 'Blue 开关关闭', red_disabled: '原始请求模型要求同时开启 Red',
           global_disabled: '系统 Daybreak 已关闭，无需移除字段',
           global_disabled_stripped: '系统 Daybreak 已关闭，已移除字段',

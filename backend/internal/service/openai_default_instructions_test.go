@@ -160,8 +160,9 @@ func TestDefaultCodexInstructionsBeforeServerImagePolicies(t *testing.T) {
 				if isCodexSparkModel(model) {
 					marker = codexSparkImageUnsupportedText
 				}
-				require.Equal(t, model, gjson.GetBytes(upstream.lastBody, "model").String())
-				require.Equal(t, prefix+"\n\n"+marker, gjson.GetBytes(upstream.lastBody, "instructions").String())
+				wire := upstream.decodedBody(t, 0)
+				require.Equal(t, model, gjson.GetBytes(wire, "model").String())
+				require.Equal(t, prefix+"\n\n"+marker, gjson.GetBytes(wire, "instructions").String())
 			})
 		}
 	}

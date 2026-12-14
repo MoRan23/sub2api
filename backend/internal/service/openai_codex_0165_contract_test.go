@@ -298,7 +298,7 @@ func TestCodex0165WSHTTPBridgePreservesNativeAbsenceAndStreamOptions(t *testing.
 	svc, _ := newOpenAIIdentityPathService(t, true, upstream)
 	svc.settingService = nil
 	var previous *OpenAIOAuthIdentityPlan
-	for _, id := range []int64{16508, 16509} {
+	for attempt, id := range []int64{16508, 16509} {
 		account := newOpenAIIdentityPathOAuthAccount(id)
 		svc.accountRepo = newAuthorizedOpenAIOAuthTestRepo(account)
 		plan, err := svc.GetOrResolveOpenAIOAuthOutboundIdentity(context.Background(), c, account, capture,
@@ -313,9 +313,10 @@ func TestCodex0165WSHTTPBridgePreservesNativeAbsenceAndStreamOptions(t *testing.
 			"gpt-6.1-sol", "", "", "", "", 1, nil, func([]byte) error { return nil }, &plan)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())
-		require.Equal(t, "sequential_cutoff", gjson.GetBytes(upstream.lastBody, "stream_options.reasoning_summary_delivery").String())
-		require.False(t, gjson.GetBytes(upstream.lastBody, "stream_options.include_usage").Exists())
+		wire := upstream.decodedBody(t, attempt)
+		require.False(t, gjson.GetBytes(wire, "prompt_cache_key").Exists())
+		require.Equal(t, "sequential_cutoff", gjson.GetBytes(wire, "stream_options.reasoning_summary_delivery").String())
+		require.False(t, gjson.GetBytes(wire, "stream_options.include_usage").Exists())
 		require.Equal(t, plan.TurnIdentity.SessionID, upstream.lastReq.Header.Get("session-id"))
 		previous = &plan
 	}

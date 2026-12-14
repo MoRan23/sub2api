@@ -175,6 +175,7 @@ export default {
         sources: { automatic: 'Automatically added', client: 'Client supplied', not_added: 'Not automatically added', unobserved: 'Source not collected' },
         reasons: {
           automatic: 'Account policy allows the value selected for the original request model', client_supplied: 'Preserved the explicit client value',
+          composer_prediction: 'Codex composer predictions skip automatic Daybreak fields',
           blue_disabled: 'Blue switch is off', red_disabled: 'The original request model also requires Red',
           global_disabled: 'System Daybreak is off; no field needed removal',
           global_disabled_stripped: 'System Daybreak is off; field removed',

@@ -110,7 +110,7 @@ func TestForward_AstraOAuth_NonAstraLegacyStillStrips(t *testing.T) {
 	require.NotNil(t, s.upstream.lastReq)
 	require.Equal(t, astraProCodexResponsesURL, s.upstream.lastReq.URL.String())
 
-	forwarded := s.upstream.lastBody
+	forwarded := s.upstream.decodedBody(t, 0)
 	require.False(t, gjson.GetBytes(forwarded, "reasoning.mode").Exists(),
 		"non-Astra legacy must strip reasoning.mode")
 	require.Equal(t, "max", gjson.GetBytes(forwarded, "reasoning.effort").String(),
@@ -159,7 +159,7 @@ func TestForward_AstraOAuth_ModeMatrix_Preserved(t *testing.T) {
 					require.Equal(t, astraProCodexResponsesURL, s.upstream.lastReq.URL.String(),
 						"OAuth account must hit the Codex responses endpoint")
 
-					forwarded := s.upstream.lastBody
+					forwarded := s.upstream.decodedBody(t, 0)
 					require.Equal(t, "gpt-6-astra", gjson.GetBytes(forwarded, "model").String())
 
 					mode := gjson.GetBytes(forwarded, "reasoning.mode")

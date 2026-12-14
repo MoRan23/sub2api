@@ -742,6 +742,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			bridgeFrameCapture := cloneOpenAIOAuthIdentityCapture(bridgeCaptureState.Capture)
 			if turn > 1 {
 				bridgeFrameCapture = captureOpenAIWSFrameIdentity(currentBridgePayload.rawForHash, &bridgeCaptureState)
+				// API-key HTTP builds read the turn capture from Gin instead of a pinned OAuth plan.
+				if account.IsOpenAIApiKey() {
+					SetOpenAIOAuthIdentityCapture(c, bridgeFrameCapture)
+				}
 				// Advance only the account-independent frame state. A materialized
 				// owner plan is kept separately and never crosses a failover error.
 				bridgeCaptureState = OpenAIOAuthIdentityPlan{

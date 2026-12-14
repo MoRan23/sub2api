@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -270,6 +271,15 @@ func stripOpenAICodexPrewarmWorkspaces(payload []byte) ([]byte, error) {
 func inheritOpenAICodexWSWireEnvironment(target *CodexWireProfile, source CodexWireProfile) {
 	if target == nil {
 		return
+	}
+	// A sample's source and parent references belong to that frame alone.
+	if source.ThreadSource == codexComposerPredictions {
+		source.ThreadSource = ""
+	}
+	if source.ExtraMetadata["prediction_source_thread_id"] != "" || source.ExtraMetadata["prediction_source_turn_id"] != "" {
+		source.ExtraMetadata = maps.Clone(source.ExtraMetadata)
+		delete(source.ExtraMetadata, "prediction_source_thread_id")
+		delete(source.ExtraMetadata, "prediction_source_turn_id")
 	}
 	for destination, candidate := range map[*string]string{
 		&target.AgentName:    source.AgentName,

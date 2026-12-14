@@ -74,6 +74,31 @@ func configureDaybreakTransportAccount(account *Account, accountType string) {
 	}
 }
 
+const daybreakComposerPredictionMetadata = `"client_metadata":{"x-codex-turn-metadata":"{\"thread_source\":\"composer_predictions\",\"turn_trigger\":\"composer_predictions\",\"prediction_source_thread_id\":\"parent\",\"prediction_source_turn_id\":\"turn\"}"}`
+
+func TestDaybreakComposerPredictionFromTurnHeader(t *testing.T) {
+	svc := daybreakPolicyTestService(true)
+	account := daybreakPolicyTestAccount(true, true)
+	account.Type = AccountTypeAPIKey
+	for _, metadata := range []string{
+		`{"thread_source":"composer_predictions"}`,
+		`{"thread_source":"other","turn_trigger":"composer_predictions"}`,
+	} {
+		body := []byte(`{"model":"gpt-6-astra","input":[]}`)
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
+		c.Request.Header.Set(openAIWSTurnMetadataHeader, metadata)
+		plan := OpenAIOAuthIdentityPlan{WireProfile: CaptureOpenAIOAuthIdentity(c, body, "").WireProfile}
+		req := c.Request.WithContext(daybreakTransportContext(c.Request.Context()))
+		out, err := svc.FinalizeOpenAIOAuthResponsesRequest(c, account, req, body, OpenAIOAuthResponsesFinalizeOptions{
+			Plan: plan, FinalModel: "gpt-6-astra", RequestKind: "turn",
+		})
+		require.NoError(t, err)
+		require.Equal(t, "composer_prediction", openAIDaybreakDecisionFromRequest(req))
+		require.False(t, gjson.GetBytes(out, "access_programs.cyber").Exists())
+	}
+}
+
 func TestOAuthDaybreakHTTPFinalizerKeepsRetrySourceAndAuthorization(t *testing.T) {
 	enableDaybreakObservationTest(t)
 	svc := &OpenAIGatewayService{}
@@ -84,6 +109,7 @@ func TestOAuthDaybreakHTTPFinalizerKeepsRetrySourceAndAuthorization(t *testing.T
 	svc.codexModelCapabilities.observeManifest(openAICodexModelCapabilitiesPlanNamespace(plan), []byte(daybreakTransportManifest), time.Now())
 	for _, test := range []struct{ name, path, body, kind, want string }{
 		{"turn", "/backend-api/codex/responses", `{"model":"gpt-6-astra","input":[]}`, "turn", "daybreak_blue"},
+		{"prediction", "/backend-api/codex/responses", `{"model":"gpt-6-astra",` + daybreakComposerPredictionMetadata + `}`, "turn", ""},
 		{"native_compaction", "/backend-api/codex/responses", `{"model":"gpt-6-astra","input":[{"type":"compaction_trigger"}]}`, "compaction", "daybreak_blue"},
 		{"legacy_compact", "/backend-api/codex/responses/compact", `{"model":"gpt-6-astra","input":[]}`, "compaction", ""},
 		{"count_tokens", "/backend-api/codex/responses/input_tokens", `{"model":"gpt-6-astra","input":[]}`, "turn", ""},
@@ -105,9 +131,13 @@ func TestOAuthDaybreakHTTPFinalizerKeepsRetrySourceAndAuthorization(t *testing.T
 			require.Equal(t, out, wire)
 			decision := openAIDaybreakDecisionFromRequest(req)
 			expectedSource, expectedReason := "automatic", "automatic"
-			if test.want == "" {
+			switch {
+			case test.name == "prediction":
+				expectedSource, expectedReason = "not_added", "composer_prediction"
+				require.False(t, gjson.GetBytes(out, "access_programs.cyber").Exists())
+			case test.want == "":
 				expectedSource, expectedReason = "not_added", "excluded_endpoint"
-			} else if test.name == "explicit" {
+			case test.name == "explicit":
 				expectedSource, expectedReason = "client", "client_supplied"
 			}
 			require.Equal(t, expectedReason, decision)
@@ -135,6 +165,9 @@ func TestAPIKeyDaybreakHTTPFinalizerKeepsRetrySourceAndClientChoice(t *testing.T
 	seedDaybreakTransportCapabilities(t, svc, account)
 	for _, test := range []struct{ name, path, body, want, decision string }{
 		{"turn", "/v1/responses", `{"model":"gpt-6-astra","input":[]}`, `"daybreak_blue"`, "automatic"},
+		{"prediction", "/v1/responses", `{"model":"gpt-6-astra","client_metadata":{"x-codex-turn-metadata":"{\"thread_source\":\"composer_predictions\"}"}}`, "", "composer_prediction"},
+		{"prediction_explicit", "/v1/responses", `{"model":"gpt-6-astra","access_programs":{"cyber":"standard"},` + daybreakComposerPredictionMetadata + `}`, `"standard"`, "client_supplied"},
+		{"ordinary_input", "/v1/responses", `{"model":"gpt-6-astra","input":"composer_predictions","client_metadata":{"x-codex-turn-metadata":"{\"thread_source\":\"other\",\"prediction_source_thread_id\":\"parent\"}"}}`, `"daybreak_blue"`, "automatic"},
 		{"explicit", "/v1/responses", `{"model":"gpt-6-astra","access_programs":{"cyber":"standard"}}`, `"standard"`, "client_supplied"},
 		{"explicit_null", "/v1/responses", `{"model":"gpt-6-astra","access_programs":{"cyber":null}}`, `null`, "client_supplied"},
 		{"compact", "/v1/responses/compact", `{"model":"gpt-6-astra","input":[]}`, "", "excluded_endpoint"},
@@ -209,11 +242,25 @@ func testDaybreakHTTPToWSDoesNotInjectPrewarmOrSourceMap(t *testing.T, accountTy
 }
 
 func TestDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T) {
-	runDaybreakTransportAccountTypes(t, testDaybreakWSPhysicalSendUsesEachTurnInboundModel)
+	for _, identityEnabled := range []bool{true, false} {
+		t.Run(fmt.Sprintf("turn_identity_%t", identityEnabled), func(t *testing.T) {
+			runDaybreakTransportAccountTypes(t, func(t *testing.T, accountType string) {
+				testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t, accountType, identityEnabled)
+			})
+		})
+	}
 }
 
-func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountType string) {
+func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountType string, identityEnabled bool) {
 	gin.SetMode(gin.TestMode)
+	turns := []struct{ model, extra, want, source string }{
+		{"gpt-6-cyber", `,` + daybreakComposerPredictionMetadata, "", "not_added"},
+		{"gpt-6-sol", "", "daybreak_blue", "automatic"},
+		{"client-alias", "", "", "not_added"},
+		{"gpt-6-cyber", `,"access_programs":{"cyber":"standard"}`, "standard", "client"},
+		{"gpt-6-cyber", `,"client_metadata":{"x-codex-turn-metadata":"{\"turn_trigger\":\"composer_predictions\"}"}`, "", "not_added"},
+		{"gpt-6-cyber", "", "daybreak_red", "automatic"},
+	}
 	for _, mode := range []string{OpenAIWSIngressModeCtxPool, OpenAIWSIngressModePassthrough, OpenAIWSIngressModeHTTPBridge} {
 		t.Run(mode, func(t *testing.T) {
 			enableDaybreakObservationTest(t)
@@ -225,6 +272,10 @@ func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountTyp
 			cfg.Gateway.OpenAIWS.MaxConnsPerAccount = 1
 			cfg.Gateway.OpenAIWS.MaxIdlePerAccount = 1
 			svc := newPassthroughLifecycleService(cfg, staged)
+			svc.settingService = NewSettingService(&openAIUUIDv7RuntimeRepo{values: map[string]string{
+				SettingKeyEnableOpenAIUUIDv7SessionIdentity: fmt.Sprint(identityEnabled),
+				SettingKeyOpenAIDaybreakEnabled:             "true",
+			}}, nil)
 			svc.schedulerSnapshot = &SchedulerSnapshotService{groupRepo: profitControlGroupRepo{group: daybreakTransportGroup()}}
 			dialer := &integrityWSDialer{traffic: staged}
 			svc.openaiWSPassthroughDialer = dialer
@@ -234,7 +285,7 @@ func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountTyp
 			upstream := &httpUpstreamRecorder{}
 			if mode == OpenAIWSIngressModeHTTPBridge {
 				svc.httpUpstream = upstream
-				for turn := 1; turn <= 4; turn++ {
+				for turn := 1; turn <= len(turns); turn++ {
 					upstream.responses = append(upstream.responses, &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(fmt.Sprintf("data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_daybreak_%d\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n", turn)))})
 				}
 			}
@@ -259,13 +310,8 @@ func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountTyp
 			client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", nil)
 			require.NoError(t, err)
 			defer func() { _ = client.CloseNow() }()
-			models := []string{"gpt-6-cyber", "gpt-6-sol", "client-alias", "gpt-6-cyber"}
-			for turn, want := range []string{"daybreak_red", "daybreak_blue", "", "standard"} {
-				explicit := ""
-				if turn == 3 {
-					explicit = `,"access_programs":{"cyber":"standard"}`
-				}
-				baseline := []byte(fmt.Sprintf(`{"type":"response.create","model":%q,"stream":true,"input":[{"role":"user","content":"turn %d"}]%s}`, models[turn], turn+1, explicit))
+			for turn, tc := range turns {
+				baseline := []byte(fmt.Sprintf(`{"type":"response.create","model":%q,"stream":true,"input":[{"role":"user","content":"turn %d"}]%s}`, tc.model, turn+1, tc.extra))
 				require.NoError(t, client.Write(ctx, coderws.MessageText, baseline))
 				var wire []byte
 				if mode != OpenAIWSIngressModeHTTPBridge {
@@ -275,15 +321,19 @@ func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountTyp
 				_, err = readPassthroughLifecycleFrame(t, client, 3*time.Second)
 				require.NoError(t, err)
 				if mode == OpenAIWSIngressModeHTTPBridge {
-					wire = upstream.lastBody
+					wire = upstream.decodedBody(t, turn)
 				}
-				require.Equal(t, want, gjson.GetBytes(wire, "access_programs.cyber").String())
+				require.Equal(t, tc.want, gjson.GetBytes(wire, "access_programs.cyber").String(), "turn %d", turn+1)
+				if tc.extra == "" {
+					require.NotContains(t, gjson.GetBytes(wire, "client_metadata").Raw, "composer_predictions")
+					require.NotContains(t, gjson.GetBytes(wire, "client_metadata").Raw, "prediction_source_")
+				}
 				mappedModel := "gpt-6-astra"
 				if turn == 1 {
 					mappedModel = "gpt-5.6-cyber"
 				}
 				require.Equal(t, mappedModel, gjson.GetBytes(wire, "model").String())
-				if turn < 3 {
+				if tc.source != "client" {
 					require.False(t, gjson.GetBytes(baseline, "access_programs").Exists())
 				}
 			}
@@ -299,17 +349,14 @@ func testDaybreakWSPhysicalSendUsesEachTurnInboundModel(t *testing.T, accountTyp
 					observations = append(observations, entry.Daybreak)
 				}
 			}
-			require.Len(t, observations, 4)
-			for index, want := range []string{"standard", "", "daybreak_blue", "daybreak_red"} {
-				require.Equal(t, want, observations[index].CyberValue)
-				source := "automatic"
-				if index == 0 {
-					source = "client"
-				} else if index == 1 {
-					source = "not_added"
-				}
-				require.Equal(t, source, observations[index].Source)
+			require.Len(t, observations, len(turns))
+			for index, tc := range turns {
+				observed := observations[len(turns)-1-index]
+				require.Equal(t, tc.want, observed.CyberValue)
+				require.Equal(t, tc.source, observed.Source)
 			}
+			require.Equal(t, "composer_prediction", observations[1].Reason)
+			require.Equal(t, "composer_prediction", observations[len(observations)-1].Reason)
 		})
 	}
 }
@@ -351,7 +398,7 @@ func testDaybreakCompatPreservesClientAccessPrograms(t *testing.T, accountType s
 				}
 				require.Error(t, err, "mock upstream deliberately rejects the request after capturing its body")
 				require.NotNil(t, upstream.lastReq)
-				require.Equal(t, value, gjson.GetBytes(upstream.lastBody, "access_programs").Raw)
+				require.Equal(t, value, gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs").Raw)
 				require.Equal(t, value, gjson.GetBytes(body, "access_programs").Raw, "original client body must be immutable")
 			})
 		}
@@ -407,7 +454,7 @@ func TestDaybreakWSGlobalSwitchUpdatesOnEveryPhysicalTurn(t *testing.T) {
 				_, err = readPassthroughLifecycleFrame(t, client, 3*time.Second)
 				require.NoError(t, err)
 				if mode == OpenAIWSIngressModeHTTPBridge {
-					wire = upstream.lastBody
+					wire = upstream.decodedBody(t, turn)
 				}
 				require.Equal(t, enabled, gjson.GetBytes(wire, "access_programs.cyber").Exists(), "turn %d must use the current switch", turn+1)
 				require.Equal(t, "900719925474099312345", gjson.GetBytes(wire, "access_programs.other").Raw)
@@ -475,8 +522,9 @@ func testDaybreakHTTPAdaptersUseInboundModelBeforeMapping(t *testing.T, accountT
 					}
 					require.Error(t, err)
 					require.NotNil(t, upstream.lastReq)
-					require.Equal(t, "gpt-6-astra", gjson.GetBytes(upstream.lastBody, "model").String())
-					require.Equal(t, tc.want, gjson.GetBytes(upstream.lastBody, "access_programs.cyber").String())
+					wire := upstream.decodedBody(t, 0)
+					require.Equal(t, "gpt-6-astra", gjson.GetBytes(wire, "model").String())
+					require.Equal(t, tc.want, gjson.GetBytes(wire, "access_programs.cyber").String())
 					require.False(t, gjson.GetBytes(body, "access_programs").Exists())
 				})
 			}
@@ -508,7 +556,7 @@ func TestAPIKeyDaybreakNativeChatKeepsClientAccessPrograms(t *testing.T) {
 			require.Error(t, err)
 			require.NotNil(t, upstream.lastReq)
 			require.True(t, strings.HasSuffix(upstream.lastReq.URL.Path, "/chat/completions"))
-			require.Equal(t, value, gjson.GetBytes(upstream.lastBody, "access_programs").Raw)
+			require.Equal(t, value, gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs").Raw)
 			require.Equal(t, value, gjson.GetBytes(body, "access_programs").Raw)
 		})
 	}

@@ -19,6 +19,7 @@ import (
 const (
 	OpenAIDaybreakBlueEnabledKey = "openai_daybreak_blue_enabled"
 	OpenAIDaybreakRedEnabledKey  = "openai_daybreak_red_enabled"
+	codexComposerPredictions     = "composer_predictions"
 )
 
 // OpenAIDaybreakModel separates approval tier from the wire program. In
@@ -261,13 +262,17 @@ func (s *OpenAIGatewayService) GetOpenAIDaybreakCapabilities(ctx context.Context
 	return result, nil
 }
 
+func isCodexComposerPrediction(threadSource, turnTrigger string) bool {
+	return threadSource == codexComposerPredictions || turnTrigger == codexComposerPredictions
+}
+
 // Only absent fields can be filled. Invalid/explicit null objects and values
 // remain the client's responsibility and must reach upstream without repair.
-func openAIDaybreakInputSkipReason(body []byte) string {
+func openAIDaybreakInputSkipReason(body []byte, profile *CodexWireProfile) string {
 	if !gjson.ValidBytes(body) {
 		return "invalid_request"
 	}
-	root := gjson.ParseBytes(body)
+	root := parseRawJSONView(body)
 	if !root.IsObject() {
 		return "invalid_request"
 	}
@@ -283,6 +288,17 @@ func openAIDaybreakInputSkipReason(body []byte) string {
 	}
 	if programs.Get("cyber").Exists() {
 		return "client_supplied"
+	}
+	// Codex 0.177.4 samples composer predictions independently of the parent turn.
+	if profile != nil && isCodexComposerPrediction(profile.ThreadSource, profile.TurnTrigger) {
+		return "composer_prediction"
+	}
+	// Unprojected frames can carry the turn metadata only in the current body.
+	if strings.Contains(root.Raw, codexComposerPredictions) {
+		metadata := root.Get("client_metadata." + openAIWSTurnMetadataHeader).String()
+		if gjson.Valid(metadata) && isCodexComposerPrediction(gjson.Get(metadata, "thread_source").String(), gjson.Get(metadata, "turn_trigger").String()) {
+			return "composer_prediction"
+		}
 	}
 	return ""
 }
@@ -301,6 +317,10 @@ func (s *OpenAIGatewayService) applyOpenAIDaybreakWithDecision(ctx context.Conte
 }
 
 func (s *OpenAIGatewayService) applyOpenAIDaybreakWithContext(ctx context.Context, c *gin.Context, account *Account, body []byte) ([]byte, string, error) {
+	return s.applyOpenAIDaybreakForTurn(ctx, c, account, nil, body)
+}
+
+func (s *OpenAIGatewayService) applyOpenAIDaybreakForTurn(ctx context.Context, c *gin.Context, account *Account, profile *CodexWireProfile, body []byte) ([]byte, string, error) {
 	if account == nil || account.Platform != PlatformOpenAI {
 		return body, "not_oauth", nil
 	}
@@ -322,7 +342,7 @@ func (s *OpenAIGatewayService) applyOpenAIDaybreakWithContext(ctx context.Contex
 			return body, "excluded_endpoint", nil
 		}
 	}
-	if reason := openAIDaybreakInputSkipReason(body); reason != "" {
+	if reason := openAIDaybreakInputSkipReason(body, profile); reason != "" {
 		return body, reason, nil
 	}
 	if !IsOpenAIDaybreakAccount(account) {

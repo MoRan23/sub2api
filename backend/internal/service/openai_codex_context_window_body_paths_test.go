@@ -166,7 +166,8 @@ func TestOpenAICodexContextWindowBodyPathsWSHTTPBridge(t *testing.T) {
 	require.NotNil(t, upstream.lastReq)
 	plan, ok := OpenAIOAuthIdentityPlanFromContext(c)
 	require.True(t, ok)
-	requireContextWindowBodyPathProjection(t, upstream.lastBody, plan, gjson.GetBytes(body, "input.1.content").String())
+	wire := upstream.decodedBody(t, 0)
+	requireContextWindowBodyPathProjection(t, wire, plan, gjson.GetBytes(body, "input.1.content").String())
 	require.Equal(t, original, body)
-	require.False(t, gjson.GetBytes(upstream.lastBody, "type").Exists(), "bridge emits the physical HTTP Responses shape")
+	require.False(t, gjson.GetBytes(wire, "type").Exists(), "bridge emits the physical HTTP Responses shape")
 }

@@ -467,7 +467,7 @@ func TestOpenAIWSHTTPBridgeLocalCompactionRetryKeepsWindowAndCommitsOnce(t *test
 
 	require.Len(t, upstream.bodies, 2)
 	var requestTurnID string
-	for index, body := range upstream.bodies {
+	for index, body := range upstream.decodedBodies(t) {
 		metadata := gjson.GetBytes(body, "client_metadata."+openAIWSTurnMetadataHeader).String()
 		require.Equal(t, "compaction", gjson.Get(metadata, "request_kind").String())
 		require.Equal(t, CodexCompactionImplementationResponses, gjson.Get(metadata, "compaction.implementation").String())

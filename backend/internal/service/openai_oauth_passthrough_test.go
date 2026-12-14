@@ -46,15 +46,30 @@ type httpUpstreamRecorder struct {
 func (u *httpUpstreamRecorder) decodedBody(t *testing.T, index int) []byte {
 	t.Helper()
 	require.Greater(t, len(u.bodies), index)
-	if u.requests[index].Header.Get("Content-Encoding") != codexRequestContentEncoding {
-		return u.bodies[index]
-	}
-	decoder, err := zstd.NewReader(nil)
-	require.NoError(t, err)
-	defer decoder.Close()
-	body, err := decoder.DecodeAll(u.bodies[index], nil)
+	body, err := decodeRecordedUpstreamBody(u.requests[index], u.bodies[index])
 	require.NoError(t, err)
 	return body
+}
+
+func (u *httpUpstreamRecorder) decodedBodies(t *testing.T) [][]byte {
+	t.Helper()
+	bodies := make([][]byte, len(u.bodies))
+	for i := range bodies {
+		bodies[i] = u.decodedBody(t, i)
+	}
+	return bodies
+}
+
+func decodeRecordedUpstreamBody(req *http.Request, body []byte) ([]byte, error) {
+	if req.Header.Get("Content-Encoding") != codexRequestContentEncoding {
+		return body, nil
+	}
+	decoder, err := zstd.NewReader(nil)
+	if err != nil {
+		return nil, err
+	}
+	defer decoder.Close()
+	return decoder.DecodeAll(body, nil)
 }
 
 type passthroughErrReadCloser struct {

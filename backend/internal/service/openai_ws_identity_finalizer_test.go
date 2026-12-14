@@ -481,10 +481,10 @@ func TestFinalizeOpenAIOAuthWSWirePlanTurnIdentityDisabledDoesNotClassifyMemory(
 		payload []byte
 		options openAIOAuthWSWireFinalizeOptions
 	}{
-		{name: "ordinary turn", payload: []byte(`{"type":"response.create","model":"gpt-5.6-sol"}`)},
-		{name: "compaction trigger", payload: []byte(`{"type":"response.create","input":[{"type":"compaction_trigger"}]}`)},
+		{name: "ordinary turn", payload: []byte(`{"type":"response.create","model":"gpt-5.6-sol","instructions":"test"}`)},
+		{name: "compaction trigger", payload: []byte(`{"type":"response.create","input":[{"type":"compaction_trigger"}],"instructions":"test"}`)},
 		{name: "prewarm", payload: []byte(`{"type":"response.create","generate":false}`)},
-		{name: "explicit compaction", payload: []byte(`{"type":"response.create"}`), options: openAIOAuthWSWireFinalizeOptions{RequestKind: CodexWireRequestCompaction}},
+		{name: "explicit compaction", payload: []byte(`{"type":"response.create","instructions":"test"}`), options: openAIOAuthWSWireFinalizeOptions{RequestKind: CodexWireRequestCompaction}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

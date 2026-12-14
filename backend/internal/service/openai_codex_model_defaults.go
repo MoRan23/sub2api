@@ -7,7 +7,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// Bundled metadata verified against local 0.177.1, plus GPT-6.3 Astra from rust-v0.177.3,
+// Bundled metadata verified against local Codex 0.177.4,
 // with the existing local Daybreak descriptors preserved. Main instructions (instructions_template and
 // the compatibility base_instructions copy) are omitted: pkg/openai embeds them
 // separately for both catalog generation and requests without instructions.

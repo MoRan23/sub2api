@@ -208,7 +208,7 @@ func TestOpenAIWSHTTPBridgeIntegrityKeepsClientBaselineAcrossReplay(t *testing.T
 		t.Fatal("local bridge did not exit")
 	}
 	require.Len(t, upstream.bodies, 2)
-	require.Len(t, gjson.GetBytes(upstream.bodies[1], "input").Array(), 2, "ordinary continuation replay still occurs")
+	require.Len(t, gjson.GetBytes(upstream.decodedBody(t, 1), "input").Array(), 2, "ordinary continuation replay still occurs")
 	var replay *RequestIntegrityObservation
 	for _, entry := range SnapshotFingerprintObservations(10) {
 		if entry.AccountID == account.ID && entry.RequestIntegrity != nil && entry.RequestIntegrity.Status == "difference" {

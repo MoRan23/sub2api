@@ -49,7 +49,7 @@ func TestOpenAIGatewayService_OAuthAstraProModeRejectionPassesThrough(t *testing
 	require.Len(t, upstream.requests, 1)
 	require.Equal(t, openAICodexResponsesTestURL, upstream.requests[0].URL.String())
 
-	sent := upstream.bodies[0]
+	sent := upstream.decodedBody(t, 0)
 	require.Equal(t, "gpt-6-astra", gjson.GetBytes(sent, "model").String())
 	require.Equal(t, "pro", gjson.GetBytes(sent, "reasoning.mode").String())
 	require.Equal(t, "max", gjson.GetBytes(sent, "reasoning.effort").String())
@@ -86,11 +86,14 @@ func TestOpenAIGatewayService_OAuthAstraProModeKeptAcrossRejectedFieldRetry(t *t
 	require.Len(t, upstream.requests, 2)
 	for i := range upstream.bodies {
 		require.Equal(t, openAICodexResponsesTestURL, upstream.requests[i].URL.String(), "attempt %d URL", i)
-		sent := upstream.bodies[i]
+		sent := upstream.decodedBody(t, i)
 		require.Equal(t, "gpt-6-astra", gjson.GetBytes(sent, "model").String(), "attempt %d model", i)
 		require.Equal(t, "pro", gjson.GetBytes(sent, "reasoning.mode").String(), "attempt %d reasoning.mode", i)
 		require.Equal(t, "max", gjson.GetBytes(sent, "reasoning.effort").String(), "attempt %d reasoning.effort", i)
+		if i == 0 {
+			require.Equal(t, "completed", gjson.GetBytes(sent, "input.0.status").String())
+			continue
+		}
+		require.False(t, gjson.GetBytes(sent, "input.0.status").Exists())
 	}
-	require.Equal(t, "completed", gjson.GetBytes(upstream.bodies[0], "input.0.status").String())
-	require.False(t, gjson.GetBytes(upstream.bodies[1], "input.0.status").Exists())
 }

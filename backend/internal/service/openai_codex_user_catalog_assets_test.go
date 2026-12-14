@@ -39,6 +39,20 @@ func TestUserCatalogBundledOfficialSnapshotIsComplete(t *testing.T) {
 	}
 }
 
+func TestGPT62AstraBundledDescriptionsMatchCodex(t *testing.T) {
+	for name, raw := range map[string]json.RawMessage{
+		"model":    openai.CodexGPT62AstraMetadata,
+		"defaults": bundledCodexModelDefaults["gpt-6.2-astra"],
+		"catalog":  bundledOfficialCodexDescriptors["gpt-6.2-astra"],
+	} {
+		var model struct {
+			Description string `json:"description"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &model))
+		require.Equal(t, "Previous generation model for complex coding and professional work.", model.Description, name)
+	}
+}
+
 func TestGPT62And63GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t *testing.T) {
 	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra"} {
 		t.Run(model, func(t *testing.T) {

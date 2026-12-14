@@ -1811,9 +1811,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnUsesConnectionIdentityPlan(t *testing.T) {
 	require.Empty(t, upstream.lastReq.Header.Get(codexInstallationIDKey))
 	require.Equal(t, sessionID, upstream.lastReq.Header.Get("session-id"))
 	require.Equal(t, threadID, upstream.lastReq.Header.Get("thread-id"))
-	require.Equal(t, installationID, gjson.GetBytes(upstream.lastBody, "client_metadata.x-codex-installation-id").String())
-	require.Equal(t, sessionID, gjson.GetBytes(upstream.lastBody, "client_metadata.session_id").String())
-	require.Equal(t, threadID, gjson.GetBytes(upstream.lastBody, "client_metadata.thread_id").String())
+	wire := upstream.decodedBody(t, 0)
+	require.Equal(t, installationID, gjson.GetBytes(wire, "client_metadata.x-codex-installation-id").String())
+	require.Equal(t, sessionID, gjson.GetBytes(wire, "client_metadata.session_id").String())
+	require.Equal(t, threadID, gjson.GetBytes(wire, "client_metadata.thread_id").String())
 }
 
 func TestProxyOpenAIWSHTTPBridgeTurnUsesFinalizedResponsesLiteCapability(t *testing.T) {
@@ -1894,16 +1895,17 @@ func TestProxyOpenAIWSHTTPBridgeTurnUsesFinalizedResponsesLiteCapability(t *test
 			require.NotNil(t, upstream.lastReq)
 			require.Equal(t, tt.wantHeader, upstream.lastReq.Header.Get(responsesLiteHeader))
 			require.Equal(t, tt.wantHeader == "true", plan.WireProfile.ToolNamespacesAllowed)
+			wire := upstream.decodedBody(t, 0)
 			if tt.wantHeader == "true" {
-				require.Equal(t, "all_turns", gjson.GetBytes(upstream.lastBody, "reasoning.context").String())
-				require.Equal(t, gjson.False, gjson.GetBytes(upstream.lastBody, "parallel_tool_calls").Type)
-				require.False(t, gjson.GetBytes(upstream.lastBody, `tools.#(type=="namespace")`).Exists())
-				require.Equal(t, "collaboration", gjson.GetBytes(upstream.lastBody, `input.#(type=="additional_tools").tools.0.name`).String())
+				require.Equal(t, "all_turns", gjson.GetBytes(wire, "reasoning.context").String())
+				require.Equal(t, gjson.False, gjson.GetBytes(wire, "parallel_tool_calls").Type)
+				require.False(t, gjson.GetBytes(wire, `tools.#(type=="namespace")`).Exists())
+				require.Equal(t, "collaboration", gjson.GetBytes(wire, `input.#(type=="additional_tools").tools.0.name`).String())
 				return
 			}
-			require.Equal(t, "current_turn", gjson.GetBytes(upstream.lastBody, "reasoning.context").String())
-			require.True(t, gjson.GetBytes(upstream.lastBody, "parallel_tool_calls").Bool())
-			require.True(t, gjson.GetBytes(upstream.lastBody, `tools.#(type=="namespace")`).Exists())
+			require.Equal(t, "current_turn", gjson.GetBytes(wire, "reasoning.context").String())
+			require.True(t, gjson.GetBytes(wire, "parallel_tool_calls").Bool())
+			require.True(t, gjson.GetBytes(wire, `tools.#(type=="namespace")`).Exists())
 		})
 	}
 }
@@ -1971,9 +1973,10 @@ func TestProxyOpenAIWSHTTPBridgeTurnPinsAndObservesFinalOAuthWireOnce(t *testing
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Empty(t, upstream.lastReq.Header.Get(codexInstallationIDKey))
-	require.Equal(t, transportTestPinnedInstallationID, gjson.GetBytes(upstream.lastBody, "client_metadata.x-codex-installation-id").String())
-	require.Equal(t, identity.SessionID, gjson.GetBytes(upstream.lastBody, "client_metadata.session_id").String())
-	require.Equal(t, identity.ThreadID, gjson.GetBytes(upstream.lastBody, "client_metadata.thread_id").String())
+	wire := upstream.decodedBody(t, 0)
+	require.Equal(t, transportTestPinnedInstallationID, gjson.GetBytes(wire, "client_metadata.x-codex-installation-id").String())
+	require.Equal(t, identity.SessionID, gjson.GetBytes(wire, "client_metadata.session_id").String())
+	require.Equal(t, identity.ThreadID, gjson.GetBytes(wire, "client_metadata.thread_id").String())
 
 	entries := SnapshotFingerprintObservations(0)
 	require.Len(t, entries, 1)
@@ -2763,8 +2766,9 @@ func TestProxyOpenAIWSHTTPBridgeTurnKeepsPlanWithoutClientCacheKey(t *testing.T)
 		)
 		require.NoError(t, err)
 		require.NotNil(t, upstream.lastReq)
-		require.Equal(t, testOutboundSessionUUID, gjson.GetBytes(upstream.lastBody, "client_metadata.session_id").String())
-		require.Equal(t, testOutboundThreadUUID, gjson.GetBytes(upstream.lastBody, "client_metadata.thread_id").String())
+		wire := upstream.decodedBody(t, 0)
+		require.Equal(t, testOutboundSessionUUID, gjson.GetBytes(wire, "client_metadata.session_id").String())
+		require.Equal(t, testOutboundThreadUUID, gjson.GetBytes(wire, "client_metadata.thread_id").String())
 		return upstream.lastReq
 	}
 

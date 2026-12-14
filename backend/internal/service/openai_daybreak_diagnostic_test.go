@@ -145,9 +145,9 @@ func TestDiagnosticDaybreakProbeAndPelicanObserveFinalWire(t *testing.T) {
 			require.Len(t, upstream.bodies, 1)
 			if kind == "legacy_attribution" {
 				require.Nil(t, result.Daybreak)
-				require.False(t, gjson.GetBytes(upstream.bodies[0], "access_programs.cyber").Exists())
+				require.False(t, gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs.cyber").Exists())
 			} else {
-				require.Equal(t, "daybreak_blue", gjson.GetBytes(upstream.bodies[0], "access_programs.cyber").String())
+				require.Equal(t, "daybreak_blue", gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs.cyber").String())
 				require.Equal(t, &DiagnosticDaybreakEvidence{Cyber: "daybreak_blue", Reason: "automatic"}, result.Daybreak)
 			}
 			if kind == "shared" {
@@ -187,7 +187,7 @@ func TestAPIKeyDiagnosticDaybreakProbeAndPelicanObserveFinalWire(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, result.Completed)
 			require.Len(t, upstream.bodies, 1)
-			require.Equal(t, "daybreak_blue", gjson.GetBytes(upstream.bodies[0], "access_programs.cyber").String())
+			require.Equal(t, "daybreak_blue", gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs.cyber").String())
 			require.Equal(t, &DiagnosticDaybreakEvidence{Cyber: "daybreak_blue", Reason: "automatic"}, result.Daybreak)
 		})
 	}
@@ -228,7 +228,7 @@ func TestDiagnosticDaybreakPelicanRetriesUseFrozenBusinessPreferences(t *testing
 	require.NoError(t, err)
 	require.Equal(t, 1, result.Retries)
 	require.Len(t, upstream.bodies, 2)
-	for _, body := range upstream.bodies {
+	for _, body := range upstream.decodedBodies(t) {
 		require.Equal(t, "daybreak_blue", gjson.GetBytes(body, "access_programs.cyber").String())
 	}
 	require.Equal(t, &DiagnosticDaybreakEvidence{Cyber: "daybreak_blue", Reason: "automatic"}, result.Daybreak)
@@ -252,7 +252,7 @@ func TestDiagnosticDaybreakDisabledAPIKeyAndEngineHaveExplicitNoProgramEvidence(
 			require.Empty(t, result.Daybreak.Cyber)
 			require.NotEmpty(t, result.Daybreak.Reason)
 			require.Len(t, upstream.bodies, 1)
-			require.False(t, gjson.GetBytes(upstream.bodies[0], "access_programs.cyber").Exists())
+			require.False(t, gjson.GetBytes(upstream.decodedBody(t, 0), "access_programs.cyber").Exists())
 		})
 	}
 }

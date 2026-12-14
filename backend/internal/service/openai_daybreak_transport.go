@@ -24,7 +24,13 @@ func (s *OpenAIGatewayService) applyOpenAIDaybreakForPlanWithContext(ctx context
 		scoped.OpenAIOAuthCredentialOwnerID = plan.OSOwnerID
 		scoped.OpenAIOAuthAuthorizationGeneration = plan.AuthorizationGeneration
 	}
-	return s.applyOpenAIDaybreakWithContext(ctx, c, &scoped, body)
+	// With turn identity off, a WS plan belongs to the connection and may still
+	// describe the first frame. Only a fresh per-turn plan or HTTP POST is authoritative.
+	var profile *CodexWireProfile
+	if plan.TurnIdentityRequested || (c != nil && c.Request != nil && c.Request.Method == http.MethodPost) {
+		profile = &plan.WireProfile
+	}
+	return s.applyOpenAIDaybreakForTurn(ctx, c, &scoped, profile, body)
 }
 
 type openAIDaybreakDecisionContextKey struct{}

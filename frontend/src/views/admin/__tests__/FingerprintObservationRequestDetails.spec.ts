@@ -135,7 +135,7 @@ describe('FingerprintObservationRequestDetails', () => {
 
   it.each([
     'global_disabled', 'global_disabled_stripped', 'group_blue_disabled',
-    'group_red_disabled', 'group_unavailable',
+    'group_red_disabled', 'group_unavailable', 'composer_prediction',
   ] as const)('explains the Daybreak policy reason %s using the final absent field', async (reason) => {
     renderDetails({ daybreak: { cyber_present: false, cyber_type: 'missing', source: 'not_added', reason } })
     await openDetails()

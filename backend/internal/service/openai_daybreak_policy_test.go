@@ -183,6 +183,8 @@ func TestOpenAIDaybreakPolicySkippedPathsDoNotQueryCatalog(t *testing.T) {
 	}{
 		{name: "system off", model: "gpt-6-sol", reason: "global_disabled"},
 		{name: "system off explicit", model: "gpt-6-sol", extra: `,"access_programs":{"cyber":null}`, reason: "global_disabled_stripped"},
+		{name: "system off prediction", model: "gpt-6-sol", extra: `,"access_programs":{"cyber":"standard"},` + daybreakComposerPredictionMetadata, reason: "global_disabled_stripped"},
+		{name: "prediction", enabled: true, groupBlue: true, groupRed: true, model: "gpt-6-sol", extra: `,` + daybreakComposerPredictionMetadata, reason: "composer_prediction"},
 		{name: "group Blue off", enabled: true, model: "gpt-6-sol", reason: "group_blue_disabled"},
 		{name: "group Red off", enabled: true, groupBlue: true, model: "gpt-6-astra", reason: "group_red_disabled"},
 		{name: "explicit client field", enabled: true, groupBlue: true, groupRed: true, model: "gpt-6-sol", extra: `,"access_programs":{"cyber":"client-choice"}`, reason: "client_supplied"},
