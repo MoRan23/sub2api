@@ -22,9 +22,11 @@ type Source struct {
 }
 
 type Result struct {
-	Text    string   `json:"content,omitempty"`
-	Sources []Source `json:"sources,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	Text    string          `json:"content,omitempty"`
+	Sources []Source        `json:"sources,omitempty"`
+	Error   string          `json:"error,omitempty"`
+	Native  json.RawMessage `json:"-"`
+	Cause   error           `json:"-"`
 }
 
 type Executed struct {

@@ -1150,7 +1150,7 @@ export default {
       modelCount: '{count} 个模型',
       webTools: {
         title: '委托联网搜索',
-        hint: '仅接管客户端声明的内置搜索和网页读取工具。主模型需要支持函数调用。',
+        hint: '接管 Codex 独立搜索、DeepSeek Search / Fetch 和客户端声明的内置网页工具。内置工具需要主模型支持函数调用。',
         group: '代搜分组',
         currentGroup: '当前请求分组的其他账号',
         provider: '搜索服务',

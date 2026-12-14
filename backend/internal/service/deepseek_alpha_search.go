@@ -609,6 +609,11 @@ func (a *DeepSeekAlphaAdapter) searchResult(ctx context.Context, scope DeepSeekA
 		fmt.Fprintf(&output, "%s (%s)\n【%s】 %s\n\n", ref.Title, ref.URL, ref.ID, snippet)
 	}
 	if len(references) == 0 {
+		// A delegated Alpha provider can return text without structured links.
+		if text := gjson.GetBytes(raw, "output").Str; strings.TrimSpace(text) != "" {
+			response.Output = deepSeekAlphaTruncate(text, budget)
+			return response, nil
+		}
 		response.Output = "No search results returned."
 		return response, nil
 	}

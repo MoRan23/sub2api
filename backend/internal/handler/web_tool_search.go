@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	cache "github.com/patrickmn/go-cache"
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
 
@@ -93,9 +94,16 @@ func (e *webExecution) execute(parent context.Context, q webdelegate.Query, roun
 	}
 	ctx = context.WithValue(ctx, ctxkey.Group, pricing.Group)
 	ctx, pricing.At = e.handler.gatewayService.WithOpenAIRequestPricingContext(ctx, &pricing.Group.ID)
+	return e.dispatch(ctx, pricing, q, round)
+}
+
+func (e *webExecution) dispatch(ctx context.Context, pricing *service.WebToolPricing, q webdelegate.Query, round int) webdelegate.Result {
 	for _, route := range e.routes(pricing.Group, q) {
 		if ctx.Err() != nil {
 			break
+		}
+		if q.IsNative(webdelegate.Alpha) && route.mode == webdelegate.Direct {
+			return e.alphaViaDeepSeek(ctx, pricing, q, round)
 		}
 		res, done := e.tryRoute(service.WithResolvedTargetPlatform(ctx, route.platform), pricing, route, q, round)
 		if done {
@@ -131,8 +139,12 @@ func (e *webExecution) tryRoute(ctx context.Context, pricing *service.WebToolPri
 		}
 	}
 	body := q.Payload(route.mode, openAIChannelForwardModel(mapping, model), uuid.NewString())
+	session := ""
+	if route.mode == webdelegate.Alpha && q.IsNative(webdelegate.Alpha) {
+		session = gjson.GetBytes(body, "id").Str
+	}
 	if err := h.billingCacheService.CheckWebToolBudget(ctx, e.key.User, e.key, e.key.Group, e.subscription, route.platform); err != nil {
-		return webdelegate.Result{Error: "budget_unavailable"}, true
+		return webdelegate.Result{Error: "budget_unavailable", Cause: &deepSeekToolBillingError{err}}, true
 	}
 	cost := pricing.UnitPrice(route.platform, q.Operation) * pricing.Multiplier
 	if route.mode == webdelegate.Hosted {
@@ -141,7 +153,7 @@ func (e *webExecution) tryRoute(ctx context.Context, pricing *service.WebToolPri
 	}
 	reservation, err := h.billingCacheService.ReserveFixedCharge(ctx, e.key.User, e.key, e.key.Group, e.subscription, cost)
 	if err != nil {
-		return webdelegate.Result{Error: "budget_unavailable"}, true
+		return webdelegate.Result{Error: "budget_unavailable", Cause: &deepSeekToolBillingError{err}}, true
 	}
 	if reservation != nil {
 		defer reservation.HandlerDone()
@@ -151,7 +163,7 @@ func (e *webExecution) tryRoute(ctx context.Context, pricing *service.WebToolPri
 	log := zap.L().With(zap.String("web_parent", e.parent), zap.Int64("target_group", g.ID), zap.String("mode", route.mode))
 	attempts := 0
 	for ctx.Err() == nil && attempts <= h.maxAccountSwitches {
-		selection, _, err := h.gatewayService.SelectAccountWithSchedulerForCapability(ctx, &g.ID, "", "", model, excluded, service.OpenAIUpstreamTransportHTTPSSE, route.capability, false, false, false, route.platform)
+		selection, _, err := h.gatewayService.SelectAccountWithSchedulerForCapability(ctx, &g.ID, "", session, model, excluded, service.OpenAIUpstreamTransportHTTPSSE, route.capability, false, false, false, route.platform)
 		if err != nil || selection == nil || selection.Account == nil {
 			break
 		}
@@ -189,7 +201,7 @@ func (e *webExecution) tryRoute(ctx context.Context, pricing *service.WebToolPri
 		c.Set(string(middleware2.ContextKeyAPIKey), target)
 		setOpenAIClientTransportHTTP(c)
 		started := false
-		release, slot := h.acquireOpenAIAccountSlot(c, &g.ID, "", selection, false, &started, log, func(int, string, string, string) {})
+		release, slot := h.acquireOpenAIAccountSlot(c, &g.ID, session, selection, false, &started, log, func(int, string, string, string) {})
 		if slot != openAISlotAcquireOK {
 			continue
 		}
@@ -270,6 +282,9 @@ func (e *webExecution) forwardTool(c *gin.Context, w *webTurnWriter, account *se
 			unavailableWebTools.SetDefault(capKey, true)
 			return webdelegate.Result{}, false
 		}
+		if route.mode == webdelegate.Direct && q.IsNative(route.mode) && (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) {
+			return webdelegate.Result{Error: "invalid_tool_request", Native: data, Cause: &deepSeekToolHTTPError{status, "DeepSeek rejected the tool request"}}, true
+		}
 		if failover != nil && ctx.Err() == nil {
 			s.ReportOpenAIAccountScheduleResult(account, route.model, false, nil, err)
 			return webdelegate.Result{}, false
@@ -277,7 +292,13 @@ func (e *webExecution) forwardTool(c *gin.Context, w *webTurnWriter, account *se
 		return webdelegate.Result{Error: "search_failed"}, true
 	}
 	s.ReportOpenAIAccountScheduleResult(account, route.model, !failed, nil, err)
-	if !failed && route.mode != webdelegate.Hosted {
+	if !failed && q.IsNative(route.mode) {
+		answer.Native = data
+		if route.mode == webdelegate.Alpha && (!gjson.ValidBytes(data) || gjson.GetBytes(data, "output").Type != gjson.String) {
+			parseErr = errors.New("invalid standalone search response")
+		}
+	}
+	if !failed && !q.IsNative(route.mode) && route.mode != webdelegate.Hosted {
 		answer, parseErr = q.DirectResult(data)
 	}
 	if parseErr != nil {

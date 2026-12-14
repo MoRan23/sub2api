@@ -12,6 +12,8 @@ import (
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/tidwall/sjson"
 	"go.uber.org/zap"
 )
 
@@ -20,7 +22,7 @@ type deepSeekToolRequest struct {
 	request         *http.Request
 	apiKey          *service.APIKey
 	subscription    *service.UserSubscription
-	concurrency     int
+	subject         middleware2.AuthSubject
 	model           string
 	searchPrice     float64
 	fetchPrice      float64
@@ -127,7 +129,7 @@ func (h *OpenAIGatewayHandler) prepareDeepSeekToolRequest(c *gin.Context, body [
 	moderation, _ := pending.(*pendingAccountModeration)
 	return &deepSeekToolRequest{
 		moderation: moderation,
-		handler:    h, request: c.Request, apiKey: apiKey, subscription: subscription, concurrency: subject.Concurrency, model: model,
+		handler:    h, request: c.Request, apiKey: apiKey, subscription: subscription, subject: subject, model: model,
 		searchPrice: apiKey.Group.GetDeepSeekSearchPricePer1K(), fetchPrice: apiKey.Group.GetDeepSeekFetchPricePer1K(),
 		multiplier: h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), subject.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier),
 		userAgent:  c.GetHeader("User-Agent"), clientIP: ip.GetClientIP(c), sessionID: service.ExtractClientSessionID(c), inboundEndpoint: GetInboundEndpoint(c), log: reqLog,
@@ -144,7 +146,7 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 	}
 	c.Set(string(middleware2.ContextKeyAPIKey), r.apiKey)
 	streamStarted := false
-	userRelease, err := h.concurrencyHelper.AcquireUserSlotWithWait(c, r.apiKey.UserID, r.concurrency, false, &streamStarted)
+	userRelease, err := h.concurrencyHelper.AcquireUserSlotWithWait(c, r.apiKey.UserID, r.subject.Concurrency, false, &streamStarted)
 	if err != nil {
 		return nil, err
 	}
@@ -158,15 +160,8 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 	if operation == "fetch" {
 		price = r.fetchPrice
 	}
-	reservation, err := h.billingCacheService.ReserveFixedCharge(ctx, r.apiKey.User, r.apiKey, r.apiKey.Group, r.subscription, price/1000*r.multiplier)
-	if err != nil {
-		return nil, &deepSeekToolBillingError{err}
-	}
-	if reservation != nil {
-		defer reservation.HandlerDone()
-		ctx = service.WithInflightReservation(ctx, reservation)
-		c.Request = c.Request.WithContext(ctx)
-	}
+	var reservation *service.InflightReservation
+	reserved := false
 	excluded := make(map[int64]struct{})
 	retries := make(map[int64]int)
 	var retryWindows sameAccountRetryWindows
@@ -204,6 +199,38 @@ func (r *deepSeekToolRequest) perform(ctx context.Context, operation string, bod
 			return nil, slotErr
 		}
 		account := selection.Account
+		cfg, cfgErr := account.WebToolConfig()
+		if cfgErr != nil || cfg.Enabled {
+			if release != nil {
+				release()
+			}
+			if cfgErr != nil {
+				return nil, &deepSeekToolHTTPError{http.StatusServiceUnavailable, "Invalid web tool delegation settings"}
+			}
+			reservation.HandlerDone()
+			if r.model != "" {
+				// The Alpha adapter forwards extensions, including recent conversation input.
+				body, _ = sjson.DeleteBytes(body, "input")
+			}
+			exec := webExecution{handler: h, key: r.apiKey, subscription: r.subscription, primary: account, cfg: cfg,
+				subject: r.subject, parent: uuid.NewString(), inbound: r.inboundEndpoint}
+			return exec.standalone(ctx, operation, body)
+		}
+		if !reserved {
+			reservation, err = h.billingCacheService.ReserveFixedCharge(ctx, r.apiKey.User, r.apiKey, r.apiKey.Group, r.subscription, price/1000*r.multiplier)
+			if err != nil {
+				if release != nil {
+					release()
+				}
+				return nil, &deepSeekToolBillingError{err}
+			}
+			reserved = true
+			if reservation != nil {
+				defer reservation.HandlerDone()
+				ctx = service.WithInflightReservation(ctx, reservation)
+				c.Request = c.Request.WithContext(ctx)
+			}
+		}
 		result, err := func() (*service.DeepSeekToolResponse, error) {
 			if release != nil {
 				defer release()

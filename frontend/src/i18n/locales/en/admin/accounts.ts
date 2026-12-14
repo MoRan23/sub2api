@@ -1036,7 +1036,7 @@ export default {
       modelCount: '{count} models',
       webTools: {
         title: 'Delegate web searches',
-        hint: 'Handle built-in search and page reading tools only when the client declares them. The main model must support function calling.',
+        hint: 'Handle standalone Codex search, DeepSeek Search / Fetch, and built-in web tools declared by the client. Built-in tools require a main model that supports function calling.',
         group: 'Search group',
         currentGroup: 'Other accounts in the request group',
         provider: 'Search provider',

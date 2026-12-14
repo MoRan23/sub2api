@@ -9,9 +9,11 @@ import (
 
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/webdelegate"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
@@ -114,18 +116,8 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 		return
 	}
 
-	// 余额模式在途预留（与计费同口径估算；计费任务扣减余额缓存后才释放）。
-	inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, service.InflightEstimateRequest{Model: requestedModel, BodyBytes: len(body), MaxTokens: requestMaxOutputTokens(body), Kind: service.InflightEstimateToken, SearchCalls: 1})
-	if inflightErr != nil {
-		status, code, message, retryAfter := billingErrorDetails(inflightErr)
-		if retryAfter > 0 {
-			c.Header("Retry-After", strconv.Itoa(retryAfter))
-		}
-		h.errorResponse(c, status, code, message)
-		return
-	}
-	defer inflightDone()
-
+	// Reserve the source price only after selection confirms a native call.
+	var inflightDone func()
 	sessionHash := h.gatewayService.GenerateSessionHashForOpenAIOAuthIdentity(c, nil, searchID)
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
@@ -195,6 +187,44 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			return
 		}
 		service.SetOpsLatencyMs(c, service.OpsRoutingLatencyMsKey, time.Since(routingStart).Milliseconds())
+		account = selection.Account
+		cfg, cfgErr := account.WebToolConfig()
+		if cfgErr != nil || cfg.Enabled {
+			if accountRelease != nil {
+				accountRelease()
+			}
+			if cfgErr != nil {
+				h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Invalid web tool delegation settings")
+				return
+			}
+			if inflightDone != nil {
+				inflightDone()
+			}
+			exec := webExecution{handler: h, key: apiKey, subscription: subscription, primary: account, cfg: cfg,
+				subject: subject, parent: uuid.NewString(), inbound: GetInboundEndpoint(c)}
+			response, err := exec.standalone(c.Request.Context(), webdelegate.Alpha, body)
+			if err != nil {
+				h.writeDeepSeekToolError(c, err)
+				return
+			}
+			c.Data(response.StatusCode, "application/json", response.Body)
+			return
+		}
+		if inflightDone == nil {
+			inflightDone, err = reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, service.InflightEstimateRequest{Model: requestedModel, BodyBytes: len(body), MaxTokens: requestMaxOutputTokens(body), Kind: service.InflightEstimateToken, SearchCalls: 1})
+			if err != nil {
+				if accountRelease != nil {
+					accountRelease()
+				}
+				status, code, message, retryAfter := billingErrorDetails(err)
+				if retryAfter > 0 {
+					c.Header("Retry-After", strconv.Itoa(retryAfter))
+				}
+				h.errorResponse(c, status, code, message)
+				return
+			}
+			defer inflightDone()
+		}
 		writerSizeBeforeForward := c.Writer.Size()
 		forwardStart := time.Now()
 		var result *service.OpenAIForwardResult

@@ -26,19 +26,23 @@ type Query struct {
 	ContextSize string
 	CacheOnly   bool
 	MaxTokens   int
+	standalone  *standaloneRequest
 }
 
 func BuildQuery(tool Tool, call Call) (Query, error) {
-	settings := gjson.ParseBytes(tool.Options)
-	access := settings.Get("external_web_access")
-	q := Query{Operation: tool.Operation, CacheOnly: access.Type == gjson.False || access.Str == "cached" || access.Str == "indexed",
-		ContextSize: settings.Get("search_context_size").Str,
-		MaxTokens:   int(settings.Get("max_content_tokens").Int())}
 	field := "query"
-	if q.Operation == Fetch {
+	if tool.Operation == Fetch {
 		field = "url"
 	}
-	q.Value = strings.TrimSpace(gjson.GetBytes(call.Args, field).Str)
+	return buildQuery(tool.Operation, gjson.ParseBytes(tool.Options), gjson.GetBytes(call.Args, field).Str)
+}
+
+func buildQuery(operation string, settings gjson.Result, value string) (Query, error) {
+	access := settings.Get("external_web_access")
+	q := Query{Operation: operation, Value: strings.TrimSpace(value),
+		CacheOnly:   access.Type == gjson.False || access.Str == "cached" || access.Str == "indexed",
+		ContextSize: settings.Get("search_context_size").Str,
+		MaxTokens:   int(settings.Get("max_content_tokens").Int())}
 	if q.Value == "" {
 		return q, errors.New("empty web tool argument")
 	}
@@ -101,6 +105,17 @@ func (q Query) acceptURL(rawURL string) bool {
 }
 
 func (q Query) Supports(mode string) bool {
+	if q.IsNative(mode) {
+		return true
+	}
+	// The Alpha adapter resolves opaque open/find/click references in the
+	// caller's own session before constructing an actual DeepSeek fetch.
+	if q.IsNative(Alpha) && mode == Direct {
+		return !q.CacheOnly
+	}
+	if q.standalone != nil && q.standalone.nativeOnly {
+		return false
+	}
 	if q.CacheOnly && (mode != Hosted || q.Operation == Fetch) {
 		return false
 	}
@@ -116,6 +131,12 @@ func (q Query) Supports(mode string) bool {
 }
 
 func (q Query) Payload(mode, model, id string) []byte {
+	if q.IsNative(mode) {
+		if mode == Alpha && model != "" {
+			return set(q.standalone.body, "model", encoded(model))
+		}
+		return q.standalone.body
+	}
 	options := make(map[string]json.RawMessage)
 	if len(q.Location) > 0 {
 		options["user_location"] = q.Location
@@ -163,6 +184,11 @@ func (q Query) Payload(mode, model, id string) []byte {
 		options["external_web_access"] = json.RawMessage("false")
 	}
 	instruction := "Search the web for this query. Return concise factual findings with direct source URLs."
+	maxOutput := 0
+	if q.IsNative(Alpha) {
+		instruction = "Execute the supplied web search commands. Respect each query's domains and recency. Return concise findings with direct source URLs."
+		maxOutput = q.MaxTokens
+	}
 	if q.Operation == Fetch {
 		instruction = "Open only the exact URL provided. Return the page content with its source. Do not substitute search results."
 	}
@@ -175,7 +201,8 @@ func (q Query) Payload(mode, model, id string) []byte {
 		Tools        []map[string]json.RawMessage `json:"tools"`
 		ToolChoice   map[string]string            `json:"tool_choice"`
 		Include      []string                     `json:"include"`
-	}{model, true, false, instruction, []map[string]string{{"role": "user", "content": q.Value}}, []map[string]json.RawMessage{options}, map[string]string{"type": "web_search"}, []string{"web_search_call.action.sources"}})
+		MaxOutput    int                          `json:"max_output_tokens,omitempty"`
+	}{model, true, false, instruction, []map[string]string{{"role": "user", "content": q.Value}}, []map[string]json.RawMessage{options}, map[string]string{"type": "web_search"}, []string{"web_search_call.action.sources"}, maxOutput})
 }
 
 func textLimit(v string, maxBytes int) string {
