@@ -21,11 +21,19 @@ type KeywordWhitelistIdentity struct {
 }
 
 type KeywordWhitelistIdentityRequest struct {
-	Keys []KeywordWhitelistKey `json:"keys"`
+	Keys    []KeywordWhitelistKey `json:"keys"`
+	UserIDs []int64               `json:"user_ids"`
+}
+
+type WhitelistUser struct {
+	ID      int64  `json:"id"`
+	Email   string `json:"email"`
+	Deleted bool   `json:"deleted"`
 }
 
 type KeywordWhitelistIdentityResponse struct {
 	Items []KeywordWhitelistIdentity `json:"items"`
+	Users []WhitelistUser            `json:"users,omitempty"`
 }
 
 func (h *PromptAdminHandler) ResolveKeywordWhitelistIdentities(c *gin.Context) {
@@ -38,12 +46,51 @@ func (h *PromptAdminHandler) ResolveKeywordWhitelistIdentities(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	items, err := h.service.ResolveKeywordWhitelistIdentities(c.Request.Context(), request.Keys)
-	if err != nil {
+	if err := validateNoBanUserIDs(request.UserIDs); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, KeywordWhitelistIdentityResponse{Items: items})
+	result := KeywordWhitelistIdentityResponse{Items: []KeywordWhitelistIdentity{}}
+	if len(request.Keys) > 0 {
+		items, err := h.service.ResolveKeywordWhitelistIdentities(c.Request.Context(), request.Keys)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		result.Items = items
+	}
+	if len(request.UserIDs) > 0 {
+		users, err := h.service.ResolveWhitelistUsers(c.Request.Context(), canonicalInt64s(request.UserIDs))
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		result.Users = users
+	}
+	response.Success(c, result)
+}
+
+func (s *PromptService) ResolveWhitelistUsers(ctx context.Context, ids []int64) ([]WhitelistUser, error) {
+	if s == nil || s.repo == nil || s.repo.db == nil {
+		return nil, infraerrors.ServiceUnavailable("prompt_audit_keyword_identities_unavailable", "不封号用户暂时无法加载")
+	}
+	rows, err := s.repo.db.QueryContext(ctx, `
+		SELECT wanted.id, COALESCE(u.email, ''), u.id IS NULL
+		FROM unnest($1::bigint[]) AS wanted(id)
+		LEFT JOIN users u ON u.id = wanted.id AND u.deleted_at IS NULL`, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	users := make([]WhitelistUser, 0, len(ids))
+	for rows.Next() {
+		var user WhitelistUser
+		if err := rows.Scan(&user.ID, &user.Email, &user.Deleted); err != nil {
+			return nil, err
+		}
+		users = append(users, user)
+	}
+	return users, rows.Err()
 }
 
 func (s *PromptService) ResolveKeywordWhitelistIdentities(ctx context.Context, keys []KeywordWhitelistKey) ([]KeywordWhitelistIdentity, error) {

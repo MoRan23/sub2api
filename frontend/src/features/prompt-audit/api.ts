@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client'
+import type { SimpleUser } from '@/api/admin/usage'
 import type { PaginatedResponse } from '@/types'
 import type {
   PromptAuditConfig,
@@ -21,6 +22,11 @@ import type {
 import { eventFilterPayload, eventQueryParams } from './viewModel'
 
 const basePath = '/admin/prompt-audit'
+
+export async function getNoBanUsers(userIds: number[]): Promise<SimpleUser[]> {
+  const { data } = await apiClient.post<{ users: SimpleUser[] }>(`${basePath}/keyword-whitelist-identities`, { user_ids: userIds })
+  return data.users.map(({ id, email, deleted }) => ({ id, email, deleted }))
+}
 
 export async function getKeywordWhitelistIdentities(keys: PromptKeywordWhitelistKey[]): Promise<PromptKeywordWhitelistIdentity[]> {
   const { data } = await apiClient.post<{ items: PromptKeywordWhitelistIdentity[] }>(`${basePath}/keyword-whitelist-identities`, {

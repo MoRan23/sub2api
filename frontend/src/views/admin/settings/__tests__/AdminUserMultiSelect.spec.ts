@@ -96,6 +96,45 @@ describe('AdminUserMultiSelect', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[[9]]])
   })
 
+  it('loads exempt users together, excludes unavailable choices and enforces the selection limit', async () => {
+    const saved = [
+      { id: 7, email: 'first@example.com', deleted: false },
+      { id: 8, email: '', deleted: true },
+    ]
+    const loadUsersByIds = vi.fn().mockResolvedValue(saved)
+    mockSearchUsers.mockResolvedValue([
+      saved[0],
+      { id: 9, email: 'removed@example.com', deleted: true },
+      { id: 10, email: 'next@example.com', deleted: false },
+    ])
+    const wrapper = mount(AdminUserMultiSelect, {
+      props: { modelValue: [7, 7, 8], loadUsersByIds, excludeDeleted: true, limit: 3 },
+      global: { stubs: { Icon: true } },
+    })
+    await flushPromises()
+    expect(loadUsersByIds).toHaveBeenCalledWith([7, 8])
+    expect(mockGetUserById).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('first@example.com')
+    expect(wrapper.text()).toContain('(deleted)')
+    const input = wrapper.get('input')
+    await input.setValue('example')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    const options = wrapper.findAll('button:not([aria-label])')
+    expect(options).toHaveLength(1)
+    expect(options[0]!.text()).toContain('next@example.com')
+    await options[0]!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[[7, 8, 10]]])
+    await wrapper.setProps({ modelValue: [7, 8, 10] })
+    expect(input.element.disabled).toBe(true)
+    expect(loadUsersByIds).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button[aria-label="Remove user"]')[1]!.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([[7, 10]])
+    await wrapper.setProps({ modelValue: [7, 10] })
+    expect(input.element.disabled).toBe(false)
+    wrapper.unmount()
+  })
+
   it('keeps an unresolved saved ID visible and removable', async () => {
     mockGetUserById.mockRejectedValue(new Error('not found'))
 

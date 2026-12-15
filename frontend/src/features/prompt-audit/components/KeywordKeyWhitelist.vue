@@ -68,13 +68,12 @@ import { useI18n } from 'vue-i18n'
 import { getKeywordWhitelistIdentities, listKeywordWhitelistKeys, listKeywordWhitelistUsers } from '../api'
 import type { PromptKeywordKeyOption, PromptKeywordUserOption, PromptKeywordWhitelistIdentity, PromptKeywordWhitelistKey } from '../types'
 
-const props = withDefaults(defineProps<{ modelValue: PromptKeywordWhitelistKey[]; scope?: 'global' | 'combination' | 'no-ban' }>(), { scope: 'global' })
+const props = withDefaults(defineProps<{ modelValue: PromptKeywordWhitelistKey[]; scope?: 'global' | 'combination' }>(), { scope: 'global' })
 const emit = defineEmits<{ (event: 'update:modelValue', value: PromptKeywordWhitelistKey[]): void }>()
 const { t } = useI18n()
 const headingKeys = computed(() => ({
   global: { title: 'admin.promptAudit.keywordWhitelist.title', description: 'admin.promptAudit.keywordWhitelist.description' },
   combination: { title: 'admin.promptAudit.combination.whitelistTitle', description: 'admin.promptAudit.combination.whitelistDescription' },
-  'no-ban': { title: 'admin.promptAudit.noBanWhitelist.title', description: 'admin.promptAudit.noBanWhitelist.description' },
 })[props.scope])
 const pageSize = 20
 const search = ref('')

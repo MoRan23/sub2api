@@ -3,6 +3,7 @@ package securityaudit
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"sort"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -10,6 +11,7 @@ import (
 )
 
 const MaxKeywordWhitelistKeys = 1000
+const MaxNoBanUsers = 1000
 
 // KeywordWhitelistKey exempts one authenticated key of one specific owner from
 // local keyword matching. It never exempts the owner's other keys or Guard.
@@ -95,15 +97,41 @@ func (cfg ActiveConfig) KeywordWhitelistsKey(userID, apiKeyID int64) bool {
 	return false
 }
 
-// NoBanWhitelistsKey suppresses automatic account suspension, not local matching.
-func (cfg ActiveConfig) NoBanWhitelistsKey(userID, apiKeyID int64) bool {
-	if userID <= 0 || apiKeyID <= 0 {
-		return false
+func validateNoBanUserIDs(ids []int64) error {
+	if len(ids) > MaxNoBanUsers {
+		return infraerrors.BadRequest("prompt_audit_too_many_no_ban_users", "最多可设置 1000 个不封号用户")
 	}
-	for _, value := range cfg.NoBanWhitelistKeys {
-		if value.UserID == userID && value.APIKeyID == apiKeyID {
-			return true
+	for _, id := range ids {
+		if id <= 0 {
+			return infraerrors.BadRequest("prompt_audit_invalid_no_ban_user", "不封号用户 ID 必须为正整数")
 		}
 	}
-	return false
+	return nil
+}
+
+// A previously selected user may have been deleted since the last save.
+// Only new entries need to exist for the rest of the settings to stay editable.
+func validateAddedNoBanUsers(ctx context.Context, tx *sql.Tx, current, next []int64) error {
+	var added []int64
+	for _, id := range next {
+		if _, found := slices.BinarySearch(current, id); !found {
+			added = append(added, id)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE id = ANY($1) AND deleted_at IS NULL`, pq.Array(added)).Scan(&count); err != nil {
+		return err
+	}
+	if count != len(added) {
+		return infraerrors.BadRequest("prompt_audit_invalid_no_ban_user", "所选不封号用户不存在或已删除")
+	}
+	return nil
+}
+
+func (cfg ActiveConfig) NoBanWhitelistsUser(userID int64) bool {
+	_, found := slices.BinarySearch(cfg.NoBanUserIDs, userID)
+	return userID > 0 && found
 }

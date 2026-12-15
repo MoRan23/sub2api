@@ -468,10 +468,11 @@ func TestPromptEnforcementNoBanWhitelistRecordsCountsAndWarning(t *testing.T) {
 	ctx := context.Background()
 	now := repo.clock.Now()
 	input := enforcementInput(userID, "no-ban-1", now)
-	input.Snapshot.APIKeyID = 1
-	input.Policy.NoBanWhitelisted = true
+	cfg := ActiveConfig{NoBanUserIDs: []int64{userID}}
+	input.Policy.NoBanWhitelisted = cfg.NoBanWhitelistsUser(userID)
 	input.Policy.BanThreshold = 2
 	for i := 1; i <= 3; i++ {
+		input.Snapshot.APIKeyID = int64(1 + i%2)
 		input.RequestKey = fmt.Sprintf("no-ban-%d", i)
 		input.Kind = "jailbreak"
 		if i == 2 {
@@ -511,12 +512,12 @@ func TestPromptEnforcementNoBanWhitelistRecordsCountsAndWarning(t *testing.T) {
 	require.Equal(t, 3, notice.HitCount)
 	require.Equal(t, 3, notice.ViolationCount)
 	require.NoError(t, repo.CompleteEnforcementNotification(ctx, notice.ID, notice.ClaimVersion, now.Add(5*time.Minute)))
-	input.RequestKey = "normal-key"
+	input.RequestKey = "after-user-removed"
 	input.Snapshot.APIKeyID = 2
 	normal, err := repo.RecordEnforcedBlocking(ctx, input)
 	require.NoError(t, err)
 	require.Equal(t, 4, normal.ViolationCount)
-	require.True(t, normal.AutoBanned, "a non-whitelisted key still follows the configured user-level threshold")
+	require.True(t, normal.AutoBanned, "after removal the next hit evaluates the entire rolling count")
 	require.True(t, normal.UserChanged)
 	require.Empty(t, normal.Reason)
 

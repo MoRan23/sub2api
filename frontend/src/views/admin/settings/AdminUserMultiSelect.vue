@@ -39,6 +39,8 @@
         type="text"
         autocomplete="off"
         class="input input-sm w-full pl-9"
+        :aria-label="t('admin.settings.adminUserMultiSelect.userSearchPlaceholder')"
+        :disabled="limitReached"
         :placeholder="t('admin.settings.adminUserMultiSelect.userSearchPlaceholder')"
         @input="debounceSearch"
         @focus="showDropdown = true"
@@ -46,7 +48,7 @@
     </div>
 
     <div
-      v-if="showDropdown && searchQuery.trim()"
+      v-if="showDropdown && searchQuery.trim() && !limitReached"
       class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-700"
     >
       <div v-if="searchLoading" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
@@ -86,6 +88,11 @@ import { adminAPI } from "@/api/admin";
 import type { SimpleUser } from "@/api/admin/usage";
 import Icon from "@/components/icons/Icon.vue";
 
+const props = defineProps<{
+  loadUsersByIds?: (ids: number[]) => Promise<SimpleUser[]>;
+  excludeDeleted?: boolean;
+  limit?: number;
+}>();
 const selectedUserIdsModel = defineModel<number[]>({ required: true });
 
 const { t } = useI18n();
@@ -102,10 +109,11 @@ const selectedUserIds = computed(() =>
   Array.from(new Set(selectedUserIdsModel.value.filter((id) => Number.isInteger(id) && id > 0))),
 );
 
+const limitReached = computed(() => props.limit !== undefined && selectedUserIds.value.length >= props.limit);
 const availableResults = computed(() => {
   const selected = new Set(selectedUserIds.value);
   return searchResults.value
-    .filter((user) => !selected.has(user.id))
+    .filter((user) => !selected.has(user.id) && !(props.excludeDeleted && user.deleted))
     .sort((a, b) => Number(a.deleted) - Number(b.deleted));
 });
 
@@ -125,16 +133,16 @@ function clearPendingSearch(): void {
 function debounceSearch(): void {
   clearPendingSearch();
   const query = searchQuery.value.trim();
+  searchResults.value = [];
   showDropdown.value = true;
   if (!query) {
-    searchResults.value = [];
     searchLoading.value = false;
     return;
   }
 
   const sequence = searchSequence;
+  searchLoading.value = true;
   searchTimer = setTimeout(async () => {
-    searchLoading.value = true;
     try {
       const results = await adminAPI.usage.searchUsers(query);
       if (sequence === searchSequence) {
@@ -166,12 +174,9 @@ function removeUser(userId: number): void {
   selectedUserIdsModel.value = selectedUserIds.value.filter((id) => id !== userId);
 }
 
-async function hydrateSelectedUsers(userIds: number[]): Promise<void> {
-  const missing = userIds.filter((id) => !selectedUsers.value[id]);
-  if (missing.length === 0) return;
-
-  const users = await Promise.all(
-    missing.map(async (id) => {
+async function loadUsersIndividually(ids: number[]): Promise<(SimpleUser | null)[]> {
+  return Promise.all(
+    ids.map(async (id) => {
       try {
         const user = await adminAPI.users.getById(id, true);
         return {
@@ -184,10 +189,18 @@ async function hydrateSelectedUsers(userIds: number[]): Promise<void> {
       }
     }),
   );
+}
 
+async function hydrateSelectedUsers(userIds: number[]): Promise<void> {
+  const missing = userIds.filter((id) => !selectedUsers.value[id]);
+  if (missing.length === 0) return;
+  const users = props.loadUsersByIds
+    ? await props.loadUsersByIds(missing).catch(() => [])
+    : await loadUsersIndividually(missing);
+  const selected = new Set(selectedUserIdsModel.value);
   const next = { ...selectedUsers.value };
   for (const user of users) {
-    if (user && selectedUserIdsModel.value.includes(user.id)) {
+    if (user && selected.has(user.id)) {
       next[user.id] = user;
     }
   }
@@ -202,9 +215,9 @@ function handleDocumentClick(event: MouseEvent): void {
 }
 
 watch(
-  selectedUserIds,
-  (userIds) => {
-    void hydrateSelectedUsers(userIds);
+  () => selectedUserIds.value.join(","),
+  () => {
+    void hydrateSelectedUsers(selectedUserIds.value);
   },
   { immediate: true },
 );

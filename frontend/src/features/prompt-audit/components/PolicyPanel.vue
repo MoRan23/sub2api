@@ -72,13 +72,19 @@
             class="mt-5 border-t border-gray-100 pt-5 dark:border-dark-800"
             @update:model-value="patch({ keyword_whitelist_keys: $event })"
           />
-          <KeywordKeyWhitelist
-            :model-value="draft.no_ban_whitelist_keys"
-            scope="no-ban"
-            data-test="no-ban-whitelist"
-            class="mt-5 border-t border-gray-100 pt-5 dark:border-dark-800"
-            @update:model-value="patch({ no_ban_whitelist_keys: $event })"
-          />
+          <div class="mt-5 border-t border-gray-100 pt-5 dark:border-dark-800" data-test="no-ban-whitelist">
+            <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.noBanWhitelist.title') }}</h3>
+            <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.noBanWhitelist.description') }}</p>
+            <AdminUserMultiSelect
+              class="mt-3"
+              :model-value="draft.no_ban_user_ids"
+              :load-users-by-ids="getNoBanUsers"
+              :limit="1000"
+              exclude-deleted
+              @update:model-value="patch({ no_ban_user_ids: $event })"
+            />
+            <p v-if="draft.no_ban_user_ids.length >= 1000" class="mt-2 text-xs text-amber-600">{{ t('admin.promptAudit.errors.prompt_audit_too_many_no_ban_users') }}</p>
+          </div>
         </fieldset>
 
         <CombinationPolicyList v-model="combinationPolicies" :templates="draft.combination_templates" />
@@ -129,6 +135,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AdminUserMultiSelect from '@/views/admin/settings/AdminUserMultiSelect.vue'
+import { getNoBanUsers } from '../api'
 import type { PromptAuditDraft, PromptAuditGroup } from '../types'
 import { cloneData, SCANNER_CATALOG } from '../viewModel'
 import { keywordRuleLengthError, normalizeKeywordRules } from '../keywordRules'

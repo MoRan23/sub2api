@@ -11,7 +11,7 @@ This document describes enforcement for keyword categories and combination rules
 | `warning_email_enabled` | `true` | Create warning-mail tasks for new jailbreak / combination hits |
 | `warning_email_window_minutes` | `5` | Fixed email aggregation window, 1–60 minutes |
 | `auto_ban_enabled` | `true` | Disable ordinary users when a new hit reaches the threshold |
-| `no_ban_whitelist_keys` | `[]` | Up to 1,000 exact user-plus-API-Key pairs exempt from automatic suspension; blocking, recording, counting, and configured warning emails continue |
+| `no_ban_user_ids` | `[]` | Up to 1,000 users exempt from automatic suspension across all current and future API keys |
 | `violation_window_hours` | `24` | Rolling counting window, 1–720 hours |
 | `ban_threshold` | `10` | Automatic-ban threshold, 1–10,000 hits |
 
@@ -42,16 +42,16 @@ Actual prompt-audit blocks (Guard, keywords, and topic-and-intent combinations) 
 
 Migration `313_reclassify_prompt_audit_blocks.sql` marks historical local HTTP 403 records identified by structured audit error codes as excluded and corrects their minute and hourly statistics, plus daily snapshots confirmed to include those hourly values. Original records remain available under All / Excluded. Classification does not match human-readable messages or repeatedly parse historical response bodies at query time. Incomplete historical snapshots retain their counts when the adjustment cannot be verified.
 
-## No-ban whitelist
+## Users exempt from automatic suspension
 
-Under **No-ban whitelist Keys**, search for a user and select a specific API Key owned by that user. This list is separate from the existing local-rule bypass whitelist: the original list still skips local matching, while the new list retains jailbreak and combination blocking and prevents the selected Key's hit from automatically disabling the user.
+In Prompt Audit settings, search for users under **Users exempt from automatic suspension** and save. The exemption covers every existing and future API key for each selected user. You can add users before they create a key.
 
-- Matching requires both the user and Key. Other Keys owned by the same user retain normal enforcement.
-- Hits still contribute to the user's violation count. A whitelisted Key cannot trigger suspension even above the threshold; a later hit from a non-whitelisted Key still evaluates the user's complete rolling count.
-- Warning emails retain the existing `warning_email_enabled` switch and fixed aggregation window. Ordinary keyword and external Guard notification behavior is unchanged.
-- Enforcement history stores `no_ban_whitelist` as the reason, displayed as **No-ban whitelist**. Existing matching exemptions take precedence; requests without a local rule hit do not generate violation emails.
-- Saving validates ownership and excludes deleted Keys. Omitting `no_ban_whitelist_keys` preserves it; `[]` clears it. It uses the existing settings JSON without a new database migration.
-- Saving this list does not reactivate disabled users or erase counts. Use the existing unban action when needed.
+- Global and per-combination blocking exemptions still match the user and key together and take precedence.
+- Jailbreak and combination hits are still blocked, recorded, and counted. Prompt Audit will not automatically suspend a listed user who reaches the threshold. The event reason remains `no_ban_whitelist`.
+- Warning emails retain the `warning_email_enabled` switch and fixed aggregation window. Ordinary keyword and external Guard notifications are unchanged.
+- Adding a user preserves their current account status and violation counts. After removal, the next hit evaluates the full count in the applicable rolling window.
+
+On upgrade, the server extracts unique user IDs from the legacy `no_ban_whitelist_keys` entries. An existing `no_ban_user_ids` field takes precedence, including an empty list. Saving writes only the new field and verifies that newly added users exist and have not been deleted. Omit the field or send `null` to keep the list. Send `[]` to clear it. No database migration is required.
 
 ### Validation (2026-12-01)
 

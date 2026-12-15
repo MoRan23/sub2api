@@ -5,8 +5,8 @@ export default {
     configVersion: '配置版本 v{version}',
     tabs: { config: '配置', events: '事件' },
     noBanWhitelist: {
-      title: '不封号白名单 Key',
-      description: '所选用户与 Key 命中破甲或组合规则时，仍拦截、记录和计数，并按邮件设置通知，但不自动封号。其他 Key 照常处罚；免拦截白名单优先生效。',
+      title: '不封号用户',
+      description: '提示词审计不会自动封禁所选用户。所有现有和新建的 API Key 命中破甲或组合规则时，仍拦截、记录、计数并按设置发送邮件。免拦截白名单优先生效。',
     },
     keywordWhitelist: {
       title: '本地拦截规则全局白名单 Key',
@@ -101,7 +101,7 @@ export default {
     },
     enforcement: {
       countSummary: '当时 {count} / {threshold} 次 · {hours} 小时内',
-      reasons: { no_ban_whitelist: '命中不封号白名单', cycle_reset: '已开启新的统计周期', already_active: '用户已处于正常状态' },
+      reasons: { no_ban_whitelist: '已免自动封号', cycle_reset: '已开启新的统计周期', already_active: '用户已处于正常状态' },
       title: '警告与自动封禁', description: '破甲及组合拦截按用户累计，其他关键字不计入。默认开启警告邮件，邮件窗口为 5 分钟；默认开启自动封禁，24 小时内累计 10 次后封禁。',
       warningEmailEnabled: '发送警告邮件', warningEmailWindowMinutes: '警告邮件窗口（分钟）', autoBanEnabled: '自动停用用户', violationWindowHours: '违规统计窗口（小时）', banThreshold: '自动封禁次数阈值',
       eventTitle: '处置信息', snapshotHint: '次数、窗口及封禁结果记录于本次事件发生时；用户状态及快捷解封权限反映当前状态。',
@@ -161,6 +161,8 @@ export default {
       prompt_audit_cbrn_empty_match: 'CBRN 规则不能匹配空字符串，规范化后也不能为空。',
       prompt_audit_invalid_keyword_whitelist_key: '白名单 Key 无效：请选择所选用户实际拥有且未删除的 API Key。',
       prompt_audit_too_many_keyword_whitelist_keys: '每份白名单最多配置 1000 个 Key。',
+      prompt_audit_invalid_no_ban_user: '请选择未删除的有效用户。',
+      prompt_audit_too_many_no_ban_users: '最多可设置 1000 个不封号用户。',
       loadConfig: '无法加载提示词审计配置。', loadRuntime: '无法加载提示词审计运行态。', loadGroups: '无法加载分组列表。', loadEvents: '无法加载审计事件。', loadDetail: '无法加载事件详情。', saveConfig: '配置保存失败。', probe: '节点探测失败。', delete: '事件删除失败。', previewDelete: '无法生成删除预览，请检查时间范围。', deleteConfirmation: '删除确认无效或已过期，请重新预览。',
       prompt_audit_config_conflict: '配置已被其他管理员更新。请重新加载服务端配置，再决定如何合并本地草稿。',
       prompt_audit_encryption_key_required: '未配置固定加密密钥，审计节点 API Key 将在服务重启后失效。请先设置 TOTP_ENCRYPTION_KEY 环境变量并重启服务。',

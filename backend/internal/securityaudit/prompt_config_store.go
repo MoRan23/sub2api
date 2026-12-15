@@ -339,8 +339,10 @@ func (m *ConfigManager) Save(ctx context.Context, req UpdateConfigRequest, actor
 	if req.KeywordWhitelistKeys != nil {
 		changedWhitelistKeys = append(changedWhitelistKeys, next.KeywordWhitelistKeys...)
 	}
-	if req.NoBanWhitelistKeys != nil {
-		changedWhitelistKeys = append(changedWhitelistKeys, next.NoBanWhitelistKeys...)
+	if req.NoBanUserIDs != nil {
+		if err := validateAddedNoBanUsers(ctx, tx, current.NoBanUserIDs, next.NoBanUserIDs); err != nil {
+			return PublicConfig{}, err
+		}
 	}
 	if req.CombinationPolicies != nil {
 		changedWhitelistKeys = append(changedWhitelistKeys, addedCombinationWhitelistKeys(current.CombinationPolicies, next.CombinationPolicies)...)
@@ -414,9 +416,9 @@ func (m *ConfigManager) buildNextStorage(current storageConfig, req UpdateConfig
 	if req.KeywordWhitelistKeys != nil {
 		keywordWhitelistKeys = append([]KeywordWhitelistKey{}, (*req.KeywordWhitelistKeys)...)
 	}
-	noBanWhitelistKeys := append([]KeywordWhitelistKey{}, current.NoBanWhitelistKeys...)
-	if req.NoBanWhitelistKeys != nil {
-		noBanWhitelistKeys = append([]KeywordWhitelistKey{}, (*req.NoBanWhitelistKeys)...)
+	noBanUserIDs := current.NoBanUserIDs
+	if req.NoBanUserIDs != nil {
+		noBanUserIDs = *req.NoBanUserIDs
 	}
 	keywordGroupIDs := append([]int64(nil), current.KeywordGroupIDs...)
 	if req.KeywordAllGroups != nil {
@@ -466,7 +468,7 @@ func (m *ConfigManager) buildNextStorage(current storageConfig, req UpdateConfig
 		JailbreakKeywords: jailbreakKeywords, OtherKeywords: otherKeywords,
 		KeywordAllGroups: keywordAllGroups, KeywordGroupIDs: keywordGroupIDs,
 		KeywordWhitelistKeys: keywordWhitelistKeys,
-		NoBanWhitelistKeys:   noBanWhitelistKeys,
+		NoBanUserIDs:         noBanUserIDs,
 		CombinationPolicies:  combinationPolicies,
 		Strategy:             strings.TrimSpace(req.Strategy), WorkerCount: req.WorkerCount,
 		QueueCapacity: req.QueueCapacity, Scanners: append([]string(nil), req.Scanners...),
@@ -653,7 +655,7 @@ func cloneStorageConfig(cfg storageConfig) storageConfig {
 	cfg.CBRNTopicRules = append([]string{}, cfg.CBRNTopicRules...)
 	cfg.CBRNIntentRules = append([]string{}, cfg.CBRNIntentRules...)
 	cfg.KeywordWhitelistKeys = append([]KeywordWhitelistKey{}, cfg.KeywordWhitelistKeys...)
-	cfg.NoBanWhitelistKeys = append([]KeywordWhitelistKey{}, cfg.NoBanWhitelistKeys...)
+	cfg.NoBanUserIDs = slices.Clone(cfg.NoBanUserIDs)
 	cfg.Scanners = append([]string(nil), cfg.Scanners...)
 	cfg.GroupIDs = append([]int64(nil), cfg.GroupIDs...)
 	cfg.KeywordGroupIDs = append([]int64(nil), cfg.KeywordGroupIDs...)
@@ -669,7 +671,7 @@ func cloneActiveConfig(cfg ActiveConfig) ActiveConfig {
 	cfg.CBRNTopicRules = append([]string{}, cfg.CBRNTopicRules...)
 	cfg.CBRNIntentRules = append([]string{}, cfg.CBRNIntentRules...)
 	cfg.KeywordWhitelistKeys = append([]KeywordWhitelistKey{}, cfg.KeywordWhitelistKeys...)
-	cfg.NoBanWhitelistKeys = append([]KeywordWhitelistKey{}, cfg.NoBanWhitelistKeys...)
+	cfg.NoBanUserIDs = slices.Clone(cfg.NoBanUserIDs)
 	cfg.Scanners = append([]string(nil), cfg.Scanners...)
 	cfg.GroupIDs = append([]int64(nil), cfg.GroupIDs...)
 	cfg.KeywordGroupIDs = append([]int64(nil), cfg.KeywordGroupIDs...)

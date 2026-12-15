@@ -4,10 +4,18 @@ import { emptyEventFilters } from '../viewModel'
 const client = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', () => ({ apiClient: client }))
 
-import promptAuditAPI, { getKeywordWhitelistIdentities, listKeywordWhitelistKeys, listKeywordWhitelistUsers } from '../api'
+import promptAuditAPI, { getKeywordWhitelistIdentities, getNoBanUsers, listKeywordWhitelistKeys, listKeywordWhitelistUsers } from '../api'
 
 describe('Prompt Audit API', () => {
   beforeEach(() => Object.values(client).forEach((mock) => mock.mockReset()))
+
+  it('resolves exempt users in one request without looking up keys', async () => {
+    const users = [{ id: 7, email: 'first@example.test', deleted: false }, { id: 8, email: '', deleted: true }]
+    client.post.mockResolvedValue({ data: { users: users.map(user => ({ ...user, notes: 'private' })) } })
+    expect(await getNoBanUsers([7, 8])).toEqual(users)
+    expect(client.post).toHaveBeenCalledWith('/admin/prompt-audit/keyword-whitelist-identities', { user_ids: [7, 8] })
+    expect(client.get).not.toHaveBeenCalled()
+  })
 
   it('loads paginated user-owned keys and discards secret fields', async () => {
     client.get.mockResolvedValue({ data: { items: [{ id: 8, email: 'owner@example.test', username: 'Owner', notes: 'private' }], total: 21, page: 2, page_size: 20, pages: 2 } })

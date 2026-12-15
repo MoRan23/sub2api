@@ -21,6 +21,7 @@ import (
 type fakePromptAdminService struct {
 	config       PublicConfig
 	identities   func(context.Context, []KeywordWhitelistKey) ([]KeywordWhitelistIdentity, error)
+	users        func(context.Context, []int64) ([]WhitelistUser, error)
 	save         func(context.Context, UpdateConfigRequest, int64) (PublicConfig, error)
 	probe        func(context.Context, ProbeRequest) ProbeResult
 	runtime      RuntimeSnapshot
@@ -35,6 +36,13 @@ type fakePromptAdminService struct {
 
 func (s *fakePromptAdminService) GetConfig() (PublicConfig, error) {
 	return s.config, nil
+}
+
+func (s *fakePromptAdminService) ResolveWhitelistUsers(ctx context.Context, ids []int64) ([]WhitelistUser, error) {
+	if s.users == nil {
+		return nil, errors.New("unexpected ResolveWhitelistUsers call")
+	}
+	return s.users(ctx, ids)
 }
 
 func (s *fakePromptAdminService) UnbanUser(ctx context.Context, userID int64) (*EnforcementOutcome, error) {

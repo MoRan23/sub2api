@@ -15,63 +15,75 @@ func TestNoBanWhitelistConfigRoundTripAndPartialUpdate(t *testing.T) {
 	manager := &ConfigManager{encryptor: prefixEncryptor{}}
 	current, err := ParseStorageConfig(`{}`)
 	require.NoError(t, err)
-	require.Empty(t, current.NoBanWhitelistKeys)
+	require.Empty(t, current.NoBanUserIDs)
 	request := UpdateConfigRequest{Strategy: "priority", WorkerCount: 1, QueueCapacity: 10, Scanners: []string{"pii"}, AllGroups: true}
-	pairs := []KeywordWhitelistKey{{UserID: 2, APIKeyID: 22}, {UserID: 1, APIKeyID: 11}, {UserID: 1, APIKeyID: 11}}
-	request.NoBanWhitelistKeys = &pairs
+	ids := []int64{2, 1, 1}
+	request.NoBanUserIDs = &ids
 	next, err := manager.buildNextStorage(current, request, 1)
 	require.NoError(t, err)
-	want := []KeywordWhitelistKey{{UserID: 1, APIKeyID: 11}, {UserID: 2, APIKeyID: 22}}
-	require.Equal(t, want, next.NoBanWhitelistKeys)
+	want := []int64{1, 2}
+	require.Equal(t, want, next.NoBanUserIDs)
 	raw, err := json.Marshal(next)
 	require.NoError(t, err)
 	stored, err := ParseStorageConfig(string(raw))
 	require.NoError(t, err)
-	require.Equal(t, want, stored.NoBanWhitelistKeys)
-	require.Contains(t, changeSummary(stored), `"no_ban_whitelist_key_count":2`)
+	require.Equal(t, want, stored.NoBanUserIDs)
+	require.Contains(t, changeSummary(stored), `"no_ban_user_count":2`)
 	active, err := ActiveFromStorage(stored, true, prefixEncryptor{})
 	require.NoError(t, err)
 	public := PublicFromStorage(stored, true, nil)
-	public.NoBanWhitelistKeys[0].UserID = 999
+	public.NoBanUserIDs[0] = 999
 	clone := cloneActiveConfig(active)
-	clone.NoBanWhitelistKeys[0].APIKeyID = 999
+	clone.NoBanUserIDs[0] = 999
 	storageClone := cloneStorageConfig(stored)
-	storageClone.NoBanWhitelistKeys[0].UserID = 999
-	require.Equal(t, want, stored.NoBanWhitelistKeys)
-	require.Equal(t, want, active.NoBanWhitelistKeys)
-	for _, payload := range []string{`{}`, `{"no_ban_whitelist_keys":null}`} {
-		request.NoBanWhitelistKeys = nil
+	storageClone.NoBanUserIDs[0] = 999
+	require.Equal(t, want, stored.NoBanUserIDs)
+	require.Equal(t, want, active.NoBanUserIDs)
+	for _, payload := range []string{`{}`, `{"no_ban_user_ids":null}`} {
+		request.NoBanUserIDs = nil
 		require.NoError(t, json.Unmarshal([]byte(payload), &request))
 		preserved, err := manager.buildNextStorage(stored, request, 1)
 		require.NoError(t, err)
-		require.Equal(t, want, preserved.NoBanWhitelistKeys)
+		require.Equal(t, want, preserved.NoBanUserIDs)
 	}
-	require.NoError(t, json.Unmarshal([]byte(`{"no_ban_whitelist_keys":[]}`), &request))
+	require.NoError(t, json.Unmarshal([]byte(`{"no_ban_user_ids":[]}`), &request))
 	cleared, err := manager.buildNextStorage(stored, request, 1)
 	require.NoError(t, err)
-	require.Empty(t, cleared.NoBanWhitelistKeys)
+	require.Empty(t, cleared.NoBanUserIDs)
 	publicJSON, err := json.Marshal(PublicFromStorage(cleared, true, nil))
 	require.NoError(t, err)
-	require.Contains(t, string(publicJSON), `"no_ban_whitelist_keys":[]`)
+	require.Contains(t, string(publicJSON), `"no_ban_user_ids":[]`)
+	require.NotContains(t, string(publicJSON), "no_ban_whitelist_keys")
 }
 
-func TestNoBanWhitelistRejectsInvalidIDsAndTooManyKeys(t *testing.T) {
-	for _, pairs := range [][]KeywordWhitelistKey{
-		{{UserID: 0, APIKeyID: 1}}, {{UserID: 1, APIKeyID: 0}},
-		{{UserID: -1, APIKeyID: 1}}, {{UserID: 1, APIKeyID: -1}},
-	} {
-		err := validateUpdateConfigRequest(UpdateConfigRequest{NoBanWhitelistKeys: &pairs})
-		require.Equal(t, "prompt_audit_invalid_keyword_whitelist_key", infraerrors.Reason(err))
+func TestNoBanWhitelistMigratesOnlyWhenUserListAbsent(t *testing.T) {
+	const legacy = `"no_ban_whitelist_keys":[{"user_id":42,"api_key_id":11},{"user_id":42,"api_key_id":12},{"user_id":9,"api_key_id":2}]`
+	cfg, err := ParseStorageConfig(`{` + legacy + `}`)
+	require.NoError(t, err)
+	require.Equal(t, []int64{9, 42}, cfg.NoBanUserIDs)
+	for _, list := range []string{`[]`, `null`} {
+		cfg, err = ParseStorageConfig(`{` + legacy + `,"no_ban_user_ids":` + list + `}`)
+		require.NoError(t, err)
+		require.Empty(t, cfg.NoBanUserIDs)
+	}
+	_, err = ParseStorageConfig(`{"no_ban_whitelist_keys":[{"user_id":42,"api_key_id":0}]}`)
+	require.Error(t, err)
+}
+
+func TestNoBanWhitelistRejectsInvalidIDsAndTooManyUsers(t *testing.T) {
+	for _, ids := range [][]int64{{0}, {-1}, {1, 0}} {
+		err := validateUpdateConfigRequest(UpdateConfigRequest{NoBanUserIDs: &ids})
+		require.Equal(t, "prompt_audit_invalid_no_ban_user", infraerrors.Reason(err))
 		cfg := DefaultStorageConfig()
-		cfg.NoBanWhitelistKeys = pairs
+		cfg.NoBanUserIDs = ids
 		raw, err := json.Marshal(cfg)
 		require.NoError(t, err)
 		_, err = ParseStorageConfig(string(raw))
 		require.Error(t, err)
 	}
-	tooMany := make([]KeywordWhitelistKey, MaxKeywordWhitelistKeys+1)
-	require.Equal(t, "prompt_audit_too_many_keyword_whitelist_keys", infraerrors.Reason(validateUpdateConfigRequest(UpdateConfigRequest{NoBanWhitelistKeys: &tooMany})))
-	for _, raw := range []string{`{"no_ban_whitelist_keys":[{"user_id":"1","api_key_id":2}]}`, `{"no_ban_whitelist_keys":[{"user_id":1,"api_key_id":1.5}]}`} {
+	tooMany := make([]int64, MaxNoBanUsers+1)
+	require.Equal(t, "prompt_audit_too_many_no_ban_users", infraerrors.Reason(validateUpdateConfigRequest(UpdateConfigRequest{NoBanUserIDs: &tooMany})))
+	for _, raw := range []string{`{"no_ban_user_ids":["1"]}`, `{"no_ban_user_ids":[1.5]}`} {
 		var req UpdateConfigRequest
 		require.Error(t, json.Unmarshal([]byte(raw), &req))
 	}
@@ -83,16 +95,16 @@ func TestNoBanWhitelistStillBlocksAndPreservesEnforcement(t *testing.T) {
 		user, key   int64
 		whitelisted bool
 	}{
-		{"exact pair", 42, 11, true},
-		{"same user other key", 42, 12, false},
+		{"listed user", 42, 11, true},
+		{"same user new key", 42, 12, true},
 		{"different owner", 43, 11, false},
 		{"no user", 0, 11, false},
-		{"no key", 42, 0, false},
+		{"no key", 42, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, text := range []string{"jailbreak-secret", "orchid prune"} {
 				cfg := enforcementServiceConfig(t)
-				cfg.NoBanWhitelistKeys = []KeywordWhitelistKey{{UserID: 42, APIKeyID: 11}}
+				cfg.NoBanUserIDs = []int64{42}
 				probe := &enforcementStoreProbe{outcome: &EnforcementOutcome{Recorded: true, Counted: true, ViolationCount: 12, WindowHours: 24}}
 				svc := &PromptService{config: &fakeConfigStore{cfg: cfg, active: true}}
 				svc.SetEnforcementDependencies(probe, nil)
@@ -119,7 +131,7 @@ func TestNoBanWhitelistStillBlocksAndPreservesEnforcement(t *testing.T) {
 
 func TestNoBanWhitelistRespectsEmailSettingAndBypassPrecedence(t *testing.T) {
 	cfg := enforcementServiceConfig(t)
-	cfg.NoBanWhitelistKeys = []KeywordWhitelistKey{{UserID: 42, APIKeyID: 11}}
+	cfg.NoBanUserIDs = []int64{42}
 	cfg.WarningEmailEnabled = false
 	probe := &enforcementStoreProbe{}
 	config := &fakeConfigStore{cfg: cfg, active: true}
@@ -132,7 +144,7 @@ func TestNoBanWhitelistRespectsEmailSettingAndBypassPrecedence(t *testing.T) {
 	require.Len(t, probe.inputs, 1)
 	require.False(t, probe.inputs[0].Policy.EmailOnHit)
 	require.True(t, probe.inputs[0].Policy.NoBanWhitelisted)
-	config.cfg.KeywordWhitelistKeys = cfg.NoBanWhitelistKeys
+	config.cfg.KeywordWhitelistKeys = []KeywordWhitelistKey{{UserID: 42, APIKeyID: 11}}
 	decision, err = svc.CheckKeyword(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, DecisionAllow, decision.Kind)
@@ -141,7 +153,7 @@ func TestNoBanWhitelistRespectsEmailSettingAndBypassPrecedence(t *testing.T) {
 
 func TestNoBanWhitelistRecordFailureKeepsExistingClientMessage(t *testing.T) {
 	cfg := enforcementServiceConfig(t)
-	cfg.NoBanWhitelistKeys = []KeywordWhitelistKey{{UserID: 42, APIKeyID: 11}}
+	cfg.NoBanUserIDs = []int64{42}
 	probe := &enforcementStoreProbe{err: errors.New("database unavailable")}
 	svc := &PromptService{config: &fakeConfigStore{cfg: cfg, active: true}}
 	svc.SetEnforcementDependencies(probe, nil)
