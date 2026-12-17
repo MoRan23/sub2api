@@ -188,8 +188,9 @@ func TestOpenAIGatewayService_ResponsesUnknownModelDoesNotFallbackToGPT54(t *tes
 	require.Nil(t, result)
 	require.NotNil(t, upstream.lastReq)
 	require.Equal(t, "https://chatgpt.com/backend-api/codex/responses", upstream.lastReq.URL.String())
-	require.Equal(t, "gpt6", gjson.GetBytes(upstream.lastBody, "model").String())
-	require.NotEqual(t, "gpt-5.4", gjson.GetBytes(upstream.lastBody, "model").String())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, "gpt6", gjson.GetBytes(sentBody, "model").String())
+	require.NotEqual(t, "gpt-5.4", gjson.GetBytes(sentBody, "model").String())
 	var failoverErr *UpstreamFailoverError
 	require.ErrorAs(t, err, &failoverErr)
 	require.Equal(t, http.StatusBadRequest, failoverErr.StatusCode)
@@ -228,11 +229,12 @@ func TestOpenAIGatewayService_OAuthResponsesPromotesSystemMessageWithoutDuplicat
 
 	require.Error(t, err)
 	require.Nil(t, result)
-	require.NotEmpty(t, upstream.lastBody)
-	require.Equal(t, systemPrompt+"\n\n"+existingInstructions, gjson.GetBytes(upstream.lastBody, "instructions").String())
-	require.Equal(t, int64(1), gjson.GetBytes(upstream.lastBody, "input.#").Int())
-	require.Equal(t, "user", gjson.GetBytes(upstream.lastBody, "input.0.role").String())
-	require.Equal(t, 1, strings.Count(string(upstream.lastBody), systemPrompt))
+	sentBody := upstream.decodedBody(t, 0)
+	require.NotEmpty(t, sentBody)
+	require.Equal(t, systemPrompt+"\n\n"+existingInstructions, gjson.GetBytes(sentBody, "instructions").String())
+	require.Equal(t, int64(1), gjson.GetBytes(sentBody, "input.#").Int())
+	require.Equal(t, "user", gjson.GetBytes(sentBody, "input.0.role").String())
+	require.Equal(t, 1, strings.Count(string(sentBody), systemPrompt))
 }
 
 func TestOpenAIGatewayService_NativeResponsesBodyModificationPreservesHTMLChars(t *testing.T) {
@@ -324,13 +326,14 @@ func TestOpenAIGatewayService_OAuthMessagesBridgePreservesCallerDeveloperInstruc
 	require.Error(t, err)
 	require.Nil(t, result)
 	require.NotNil(t, upstream.lastReq)
-	require.Equal(t, "", gjson.GetBytes(upstream.lastBody, "instructions").String())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, "", gjson.GetBytes(sentBody, "instructions").String())
 	identity := OpenAIOutboundSessionIdentity{
 		SessionID: upstream.lastReq.Header.Get("session-id"),
 		ThreadID:  upstream.lastReq.Header.Get("thread-id"),
 	}
 	require.NoError(t, ValidateOpenAIOutboundSessionIdentity(identity))
-	require.Equal(t, identity.SessionID, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").String())
+	require.Equal(t, identity.SessionID, gjson.GetBytes(sentBody, "prompt_cache_key").String())
 	require.Empty(t, upstream.lastReq.Header.Get("Session_Id"))
 	require.Empty(t, upstream.lastReq.Header.Get("Conversation_Id"))
 	require.Empty(t, upstream.lastReq.Header.Get("OpenAI-Beta"))
@@ -517,12 +520,13 @@ func TestOpenAIGatewayService_OAuthPassthrough_StreamKeepsToolNameAndBodyNormali
 	require.True(t, result.Stream)
 
 	// 1) 透传 OAuth 请求体与旧链路关键行为保持一致：store=false + stream=true。
-	require.Equal(t, false, gjson.GetBytes(upstream.lastBody, "store").Bool())
-	require.Equal(t, true, gjson.GetBytes(upstream.lastBody, "stream").Bool())
-	require.Equal(t, "local-test-instructions", strings.TrimSpace(gjson.GetBytes(upstream.lastBody, "instructions").String()))
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, false, gjson.GetBytes(sentBody, "store").Bool())
+	require.Equal(t, true, gjson.GetBytes(sentBody, "stream").Bool())
+	require.Equal(t, "local-test-instructions", strings.TrimSpace(gjson.GetBytes(sentBody, "instructions").String()))
 	// 其余关键字段保持原值。
-	require.Equal(t, "gpt-5.2", gjson.GetBytes(upstream.lastBody, "model").String())
-	require.Equal(t, "hi", gjson.GetBytes(upstream.lastBody, "input.0.text").String())
+	require.Equal(t, "gpt-5.2", gjson.GetBytes(sentBody, "model").String())
+	require.Equal(t, "hi", gjson.GetBytes(sentBody, "input.0.text").String())
 
 	// 2) only auth is replaced; inbound auth/cookie are not forwarded
 	require.Equal(t, "Bearer oauth-token", upstream.lastReq.Header.Get("Authorization"))
@@ -630,17 +634,18 @@ func TestOpenAIGatewayService_OAuthPassthrough_PreservesNamespaceRequest(t *test
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
-	require.Len(t, gjson.GetBytes(upstream.lastBody, "tools").Array(), 2)
-	require.Equal(t, "namespace", gjson.GetBytes(upstream.lastBody, "tools.1.type").String())
-	require.Equal(t, "collaboration", gjson.GetBytes(upstream.lastBody, "tools.1.name").String())
-	require.Equal(t, "spawn_agent", gjson.GetBytes(upstream.lastBody, "tools.1.tools.0.name").String())
-	require.Equal(t, "collaboration", gjson.GetBytes(upstream.lastBody, "tool_choice.namespace").String())
-	require.Equal(t, "spawn_agent", gjson.GetBytes(upstream.lastBody, "tool_choice.name").String())
-	require.Equal(t, "collaboration", gjson.GetBytes(upstream.lastBody, "input.0.namespace").String())
-	require.Equal(t, "spawn_agent", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "input.1.namespace").Exists())
-	require.Equal(t, "nested", gjson.GetBytes(upstream.lastBody, "input.1.content.0.namespace").String())
-	require.NotContains(t, string(upstream.lastBody), "collaboration__spawn_agent")
+	sentBody := upstream.decodedBody(t, 0)
+	require.Len(t, gjson.GetBytes(sentBody, "tools").Array(), 2)
+	require.Equal(t, "namespace", gjson.GetBytes(sentBody, "tools.1.type").String())
+	require.Equal(t, "collaboration", gjson.GetBytes(sentBody, "tools.1.name").String())
+	require.Equal(t, "spawn_agent", gjson.GetBytes(sentBody, "tools.1.tools.0.name").String())
+	require.Equal(t, "collaboration", gjson.GetBytes(sentBody, "tool_choice.namespace").String())
+	require.Equal(t, "spawn_agent", gjson.GetBytes(sentBody, "tool_choice.name").String())
+	require.Equal(t, "collaboration", gjson.GetBytes(sentBody, "input.0.namespace").String())
+	require.Equal(t, "spawn_agent", gjson.GetBytes(sentBody, "input.0.name").String())
+	require.False(t, gjson.GetBytes(sentBody, "input.1.namespace").Exists())
+	require.Equal(t, "nested", gjson.GetBytes(sentBody, "input.1.content.0.namespace").String())
+	require.NotContains(t, string(sentBody), "collaboration__spawn_agent")
 
 	// 未摊平即无需回程还原，上游事件原样下发。
 	downstream := rec.Body.String()
@@ -704,17 +709,18 @@ func TestOpenAIGatewayService_OAuthPassthrough_FlattenEnabledNamespaceRequestAnd
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
-	require.Len(t, gjson.GetBytes(upstream.lastBody, "tools").Array(), 2)
-	require.Equal(t, "plain", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
-	require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.1.type").String())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "tools.1.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "tools.1.tools").Exists())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "tool_choice.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "tool_choice.namespace").Exists())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "input.0.namespace").Exists())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "input.1.namespace").Exists())
-	require.Equal(t, "nested", gjson.GetBytes(upstream.lastBody, "input.1.content.0.namespace").String())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Len(t, gjson.GetBytes(sentBody, "tools").Array(), 2)
+	require.Equal(t, "plain", gjson.GetBytes(sentBody, "tools.0.name").String())
+	require.Equal(t, "function", gjson.GetBytes(sentBody, "tools.1.type").String())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(sentBody, "tools.1.name").String())
+	require.False(t, gjson.GetBytes(sentBody, "tools.1.tools").Exists())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(sentBody, "tool_choice.name").String())
+	require.False(t, gjson.GetBytes(sentBody, "tool_choice.namespace").Exists())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(sentBody, "input.0.name").String())
+	require.False(t, gjson.GetBytes(sentBody, "input.0.namespace").Exists())
+	require.False(t, gjson.GetBytes(sentBody, "input.1.namespace").Exists())
+	require.Equal(t, "nested", gjson.GetBytes(sentBody, "input.1.content.0.namespace").String())
 	require.Len(t, upstream.bodies, 1)
 
 	downstream := rec.Body.String()
@@ -761,10 +767,11 @@ func TestOpenAIGatewayService_NativeOAuth_FlattenEnabledNamespaceRequestAndStrea
 	result, err := svc.Forward(context.Background(), c, account, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.0.type").String())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "input.0.namespace").Exists())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, "function", gjson.GetBytes(sentBody, "tools.0.type").String())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(sentBody, "tools.0.name").String())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(sentBody, "input.0.name").String())
+	require.False(t, gjson.GetBytes(sentBody, "input.0.namespace").Exists())
 	require.NotContains(t, rec.Body.String(), "collaboration__spawn_agent")
 	require.Contains(t, rec.Body.String(), `"name":"spawn_agent"`)
 	require.Contains(t, rec.Body.String(), `"namespace":"collaboration"`)
@@ -1149,7 +1156,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_LocalResponsesCompactionCommitsAf
 	mode, ok := OpenAICodexCompactionModeForFinalizedPlan(plan)
 	require.True(t, ok)
 	require.Equal(t, CodexCompactionModeLocalResponses, mode)
-	metadata := gjson.GetBytes(upstream.lastBody, "client_metadata.x-codex-turn-metadata").String()
+	metadata := gjson.GetBytes(upstream.decodedBody(t, 0), "client_metadata.x-codex-turn-metadata").String()
 	require.Equal(t, CodexCompactionImplementationResponses, gjson.Get(metadata, "compaction.implementation").String())
 	require.NotEmpty(t, gjson.Get(metadata, "context_window_id").String())
 }
@@ -1949,12 +1956,13 @@ func TestOpenAIGatewayService_OAuthPassthrough_CodexMissingInstructionsGetsDefau
 			require.NoError(t, err)
 			require.NotNil(t, result)
 			require.NotNil(t, upstream.lastReq)
+			sentBody := upstream.decodedBody(t, 0)
 			if stream {
-				require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+				require.True(t, gjson.GetBytes(sentBody, "stream").Bool())
 			} else {
-				require.False(t, gjson.GetBytes(upstream.lastBody, "stream").Exists())
+				require.False(t, gjson.GetBytes(sentBody, "stream").Exists())
 			}
-			require.Equal(t, defaultCodexSynthInstructions("gpt-5.1-codex-max"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+			require.Equal(t, defaultCodexSynthInstructions("gpt-5.1-codex-max"), gjson.GetBytes(sentBody, "instructions").String())
 		})
 	}
 }
@@ -1992,8 +2000,9 @@ func TestOpenAIGatewayService_Forward_MissingInstructionsUsesMappedModelTemplate
 	result, err := svc.Forward(context.Background(), c, account, []byte(`{"model":"astra-public","stream":true,"store":true,"input":[{"type":"text","text":"hi"}]}`))
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, "gpt-6-astra", gjson.GetBytes(upstream.lastBody, "model").String())
-	require.Equal(t, defaultCodexSynthInstructions("gpt-6-astra"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, "gpt-6-astra", gjson.GetBytes(sentBody, "model").String())
+	require.Equal(t, defaultCodexSynthInstructions("gpt-6-astra"), gjson.GetBytes(sentBody, "instructions").String())
 }
 
 func TestOpenAIGatewayService_Forward_PreservesPythonToolsWithMissingInstructionsFallback(t *testing.T) {
@@ -2037,14 +2046,15 @@ func TestOpenAIGatewayService_Forward_PreservesPythonToolsWithMissingInstruction
 					require.NoError(t, err)
 					require.NotNil(t, result)
 					require.NotNil(t, upstream.lastReq)
-					require.Equal(t, "python", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
-					require.Equal(t, "python_exec", gjson.GetBytes(upstream.lastBody, "tools.1.name").String())
-					require.Equal(t, "python", gjson.GetBytes(upstream.lastBody, "tool_choice.name").String())
-					require.Equal(t, "python", gjson.GetBytes(upstream.lastBody, "input.0.name").String())
+					sentBody := upstream.decodedBody(t, 0)
+					require.Equal(t, "python", gjson.GetBytes(sentBody, "tools.0.name").String())
+					require.Equal(t, "python_exec", gjson.GetBytes(sentBody, "tools.1.name").String())
+					require.Equal(t, "python", gjson.GetBytes(sentBody, "tool_choice.name").String())
+					require.Equal(t, "python", gjson.GetBytes(sentBody, "input.0.name").String())
 					if explicitInstructions {
-						require.Equal(t, "Keep the caller's python tool name.", gjson.GetBytes(upstream.lastBody, "instructions").String())
+						require.Equal(t, "Keep the caller's python tool name.", gjson.GetBytes(sentBody, "instructions").String())
 					} else {
-						require.Equal(t, defaultCodexSynthInstructions("gpt-5.5"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+						require.Equal(t, defaultCodexSynthInstructions("gpt-5.5"), gjson.GetBytes(sentBody, "instructions").String())
 					}
 					require.Contains(t, rec.Body.String(), `"name":"python"`)
 					require.NotContains(t, rec.Body.String(), `"name":"python_exec"`)
@@ -2088,9 +2098,10 @@ func TestOpenAIGatewayService_CompatBridgesPreservePythonToolNames(t *testing.T)
 				}
 				require.Error(t, err)
 				require.NotNil(t, upstream.lastReq, "request must reach the mocked upstream without a name-collision rejection")
-				require.Equal(t, "python", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
-				require.Equal(t, "python_exec", gjson.GetBytes(upstream.lastBody, "tools.1.name").String())
-				require.Equal(t, defaultCodexSynthInstructions("gpt-5.4"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+				sentBody := upstream.decodedBody(t, 0)
+				require.Equal(t, "python", gjson.GetBytes(sentBody, "tools.0.name").String())
+				require.Equal(t, "python_exec", gjson.GetBytes(sentBody, "tools.1.name").String())
+				require.Equal(t, defaultCodexSynthInstructions("gpt-5.4"), gjson.GetBytes(sentBody, "instructions").String())
 			})
 		}
 	}
@@ -2137,9 +2148,10 @@ func TestOpenAIGatewayService_OAuthPassthrough_DisabledUsesLegacyTransform(t *te
 	require.NoError(t, err)
 
 	// legacy path rewrites request body (not byte-equal)
-	require.NotEqual(t, inputBody, upstream.lastBody)
-	require.Contains(t, string(upstream.lastBody), `"store":false`)
-	require.Contains(t, string(upstream.lastBody), `"stream":true`)
+	sentBody := upstream.decodedBody(t, 0)
+	require.NotEqual(t, inputBody, sentBody)
+	require.Contains(t, string(sentBody), `"store":false`)
+	require.Contains(t, string(sentBody), `"stream":true`)
 }
 
 func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIFastInjectsMissingTier(t *testing.T) {
@@ -3166,8 +3178,9 @@ func TestOpenAIGatewayService_OAuthPassthrough_NonCodexUAFallbackToCodexUA(t *te
 	authorizeOpenAIForwardFixture(svc, account)
 	_, err := svc.Forward(context.Background(), c, account, inputBody)
 	require.NoError(t, err)
-	require.Equal(t, false, gjson.GetBytes(upstream.lastBody, "store").Bool())
-	require.Equal(t, true, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+	sentBody := upstream.decodedBody(t, 0)
+	require.Equal(t, false, gjson.GetBytes(sentBody, "store").Bool())
+	require.Equal(t, true, gjson.GetBytes(sentBody, "stream").Bool())
 	require.Equal(t, openAIForwardFixtureUserAgent(t, account, "windows"), upstream.lastReq.Header.Get("User-Agent"))
 }
 
@@ -3849,4 +3862,94 @@ func TestOpenAIGatewayService_OAuthLegacy_GroupForceOpenAIUltrafast(t *testing.T
 		require.ErrorAs(t, err, &blocked)
 		require.Nil(t, upstream.lastReq)
 	})
+}
+
+func TestResponsesCacheableCodexDefaults(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var cacheKey string
+	const update = `{"type":"configuration_update","reasoning":{"effort":"high"}}`
+	const user = `{"type":"message","role":"user","content":"hi"}`
+	const developer = `{"type":"message","role":"developer","content":"custom"}`
+	const system = `{"type":"message","role":"system","content":"custom"}`
+	for _, tc := range []struct {
+		name, model, fields, wantRole, wantText, wantInstructions string
+		count                                                     int
+	}{
+		{"ordinary", "gpt-6.3-astra", `"input":[{"role":"user","content":"hi"}]`, "developer", "base", "", 2},
+		{"continuation", "gpt-6.3-astra", `"previous_response_id":"resp_prior","input":[` + user + `]`, "user", "hi", "", 1},
+		{"tool output", "gpt-6.2-sol", `"input":[{"type":"function_call","name":"lookup","call_id":"call_1","arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":"ok"}]`, "", "", "", 2},
+		{"string", "gpt-6.2-sol", `"input":"hi"`, "developer", "base", "", 2},
+		{"client base", "gpt-6.3-astra", `"input":[{"role":"developer","content":[{"type":"input_text","text":"custom"}]},{"role":"user","content":"hi"}]`, "developer", "custom", "", 2},
+		{"update before user", "gpt-6.3-astra", `"input":[` + update + `,` + user + `]`, "developer", "base", "", 3},
+		{"update before client base", "gpt-6.3-astra", `"input":[` + update + `,` + developer + `,` + user + `]`, "developer", "custom", "", 3},
+		{"update before system", "gpt-6.3-astra", `"input":[` + update + `,` + system + `,` + user + `]`, "developer", "custom", "", 3},
+		{"sol update before user", "gpt-6.2-sol", `"input":[` + update + `,` + user + `]`, "developer", "base", "", 3},
+		{"sol update before client base", "gpt-6.2-sol", `"input":[` + update + `,` + developer + `,` + user + `]`, "developer", "custom", "", 3},
+		{"sol update before system", "gpt-6.2-sol", `"input":[` + update + `,` + system + `,` + user + `]`, "developer", "custom", "", 3},
+		{"append", "gpt-6.3-astra", `"input":[{"role":"user","content":"hi"},{"role":"assistant","content":"OK"},{"role":"user","content":"again"}]`, "developer", "base", "", 4},
+		{"explicit", "gpt-6.3-astra", `"instructions":"current turn","input":"hi"`, "user", "hi", "current turn", 1},
+		{"legacy", "gpt-6.1-sol", `"input":"hi"`, "user", "hi", "base", 1},
+		{"legacy system", "gpt-6.1-sol", `"instructions":"current turn","input":[{"role":"system","content":"custom"},{"role":"user","content":"hi"}]`, "user", "hi", "custom\n\ncurrent turn", 1},
+		{"system", "gpt-6.2-astra", `"input":[{"role":"system","content":"custom"},{"role":"user","content":"hi"}]`, "developer", "custom", "", 2},
+		{"system with explicit instructions", "gpt-6.3-astra", `"instructions":"current turn","input":[{"role":"system","content":"custom"},{"role":"user","content":"hi"}]`, "developer", "custom", "current turn", 2},
+		{"system json object", "gpt-6.2-sol", `"text":{"format":{"type":"json_object"}},"input":[{"role":"system","content":"Return JSON."},{"role":"user","content":"hi"}]`, "developer", "Return JSON.", "", 2},
+		{"mid-turn system after user", "gpt-6.3-astra", `"input":[{"role":"user","content":"hi"},{"role":"system","content":"mid reminder"}]`, "developer", "base", "", 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader(`data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n\ndata: [DONE]\n\n")),
+			}}
+			svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+			account := &Account{
+				ID: 123, Platform: PlatformOpenAI, Type: AccountTypeOAuth,
+				Credentials: map[string]any{"access_token": "test"},
+				Extra:       map[string]any{"openai_oauth_responses_websockets_v2_mode": OpenAIWSIngressModeOff},
+			}
+			svc.accountRepo = newAuthorizedOpenAIOAuthTestRepo(account)
+			_, err := svc.Forward(context.Background(), c, account, []byte(fmt.Sprintf(`{"model":%q,"stream":true,"prompt_cache_key":"stable",%s}`, tc.model, tc.fields)))
+			require.NoError(t, err)
+			out := gjson.ParseBytes(upstream.decodedBody(t, 0))
+			base := defaultCodexSynthInstructions(tc.model)
+			if tc.wantInstructions == "base" {
+				tc.wantInstructions = base
+			}
+			if tc.wantText == "base" {
+				tc.wantText = base
+			}
+			require.True(t, out.Get("instructions").String() == tc.wantInstructions, "unexpected top-level instructions (%d bytes)", len(out.Get("instructions").String()))
+			items := out.Get("input").Array()
+			require.Len(t, items, tc.count)
+			if tc.name == "tool output" {
+				require.Equal(t, "function_call", items[0].Get("type").String())
+				require.Equal(t, "function_call_output", items[1].Get("type").String())
+				require.Equal(t, "ok", items[1].Get("output").String())
+			}
+			if gjson.Get("{"+tc.fields+"}", "input.0.type").String() == responsesConfigurationUpdate {
+				require.JSONEq(t, update, items[0].Raw)
+				require.JSONEq(t, user, items[2].Raw)
+				items = items[1:]
+			}
+			require.Equal(t, tc.wantRole, items[0].Get("role").String())
+			content := items[0].Get("content")
+			if content.IsArray() {
+				content = content.Get("0.text")
+			}
+			require.True(t, tc.wantText == content.String())
+			if tc.name == "mid-turn system after user" {
+				require.Equal(t, "developer", items[2].Get("role").String())
+				require.Equal(t, "mid reminder", items[2].Get("content").String())
+			}
+			key := out.Get("prompt_cache_key").String()
+			require.NotEmpty(t, key)
+			require.Equal(t, upstream.lastReq.Header.Get("session-id"), key)
+			if cacheKey == "" {
+				cacheKey = key
+			}
+			require.Equal(t, cacheKey, key)
+		})
+	}
 }

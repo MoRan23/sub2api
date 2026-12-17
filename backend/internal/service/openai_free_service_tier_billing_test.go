@@ -87,6 +87,48 @@ func TestOpenAIRecordUsageFreeAccelerationUsesBusinessAccount(t *testing.T) {
 	}
 }
 
+func TestOpenAIVideoReadMixedTurnBilling(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		fast, ultrafast  bool
+		wantCustomerCost float64
+	}{
+		{"paid", false, false, .90},
+		{"free Fast only", true, false, .70},
+		{"free Ultrafast only", false, true, .40},
+		{"both free", true, true, .20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs := &openAIRecordUsageLogRepoStub{inserted: true}
+			svc := newOpenAIRecordUsageServiceForTest(logs, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+			svc.resolver = NewModelPricingResolver(nil, svc.billingService)
+			inputPrice, outputPrice, fastMultiplier := .001, .002, 3.0
+			group := &Group{ID: 77, Platform: PlatformOpenAI, Status: StatusActive, Hydrated: true, RateMultiplier: .5,
+				FreeOpenAIFast: tc.fast, FreeOpenAIUltrafast: tc.ultrafast,
+				ModelPricing: []ChannelModelPricing{{Models: []string{"gpt-6-astra"}, BillingMode: BillingModeToken,
+					InputPrice: &inputPrice, OutputPrice: &outputPrice, FastMultiplier: &fastMultiplier}},
+			}
+			result := &OpenAIForwardResult{
+				RequestID: "video-mixed", Model: "gpt-6-astra", Usage: OpenAIUsage{InputTokens: 200, OutputTokens: 100},
+				TurnUsages: []OpenAIUsage{
+					{InputTokens: 100, OutputTokens: 50, HasTurnServiceTier: true, RequestedServiceTier: "priority", ObservedServiceTier: "default"},
+					{InputTokens: 100, OutputTokens: 50, HasTurnServiceTier: true, RequestedServiceTier: "ultrafast", ObservedServiceTier: "default"},
+				},
+			}
+			frozen := SnapshotOpenAIRecordUsageInput(&OpenAIRecordUsageInput{
+				Result: result, APIKey: &APIKey{ID: 10, GroupID: &group.ID, Group: group}, User: &User{ID: 20},
+				Account: &Account{ID: 30, Platform: PlatformOpenAI, Type: AccountTypeOAuth},
+			})
+			require.NoError(t, svc.RecordUsage(context.Background(), frozen))
+			require.NotNil(t, logs.lastLog)
+			require.InDelta(t, 1.80, logs.lastLog.TotalCost, 1e-10)
+			require.InDelta(t, tc.wantCustomerCost, logs.lastLog.ActualCost, 1e-10)
+			require.Equal(t, "ultrafast", *logs.lastLog.ServiceTier)
+			require.False(t, result.TurnUsages[0].HasBillingServiceTier, "billing must not mutate the original turn slice")
+		})
+	}
+}
+
 func TestCodexEngineFreeUltrafastSnapshotAndUpstreamCost(t *testing.T) {
 	for _, fromGroup := range []bool{false, true} {
 		price := &ModelPricing{InputPricePerToken: .1, OutputPricePerToken: .2, CacheReadPricePerToken: .01}

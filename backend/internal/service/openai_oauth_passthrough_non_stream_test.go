@@ -84,7 +84,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_StreamFalseReturnsJSON(t *testing
 		`{"model":"gpt-5.4","instructions":"x","input":"Reply with exactly OK.","stream":false}`)
 
 	// Upstream still requires stream=true.
-	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+	require.True(t, gjson.GetBytes(upstream.decodedBody(t, 0), "stream").Bool())
 	require.False(t, result.Stream)
 	requireSingleJSONResponsesObject(t, rec)
 }
@@ -93,7 +93,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_StreamTrueStillStreams(t *testing
 	rec, upstream, result := runOpenAIOAuthNonStreamRegression(t, true,
 		`{"model":"gpt-5.4","instructions":"x","input":"Reply with exactly OK.","stream":true}`)
 
-	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+	require.True(t, gjson.GetBytes(upstream.decodedBody(t, 0), "stream").Bool())
 	require.True(t, result.Stream)
 	require.True(t, strings.HasPrefix(rec.Header().Get("Content-Type"), "text/event-stream"), "Content-Type=%q", rec.Header().Get("Content-Type"))
 	require.Contains(t, rec.Body.String(), "event: response.completed")
@@ -103,7 +103,7 @@ func TestOpenAIGatewayService_OAuthLegacy_StreamFalseReturnsJSONContentType(t *t
 	rec, upstream, result := runOpenAIOAuthNonStreamRegression(t, false,
 		`{"model":"gpt-5.4","instructions":"x","input":"Reply with exactly OK.","stream":false}`)
 
-	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+	require.True(t, gjson.GetBytes(upstream.decodedBody(t, 0), "stream").Bool())
 	require.False(t, result.Stream)
 	requireSingleJSONResponsesObject(t, rec)
 }
@@ -155,7 +155,7 @@ func TestOpenAIGatewayService_OAuthStreamFalseWithoutUpstreamContentTypeReturnsJ
 			`{"model":"gpt-5.4","instructions":"x","input":"Reply with exactly OK.","stream":false}`,
 			header, openAINonStreamRegressionSSE)
 
-		require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool(), "passthrough=%v", passthrough)
+		require.True(t, gjson.GetBytes(upstream.decodedBody(t, 0), "stream").Bool(), "passthrough=%v", passthrough)
 		require.False(t, result.Stream, "passthrough=%v", passthrough)
 		requireSingleJSONResponsesObject(t, rec)
 	}

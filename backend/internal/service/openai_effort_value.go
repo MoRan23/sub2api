@@ -173,6 +173,23 @@ func EffectiveOpenAIReasoningEffort(ctx context.Context) *string {
 	return &value
 }
 
+func forwardedOpenAIEffortValue(value OpenAIEffortValue, model string) string {
+	if !value.valid() {
+		return ""
+	}
+	if value.Type == "number" {
+		return value.Value
+	}
+	if normalized := normalizeOpenAIReasoningEffortForModel(value.Value, model); normalized != "" {
+		return normalized
+	}
+	// Persistent mode has no fixed effort. Keep other provider-specific values.
+	if isGPT63PersistentEffort(model, value.Value) {
+		return ""
+	}
+	return value.Value
+}
+
 func effectiveOpenAIEffortForBody(ctx context.Context, body []byte, models ...string) *string {
 	if state := currentOpenAIEffortState(ctx); state != nil {
 		value := state.effective
@@ -186,11 +203,9 @@ func effectiveOpenAIEffortForBody(ctx context.Context, body []byte, models ...st
 			}
 			return extractOpenAIReasoningEffortFromBody(nil, append(models, state.originalModel)...)
 		}
-		text := value.Value
-		if value.Type == "string" {
-			if normalized := normalizeOpenAIReasoningEffortForModel(text, firstNonEmpty(models...)); normalized != "" {
-				text = normalized
-			}
+		text := forwardedOpenAIEffortValue(value, firstNonEmpty(models...))
+		if text == "" {
+			return nil
 		}
 		return &text
 	}

@@ -130,7 +130,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_CodexBlankInstructionsForwardedAs
 			require.NoError(t, err)
 			require.NotNil(t, result)
 			require.Equal(t, http.StatusOK, rec.Code)
-			require.JSONEq(t, raw, gjson.GetBytes(upstream.lastBody, "instructions").Raw)
+			require.JSONEq(t, raw, gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").Raw)
 			require.JSONEq(t, raw, sseResponseInstructions(t, rec.Body.String(), "response.completed").Raw)
 		})
 	}
@@ -152,7 +152,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_FinalizedBlankInstructionsEchoRes
 		`{"model":"gpt-5.3-codex","stream":true,"instructions":" ","input":[{"type":"message","role":"user","content":"Hi"}]}`)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").String())
 	require.Equal(t, " ", sseResponseInstructions(t, rec.Body.String(), "response.created").String())
 	require.Equal(t, " ", sseResponseInstructions(t, rec.Body.String(), "response.completed").String())
 }
@@ -163,7 +163,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_MissingInstructionsForwardedWitho
 		`{"model":"gpt-6.1-sol","stream":true,"input":[{"type":"message","role":"developer","content":"Caller instructions"},{"type":"message","role":"user","content":"Hi"}]}`)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.False(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
+	require.False(t, gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").Exists())
 	require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.created").Type)
 	require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.completed").Type)
 }
@@ -174,7 +174,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_FinalizedCodexInstructionsEchoRes
 		`{"model":"gpt-5.3-codex","stream":true,"input":[{"type":"message","role":"user","content":"Hi"}]}`)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(upstream.lastBody, "instructions").String())
+	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").String())
 	require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.created").Type)
 	require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.completed").Type)
 
@@ -183,7 +183,7 @@ func TestOpenAIGatewayService_OAuthPassthrough_FinalizedCodexInstructionsEchoRes
 		`{"model":"gpt-5.3-codex","stream":false,"input":[{"type":"message","role":"user","content":"Hi"}]}`)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(nonStreamUpstream.lastBody, "instructions").String())
+	require.Equal(t, defaultCodexSynthInstructions("gpt-5.3-codex"), gjson.GetBytes(nonStreamUpstream.decodedBody(t, 0), "instructions").String())
 	instructions := gjson.Get(rec.Body.String(), "instructions")
 	require.True(t, instructions.Exists())
 	require.Equal(t, gjson.Null, instructions.Type)
@@ -217,7 +217,7 @@ func TestOpenAIGatewayService_OAuthResponses_InjectedInstructionsEchoRestored(t 
 			`{"model":"gpt-6.1-sol","stream":true,"input":[{"type":"message","role":"user","content":"Hi"}]}`)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.NotEmpty(t, gjson.GetBytes(upstream.lastBody, "instructions").String())
+		require.NotEmpty(t, gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").String())
 		require.NotContains(t, rec.Body.String(), instructionsEchoMarker)
 		require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.created").Type)
 		require.Equal(t, gjson.Null, sseResponseInstructions(t, rec.Body.String(), "response.completed").Type)
@@ -241,7 +241,7 @@ func TestOpenAIGatewayService_OAuthResponses_InjectedInstructionsEchoRestored(t 
 			`{"model":"gpt-6.1-sol","stream":true,"instructions":"client rule","input":[{"type":"message","role":"user","content":"Hi"}]}`)
 		require.NoError(t, err)
 		require.NotNil(t, result)
-		require.Equal(t, "client rule", gjson.GetBytes(upstream.lastBody, "instructions").String())
+		require.Equal(t, "client rule", gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").String())
 		require.Equal(t, "client rule", sseResponseInstructions(t, rec.Body.String(), "response.completed").String())
 	})
 }

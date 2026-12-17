@@ -170,6 +170,7 @@
   <UsageExportTasks v-if="showExportTasks" :show="showExportTasks" :refresh-key="exportRefreshKey" @close="showExportTasks = false" />
   <UsageCleanupDialog
     :show="cleanupDialogVisible"
+    :model-options="modelNameOptions"
     :filters="filters"
     :start-date="startDate"
     :end-date="endDate"

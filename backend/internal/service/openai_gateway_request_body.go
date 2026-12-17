@@ -1165,17 +1165,7 @@ func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, requestedModel 
 	if !found {
 		return "", false
 	}
-	if !effort.valid() {
-		return "", true
-	}
-	if effort.Type == "number" {
-		return effort.Value, true
-	}
-	normalized := normalizeOpenAIReasoningEffortForModel(effort.Value, requestedModel)
-	if normalized == "" {
-		normalized = effort.Value
-	}
-	return normalized, true
+	return forwardedOpenAIEffortValue(effort, requestedModel), true
 }
 
 func deriveOpenAIReasoningEffortFromModel(model string) string {
@@ -1941,7 +1931,7 @@ func normalizeOpenAIResponsesWebSocketCompatibilityBody(body []byte, account *Ac
 }
 
 func normalizeOpenAIResponsesWebSocketCompatibilityBodyWithConfig(cfg *config.Config, body []byte, account *Account, responsesLite bool, finalModels ...string) ([]byte, bool, error) {
-	opts := openAIResponsesCompatibilityOptions{Config: cfg, ResponsesLite: responsesLite}
+	opts := openAIResponsesCompatibilityOptions{Config: cfg, ResponsesLite: responsesLite, WebSocket: true}
 	if len(finalModels) > 0 {
 		opts.FinalModel = &finalModels[0]
 	}
@@ -1959,6 +1949,13 @@ type openAIResponsesCompatibilityOptions struct {
 	// FinalModel preserves the already-selected wire model, including an empty
 	// override, without applying the account mapping again.
 	FinalModel *string
+	// WebSocket marks a response.create frame forwarded on an upstream
+	// Responses WebSocket. additional_tools declaration ids are kept exactly as
+	// the client sent them there: after a generate:false prewarm on the same
+	// socket, the upstream closes the turn whose ids were compacted. Frames the
+	// HTTP bridge sends over HTTP get the HTTP compaction again (see
+	// compactOpenAIWSHTTPBridgeAdditionalToolsIDs).
+	WebSocket bool
 }
 
 func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *Account, opts openAIResponsesCompatibilityOptions) ([]byte, bool, error) {
@@ -1974,11 +1971,13 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 		if err != nil {
 			return body, false, err
 		}
-		if next, idsChanged, err := normalizeCodexAdditionalToolsIDsBody(normalized); err != nil {
-			return body, false, err
-		} else if idsChanged {
-			normalized = next
-			changed = true
+		if !opts.WebSocket {
+			if next, idsChanged, err := normalizeCodexAdditionalToolsIDsBody(normalized); err != nil {
+				return body, false, err
+			} else if idsChanged {
+				normalized = next
+				changed = true
+			}
 		}
 	}
 	if !opts.PreserveDeepSeekHTTPHistory {
@@ -2260,23 +2259,7 @@ func isOpenAICodexModel(model string) bool {
 }
 
 func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidates ...string) *string {
-	reasoningEffort := view.ReasoningEffort
-	if reasoningEffort == "" {
-		reasoningEffort = view.ReasoningEffortTop
-	}
-	if reasoningEffort != "" {
-		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, firstNonEmpty(modelCandidates...))
-		if normalized == "" {
-			return nil
-		}
-		return &normalized
-	}
-
-	value := deriveOpenAIReasoningEffortFromModelCandidates(modelCandidates)
-	if value == "" {
-		return nil
-	}
-	return &value
+	return extractOpenAIReasoningEffortFromBody(view.body, modelCandidates...)
 }
 
 // extractOpenAIReasoningEffortFromBody 按优先级传入模型候选（如 upstreamModel,
@@ -2289,11 +2272,9 @@ func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string
 		return nil
 	}
 	if selected.value.valid() {
-		value := selected.value.Value
-		if selected.value.Type == "string" {
-			if normalized := normalizeOpenAIReasoningEffortForModel(value, firstNonEmpty(modelCandidates...)); normalized != "" {
-				value = normalized
-			}
+		value := forwardedOpenAIEffortValue(selected.value, firstNonEmpty(modelCandidates...))
+		if value == "" {
+			return nil
 		}
 		return &value
 	}
@@ -2303,6 +2284,8 @@ func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string
 	}
 	return &value
 }
+
+const responsesConfigurationUpdate = "configuration_update"
 
 func explicitRequestedReasoningEffortFromBody(body []byte) string {
 	selected := selectOpenAIEffort(body, nil)

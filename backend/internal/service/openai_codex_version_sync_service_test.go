@@ -141,30 +141,30 @@ func TestOpenAICodexVersionSyncWritesLatestStableVersion(t *testing.T) {
 func TestOpenAICodexVersionSyncRefreshesCompleteRuntimeIdentity(t *testing.T) {
 	repo := newCodexVersionSyncSettingRepoStub(map[string]string{
 		SettingKeyOpenAICodexUserAgent:           "codex_vscode/0.120.0 (Mac OS X 15.1.0; arm64) iTerm.app",
-		SettingKeyOpenAICodexClientVersionSynced: "0.147.0",
+		SettingKeyOpenAICodexClientVersionSynced: "0.180.0",
 	})
 	settings := NewSettingService(repo, nil)
 	ctx := context.Background()
 	require.Equal(t,
-		"codex-tui/0.147.0 (Mac OS X 15.1.0; arm64) iTerm.app (codex-tui; 0.147.0)",
+		"codex-tui/0.180.0 (Mac OS X 15.1.0; arm64) iTerm.app (codex-tui; 0.180.0)",
 		settings.GetOpenAICodexCanonicalUserAgent(ctx),
 	)
 
 	syncService := NewOpenAICodexVersionSyncService(
 		repo,
 		settings,
-		&codexVersionSyncGitHubStub{latest: &GitHubRelease{TagName: "rust-v0.148.0"}},
+		&codexVersionSyncGitHubStub{latest: &GitHubRelease{TagName: "rust-v0.181.0"}},
 		openAICodexVersionSyncInterval,
 	)
 	syncService.runOnce()
 
-	wantUA := "codex-tui/0.148.0 (Mac OS X 15.1.0; arm64) iTerm.app (codex-tui; 0.148.0)"
+	wantUA := "codex-tui/0.181.0 (Mac OS X 15.1.0; arm64) iTerm.app (codex-tui; 0.181.0)"
 	require.Equal(t, wantUA, settings.GetOpenAICodexCanonicalUserAgent(ctx))
 	SetCodexCanonicalUserAgentResolver(func() string { return settings.GetOpenAICodexCanonicalUserAgent(ctx) })
 	t.Cleanup(func() { SetCodexCanonicalUserAgentResolver(nil) })
 	identity := resolveCodexClientIdentityPlan(CodexClientIdentityNormalize, "")
 	require.Equal(t, wantUA, identity.UserAgent)
-	require.Equal(t, "0.148.0", identity.Version)
+	require.Equal(t, "0.181.0", identity.Version)
 	require.Equal(t, "codex-tui", identity.Originator)
 }
 
@@ -345,11 +345,13 @@ func TestGetOpenAICodexClientVersionPriority(t *testing.T) {
 		synced   string
 		want     string
 	}{
-		{name: "面板覆写优先", override: "0.150.0", synced: "0.146.0", want: "0.150.0"},
-		{name: "覆写为空时用同步值", synced: "0.146.0", want: "0.146.0"},
+		{name: "面板覆写优先", override: "0.190.0", synced: "0.180.0", want: "0.190.0"},
+		{name: "面板覆写不受内置常量下限约束", override: "0.150.0", synced: "0.180.0", want: "0.150.0"},
+		{name: "覆写为空时用同步值", synced: "0.180.0", want: "0.180.0"},
 		{name: "两者皆空时用内置常量", want: codexCLIVersion},
-		{name: "非法覆写回退同步值", override: "latest", synced: "0.146.0", want: "0.146.0"},
+		{name: "非法覆写回退同步值", override: "latest", synced: "0.180.0", want: "0.180.0"},
 		{name: "非法同步值回退内置常量", synced: "not-a-version", want: codexCLIVersion},
+		{name: "同步值低于内置常量时用内置常量", synced: "0.146.0", want: codexCLIVersion},
 	}
 
 	for _, tt := range tests {
@@ -371,13 +373,14 @@ func TestGetOpenAICodexClientVersionFallsBackOnError(t *testing.T) {
 }
 
 func TestGetOpenAICodexClientVersionKeepsLastGoodOnReadError(t *testing.T) {
-	repo := &codexVersionSettingRepoStub{values: map[string]string{SettingKeyOpenAICodexClientVersionSynced: "0.174.0"}}
+	const synced = "0.180.0"
+	repo := &codexVersionSettingRepoStub{values: map[string]string{SettingKeyOpenAICodexClientVersionSynced: synced}}
 	svc := NewSettingService(repo, nil)
-	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
-	svc.openAICodexVersionCache.Store(&cachedOpenAICodexClientVersion{version: "0.174.0", expiresAt: time.Now().Add(-time.Second).UnixNano()})
+	require.Equal(t, synced, svc.GetOpenAICodexClientVersion(context.Background()))
+	svc.openAICodexVersionCache.Store(&cachedOpenAICodexClientVersion{version: synced, expiresAt: time.Now().Add(-time.Second).UnixNano()})
 	repo.err = errors.New("db temporarily unavailable")
 	started := time.Now()
-	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
+	require.Equal(t, synced, svc.GetOpenAICodexClientVersion(context.Background()))
 	cached := svc.openAICodexVersionCache.Load().(*cachedOpenAICodexClientVersion)
 	require.Greater(t, cached.expiresAt, started.UnixNano())
 	require.LessOrEqual(t, cached.expiresAt, time.Now().Add(openAICodexClientVersionErrorTTL).UnixNano())
@@ -388,7 +391,7 @@ func TestGetOpenAICodexClientVersionKeepsLastGoodOnReadError(t *testing.T) {
 	require.Equal(t, "0.170.0", svc.GetOpenAICodexClientVersion(context.Background()), "a successful manual override may select an older version")
 	delete(repo.values, SettingKeyOpenAICodexClientVersion)
 	svc.InvalidateOpenAICodexClientVersionCache()
-	require.Equal(t, "0.174.0", svc.GetOpenAICodexClientVersion(context.Background()))
+	require.Equal(t, synced, svc.GetOpenAICodexClientVersion(context.Background()))
 	delete(repo.values, SettingKeyOpenAICodexClientVersionSynced)
 	svc.InvalidateOpenAICodexClientVersionCache()
 	require.Equal(t, codexCLIVersion, svc.GetOpenAICodexClientVersion(context.Background()), "successfully cleared settings must still use the builtin version")
@@ -553,9 +556,9 @@ func TestGetOpenAICodexCanonicalUserAgentOutboundIdentity(t *testing.T) {
 	for _, version := range []struct {
 		name, manual, synced, want string
 	}{
-		{"manual", "0.154.0", "0.155.1", "0.154.0"},
-		{"synced", "", "0.155.1", "0.155.1"},
-		{"invalid_manual", "latest", "0.155.1", "0.155.1"},
+		{"manual", "0.154.0", "0.180.1", "0.154.0"},
+		{"synced", "", "0.180.1", "0.180.1"},
+		{"invalid_manual", "latest", "0.180.1", "0.180.1"},
 		{"default", "", "", codexCLIVersion},
 		{"invalid_versions", "latest", "invalid", codexCLIVersion},
 	} {

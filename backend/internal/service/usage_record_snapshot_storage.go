@@ -264,6 +264,10 @@ func usageSnapshotOpenAIStringBytes(r *OpenAIForwardResult) int {
 	if usage := r.DeepSeekToolUsage; usage != nil {
 		n += usageSnapshotStringBytes(usage.CallID, usage.Operation)
 	}
+	for i := range r.TurnUsages {
+		turn := &r.TurnUsages[i]
+		n += usageSnapshotStringBytes(turn.RequestedServiceTier, turn.ObservedServiceTier, turn.BillingServiceTier)
+	}
 	return n + usageSnapshotStringBytes(r.RequestID, r.ResponseID, r.Model, r.BillingModel, r.UpstreamModel, r.UpstreamResponseModel,
 		r.UpstreamResponseServiceTier, r.UpstreamEndpoint, r.UpstreamTerminalEvent, r.ImageSize, r.ImageInputSize, r.ImageOutputSize, r.ImageSizeSource, r.VideoResolution) +
 		usageSnapshotStringPointerBytes(r.ReasoningEffort) + usageSnapshotStringPointerBytes(r.RequestedReasoningEffort) + usageSnapshotStringPointerBytes(r.ServiceTier) +

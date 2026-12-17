@@ -14,18 +14,20 @@ func defaultCodexSynthInstructions(model string) string {
 	return strings.TrimSpace(openai.CodexBaseInstructionsForModel(model))
 }
 
+func isInstructionsEmpty(body map[string]any) bool {
+	if body["instructions"] == nil {
+		return true
+	}
+	text, ok := body["instructions"].(string)
+	return ok && strings.TrimSpace(text) == ""
+}
+
 // shouldApplyDefaultCodexInstructions treats only absent/null/blank instructions
 // and absent prompt-bearing system/developer messages as a missing prompt. An
 // invalid non-string instruction is kept for upstream validation, not overwritten.
 func shouldApplyDefaultCodexInstructions(body map[string]any) bool {
-	if body == nil {
+	if body == nil || !isInstructionsEmpty(body) {
 		return false
-	}
-	if value, exists := body["instructions"]; exists && value != nil {
-		text, ok := value.(string)
-		if !ok || strings.TrimSpace(text) != "" {
-			return false
-		}
 	}
 	input, _ := body["input"].([]any)
 	for _, raw := range input {

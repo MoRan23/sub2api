@@ -91,14 +91,16 @@ func TestOpenAIRequestTimezoneEgressPhysicalHTTPPaths(t *testing.T) {
 				if route == "alpha" {
 					locationPath = "settings.user_location"
 				}
-				require.Equal(t, "Tokyo", gjson.GetBytes(upstream.lastBody, locationPath+".city").String())
-				require.Equal(t, "Asia/Tokyo", gjson.GetBytes(upstream.lastBody, locationPath+".timezone").String())
+				sent := upstream.decodedBody(t, 0)
+				require.Equal(t, "Tokyo", gjson.GetBytes(sent, locationPath+".city").String())
+				require.Equal(t, "Asia/Tokyo", gjson.GetBytes(sent, locationPath+".timezone").String())
 				if route != "alpha" && route != "pat" {
-					scan := ScanOpenAIRequestTimezones(upstream.lastBody)
+					scan := ScanOpenAIRequestTimezones(sent)
+					require.NotEmpty(t, scan.Items)
 					require.Equal(t, "Asia/Tokyo", scan.Items[0].Value)
 					require.Equal(t, "2026-09-10", scan.Items[0].CurrentDate)
 				} else if route == "pat" {
-					prompt := gjson.GetBytes(upstream.lastBody, "input.0.content.0.text").String()
+					prompt := gjson.GetBytes(sent, "input.0.content.0.text").String()
 					require.Contains(t, prompt, `"city":"Tokyo"`)
 					require.Contains(t, prompt, `"utc_offset":"+08:00"`)
 				}
@@ -168,16 +170,22 @@ func TestOpenAIRequestTimezoneEgressFailoverUsesOriginalSource(t *testing.T) {
 				return err
 			}
 			require.Error(t, send(first))
-			require.Equal(t, "Seattle", gjson.GetBytes(upstream.lastBody, "tools.0.user_location.city").String())
-			require.Equal(t, "2026-09-09", ScanOpenAIRequestTimezones(upstream.lastBody).Items[0].CurrentDate)
+			firstBody := upstream.decodedBody(t, 0)
+			require.Equal(t, "Seattle", gjson.GetBytes(firstBody, "tools.0.user_location.city").String())
+			firstScan := ScanOpenAIRequestTimezones(firstBody)
+			require.NotEmpty(t, firstScan.Items)
+			require.Equal(t, "2026-09-09", firstScan.Items[0].CurrentDate)
 			upstream.resp = successfulInstallationTestResponse()
 			if route != "responses" {
 				upstream.resp = openAICompatSSECompletedResponse("resp_failover", "gpt-5.4")
 			}
 			require.NoError(t, send(second))
 			require.Equal(t, second.Proxy.URL(), upstream.lastProxyURL)
-			require.Equal(t, "Tokyo", gjson.GetBytes(upstream.lastBody, "tools.0.user_location.city").String())
-			require.Equal(t, "2026-09-10", ScanOpenAIRequestTimezones(upstream.lastBody).Items[0].CurrentDate)
+			secondBody := upstream.decodedBody(t, 1)
+			require.Equal(t, "Tokyo", gjson.GetBytes(secondBody, "tools.0.user_location.city").String())
+			secondScan := ScanOpenAIRequestTimezones(secondBody)
+			require.NotEmpty(t, secondScan.Items)
+			require.Equal(t, "2026-09-10", secondScan.Items[0].CurrentDate)
 		})
 	}
 }
@@ -245,8 +253,11 @@ func TestOpenAIRequestTimezoneEgressCompatibilityRetainsNegativeMetadata(t *test
 						return
 					}
 					require.NoError(t, err)
-					require.Equal(t, "Asia/Shanghai", ScanOpenAIRequestTimezones(upstream.lastBody).Items[0].Value, "dropping an explicit wrong/null marker must not authorize strict fallback")
-					require.Equal(t, "Tokyo", gjson.GetBytes(upstream.lastBody, "tools.0.user_location.city").String(), "an unrelated search location still uses the actual route")
+					sent := upstream.decodedBody(t, 0)
+					scan := ScanOpenAIRequestTimezones(sent)
+					require.NotEmpty(t, scan.Items)
+					require.Equal(t, "Asia/Shanghai", scan.Items[0].Value, "dropping an explicit wrong/null marker must not authorize strict fallback")
+					require.Equal(t, "Tokyo", gjson.GetBytes(sent, "tools.0.user_location.city").String(), "an unrelated search location still uses the actual route")
 				})
 			}
 		}
@@ -269,8 +280,11 @@ func TestOpenAIRequestTimezoneEgressDisabledStillObservesActualWire(t *testing.T
 	svc.egressLocationService = resolver
 	_, err := svc.Forward(context.Background(), c, account, body)
 	require.NoError(t, err)
-	require.Equal(t, "Paris", gjson.GetBytes(upstream.lastBody, "tools.0.user_location.city").String())
-	require.Equal(t, "Asia/Shanghai", ScanOpenAIRequestTimezones(upstream.lastBody).Items[0].Value)
+	sent := upstream.decodedBody(t, 0)
+	require.Equal(t, "Paris", gjson.GetBytes(sent, "tools.0.user_location.city").String())
+	scan := ScanOpenAIRequestTimezones(sent)
+	require.NotEmpty(t, scan.Items)
+	require.Equal(t, "Asia/Shanghai", scan.Items[0].Value)
 	entries := SnapshotFingerprintObservations(0)
 	require.Len(t, entries, 1)
 	require.Equal(t, "Asia/Tokyo", entries[0].TimezoneTarget)

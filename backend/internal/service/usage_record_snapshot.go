@@ -111,6 +111,16 @@ func (b *usageSnapshotBuilder) openAIResult(out *OpenAIForwardResult, r *OpenAIF
 		GrokSafetyRejection: b.grokSafetyRejection(r.GrokSafetyRejection),
 		DeepSeekToolUsage:   b.deepSeekToolUsage(r.DeepSeekToolUsage),
 	}
+	if len(r.TurnUsages) > 0 {
+		out.TurnUsages = make([]OpenAIUsage, len(r.TurnUsages))
+		for i := range r.TurnUsages {
+			turn := &out.TurnUsages[i]
+			*turn = r.TurnUsages[i]
+			turn.RequestedServiceTier = b.string(turn.RequestedServiceTier)
+			turn.ObservedServiceTier = b.string(turn.ObservedServiceTier)
+			turn.BillingServiceTier = b.string(turn.BillingServiceTier)
+		}
+	}
 	return out
 }
 

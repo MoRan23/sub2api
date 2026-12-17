@@ -1986,6 +1986,102 @@ func TestApplyCodexOAuthTransform_JsonObjectKeepsJsonInstructionInInput(t *testi
 	require.Equal(t, "user", user["role"])
 }
 
+func TestApplyCodexOAuthTransform_GPT62And63RewritesSystemToDeveloperInPlace(t *testing.T) {
+	t.Run("system without instructions keeps instructions empty", func(t *testing.T) {
+		reqBody := map[string]any{
+			"model": "gpt-6.2-sol",
+			"input": []any{
+				map[string]any{"role": "system", "content": "You are a coding assistant."},
+				map[string]any{"role": "user", "content": "Write a function."},
+			},
+		}
+
+		result := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
+			OmitPromotedSystemMessagesFromInput: true,
+		})
+
+		require.True(t, result.Modified)
+		require.Equal(t, "", reqBody["instructions"])
+		input, ok := reqBody["input"].([]any)
+		require.True(t, ok)
+		require.Len(t, input, 2)
+		dev, ok := input[0].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "developer", dev["role"])
+		require.Equal(t, "You are a coding assistant.", dev["content"])
+		user, ok := input[1].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "user", user["role"])
+	})
+
+	t.Run("system with explicit instructions preserves both separately", func(t *testing.T) {
+		reqBody := map[string]any{
+			"model":        "gpt-6.3-astra",
+			"instructions": "Current turn note.",
+			"input": []any{
+				map[string]any{"role": "system", "content": "Reusable prefix."},
+				map[string]any{"role": "user", "content": "Hi"},
+			},
+		}
+
+		result := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
+			OmitPromotedSystemMessagesFromInput: true,
+		})
+
+		require.True(t, result.Modified)
+		require.Equal(t, "Current turn note.", reqBody["instructions"])
+		input, ok := reqBody["input"].([]any)
+		require.True(t, ok)
+		require.Len(t, input, 2)
+		dev, ok := input[0].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "developer", dev["role"])
+		require.Equal(t, "Reusable prefix.", dev["content"])
+	})
+
+	t.Run("user-first without instructions inserts cacheable developer default", func(t *testing.T) {
+		reqBody := map[string]any{
+			"model": "gpt-6.3-astra",
+			"input": []any{
+				map[string]any{"role": "user", "content": "Hi"},
+			},
+		}
+
+		result := applyCodexOAuthTransform(reqBody, false, false)
+
+		require.True(t, result.Modified)
+		require.Equal(t, "", reqBody["instructions"])
+		input, ok := reqBody["input"].([]any)
+		require.True(t, ok)
+		require.Len(t, input, 2)
+		dev, ok := input[0].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "developer", dev["role"])
+	})
+}
+
+func TestIsInstructionsEmpty(t *testing.T) {
+	tests := []struct {
+		name     string
+		reqBody  map[string]any
+		expected bool
+	}{
+		{"missing field", map[string]any{}, true},
+		{"nil value", map[string]any{"instructions": nil}, true},
+		{"empty string", map[string]any{"instructions": ""}, true},
+		{"whitespace only", map[string]any{"instructions": "   "}, true},
+		{"preserve invalid caller value", map[string]any{"instructions": 123}, false},
+		{"valid string", map[string]any{"instructions": "hello"}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := isInstructionsEmpty(tt.reqBody)
+			require.Equal(t, tt.expected, result)
+		})
+	}
+}
+
 // TestFilterCodexInput_PreservesReasoningStripsID covers the core OAuth-path
 // reasoning contract (replaces the earlier "drops reasoning" test, whose
 // premise was wrong). A reasoning item carrying encrypted_content is the

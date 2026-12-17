@@ -14,6 +14,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
@@ -76,6 +77,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			}})
 			return nil, kindErr
 		}
+	}
+	if openaivideo.File(ctx) != nil {
+		return s.forwardOpenAICodexVideoRead(ctx, c, account, body)
 	}
 	beginUpstreamResponseModelObservation(c)
 	ClearActualOpenAIUpstreamEndpoint(c)
@@ -529,7 +533,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			upstreamModel = compactModel
 		}
 	}
-
+	cacheableDefault := requestView.InstructionsEmpty && account.UsesOpenAICodexProtocol() &&
+		!compatMessagesBridge && !isCompactRequest && usesCacheableCodexDeveloperPrefix(upstreamModel)
 	if billingModel != requestedModel {
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Model mapping applied: %s -> %s (account: %s, isCodexCLI: %v)", requestedModel, billingModel, account.Name, isCodexCLI)
 	}
@@ -547,6 +552,15 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if requestView.ReasoningEffort == "minimal" {
 		markPatchSet("reasoning.effort", "none")
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized reasoning.effort: minimal -> none (account: %s)", account.Name)
+	}
+	if cacheableDefault {
+		decoded, decodeErr := ensureReqBody()
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if applyCacheableCodexDefault(decoded, upstreamModel) {
+			markDecodedModified()
+		}
 	}
 	if requestView.TextFormatType == "json_schema" || requestView.ResponseFormatType == "json_schema" {
 		decoded, decodeErr := ensureReqBody()
@@ -602,7 +616,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			logger.LegacyPrintf("service.openai_gateway", "[OpenAI] /responses image_generation request inbound_model=%s mapped_model=%s account_type=%s", requestView.Model, upstreamModel, account.Type)
 		}
 		if codexImageGenerationBridgeEnabled {
-			if usesOpenAICodexIdentityProtocol(account) && applyDefaultCodexInstructions(decoded, upstreamModel) {
+			if !cacheableDefault && usesOpenAICodexIdentityProtocol(account) && applyDefaultCodexInstructions(decoded, upstreamModel) {
 				markDecodedModified()
 			}
 			if applyCodexImageGenerationBridgeInstructions(decoded) {
@@ -652,6 +666,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		if compatMessagesBridge {
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCompact:                           isCompactRequest,
+				SkipDefaultInstructions:             true,
 				PreserveToolCallIDs:                 true,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				ResponsesLite:                       responsesLite,
@@ -661,6 +676,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		} else {
 			codexResult = applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 				IsCompact:                           isCompactRequest,
+				SkipDefaultInstructions:             cacheableDefault,
 				OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 				ResponsesLite:                       responsesLite,
 			})
@@ -1182,7 +1198,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			)
 		}
 
-		upstreamReq, err := s.buildUpstreamRequest(upstreamCtx, c, account, body, token, reqStream, promptCacheKey, isCodexCLI)
+		upstreamReq, err := s.buildUpstreamRequestWithOptions(upstreamCtx, c, account, body, token, reqStream, promptCacheKey, isCodexCLI,
+			openAIUpstreamRequestBuildOptions{cacheableDefaultHandled: cacheableDefault})
 		if headerGuard == nil {
 			releaseUpstreamCtx()
 		}
@@ -1591,6 +1608,8 @@ func readOpenAIUpstreamRequestBodySnapshot(req *http.Request) ([]byte, error) {
 
 type openAIUpstreamRequestBuildOptions struct {
 	deferOAuthIdentityProjection bool
+	disableResponsesLite         bool
+	cacheableDefaultHandled      bool
 }
 
 func shouldForwardOpenAIResponsesViaRawChatCompletions(account *Account) bool {
@@ -1943,11 +1962,13 @@ func (s *OpenAIGatewayService) buildUpstreamRequestWithOptions(
 			return nil, kindErr
 		}
 		finalBody, finalizeErr := s.FinalizeOpenAIOAuthResponsesRequest(c, account, req, body, OpenAIOAuthResponsesFinalizeOptions{
-			Plan:             identityPlan,
-			FinalModel:       fields[0].String(),
-			FinalServiceTier: fields[1].String(),
-			RequestKind:      string(requestKind),
-			Transport:        "http",
+			Plan:                    identityPlan,
+			FinalModel:              fields[0].String(),
+			FinalServiceTier:        fields[1].String(),
+			DisableResponsesLite:    options.disableResponsesLite,
+			CacheableDefaultHandled: options.cacheableDefaultHandled,
+			RequestKind:             string(requestKind),
+			Transport:               "http",
 		})
 		if finalizeErr != nil {
 			return nil, fmt.Errorf("finalize openai OAuth Responses request: %w", finalizeErr)

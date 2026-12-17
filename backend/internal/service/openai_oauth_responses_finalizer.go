@@ -29,6 +29,9 @@ type OpenAIOAuthResponsesFinalizeOptions struct {
 	// alpha/search's web_search fallback). It overrides both manifest and
 	// client marker signals for this physical request.
 	DisableResponsesLite bool
+	// A cacheable developer prefix belongs only on the initial user turn.
+	// Keep instructions empty on continuations even after previous_response_id is stripped.
+	CacheableDefaultHandled bool
 }
 
 // FinalizeOpenAIOAuthResponsesRequest is the single final wire projection for
@@ -136,9 +139,11 @@ func (s *OpenAIGatewayService) FinalizeOpenAIOAuthResponsesRequest(
 			return body, err
 		}
 	}
-	finalInputBody, _, err = applyDefaultCodexInstructionsBody(finalInputBody, options.FinalModel)
-	if err != nil {
-		return body, err
+	if !options.CacheableDefaultHandled {
+		finalInputBody, _, err = applyDefaultCodexInstructionsBody(finalInputBody, options.FinalModel)
+		if err != nil {
+			return body, err
+		}
 	}
 	if modelCapabilities.UseResponsesLite {
 		finalInputBody, _, err = normalizeOpenAIResponsesLiteToolsPayload(finalInputBody)

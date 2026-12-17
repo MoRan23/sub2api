@@ -75,6 +75,22 @@ func TestResolveBillingServiceTierUsesResolvedCustomMultipliers(t *testing.T) {
 		require.Equal(t, "priority", got.Billing)
 		require.False(t, got.Downgraded)
 	})
+
+	t.Run("mixed tool turns compare actual channel prices independently", func(t *testing.T) {
+		result := &OpenAIForwardResult{TurnUsages: []OpenAIUsage{
+			{InputTokens: 100, RequestedServiceTier: "flex", ObservedServiceTier: "priority", HasTurnServiceTier: true},
+			{OutputTokens: 50, RequestedServiceTier: "priority", ObservedServiceTier: "flex", HasTurnServiceTier: true},
+		}}
+		last := resolveOpenAITurnUsageServiceTiers(&Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey}, result,
+			func(usage UsageTokens, tier string) *CostBreakdown {
+				return billing.computeTokenBreakdown(pricing, usage, 1, tier, false)
+			})
+		require.Equal(t, "priority", last.Billing)
+		for _, turn := range result.TurnUsages {
+			require.True(t, turn.HasBillingServiceTier)
+			require.Equal(t, "priority", turn.BillingServiceTier)
+		}
+	})
 }
 
 func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
