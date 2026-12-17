@@ -534,8 +534,11 @@ func TestDeepSeekNativeResponsesForwardRespectsNoneReasoningEffort(t *testing.T)
 				_, err = svc.Forward(context.Background(), nextContext, account, nextBody)
 				require.NoError(t, err)
 				require.Equal(t, "deepseek-flash", gjson.GetBytes(upstream.lastBody, "model").String())
-				if tc.effort == "none" {
-					require.False(t, gjson.GetBytes(upstream.lastBody, "reasoning.effort").Exists(), "the established upstream none filtering remains unchanged")
+				if platform == PlatformOpenAI {
+					require.Equal(t, tc.effort, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
+				}
+				if platform == PlatformDeepseek && tc.effort == "none" {
+					require.False(t, gjson.GetBytes(upstream.lastBody, "reasoning.effort").Exists())
 				}
 				items := gjson.GetBytes(upstream.lastBody, "input").Array()
 				if tc.expectedReasoning != "" {

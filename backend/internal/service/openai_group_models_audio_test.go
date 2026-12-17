@@ -81,11 +81,23 @@ func TestGroupCatalogAudioRespectsMappingAndRouting(t *testing.T) {
 			models := decodeCodexManifestModels(t, response.Body)
 			require.Len(t, models, 1)
 			modalities := models[0]["input_modalities"].([]any)
-			if routed {
-				require.Contains(t, modalities, "audio")
-				continue
-			}
-			require.NotContains(t, modalities, "audio")
+			require.Contains(t, modalities, "audio", "a route lacking a modality declaration is unknown")
 		}
+	}
+	accounts[1].SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{
+		"custom-audio": {InputModalities: []string{"text"}},
+	}})
+	empty := catalogFixture(`{"models":[]}`)
+	for _, routed := range []bool{true, false} {
+		group.ModelRoutingEnabled = routed
+		response, _, err := buildOpenAIGroupModelsCatalog(group, accounts, accounts, nil, empty, empty, "", true, nil)
+		require.NoError(t, err)
+		models := decodeCodexManifestModels(t, response.Body)
+		require.Len(t, models, 1)
+		if routed {
+			require.Contains(t, models[0]["input_modalities"], "audio")
+			continue
+		}
+		require.NotContains(t, models[0]["input_modalities"], "audio")
 	}
 }

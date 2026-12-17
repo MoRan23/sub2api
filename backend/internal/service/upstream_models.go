@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,12 +36,13 @@ const (
 
 type UpstreamModelMetadata struct {
 	ID                       string                     `json:"id"`
+	Type                     string                     `json:"type,omitempty"`
 	DisplayName              string                     `json:"display_name,omitempty"`
 	Description              string                     `json:"description,omitempty"`
 	Reasoning                *bool                      `json:"reasoning,omitempty"`
 	DefaultReasoningLevel    string                     `json:"default_reasoning_level,omitempty"`
-	SupportedReasoningLevels []string                   `json:"supported_reasoning_levels,omitempty"`
-	InputModalities          []string                   `json:"input_modalities,omitempty"`
+	SupportedReasoningLevels []string                   `json:"supported_reasoning_levels,omitzero"`
+	InputModalities          []string                   `json:"input_modalities,omitzero"`
 	ContextWindow            int64                      `json:"context_window,omitempty"`
 	MaxContextWindow         int64                      `json:"max_context_window,omitempty"`
 	MaxOutputTokens          int64                      `json:"max_output_tokens,omitempty"`
@@ -136,11 +138,39 @@ func (a *Account) GetUpstreamModelMetadataSnapshot() *UpstreamModelMetadataSnaps
 }
 
 func (a *Account) GetUpstreamModelMetadata(modelID string) (UpstreamModelMetadata, bool) {
+	if a == nil || a.Extra == nil {
+		return UpstreamModelMetadata{}, false
+	}
+	modelID = strings.TrimSpace(modelID)
+	raw := a.Extra[UpstreamModelMetadataExtraKey]
+	if raw == nil {
+		return UpstreamModelMetadata{}, false
+	}
+	if snapshot, ok := raw.(UpstreamModelMetadataSnapshot); ok {
+		metadata, found := snapshot.Models[modelID]
+		return metadata, found
+	}
+	// Database and Redis projections contain decoded JSON. Only decode the
+	// selected entry, never the full catalog for each model or request.
+	if fields, ok := firstMap(raw); ok {
+		if models, ok := firstMap(fields["models"]); ok {
+			entry, found := models[modelID]
+			if !found || entry == nil {
+				return UpstreamModelMetadata{}, false
+			}
+			body, err := json.Marshal(entry)
+			var metadata UpstreamModelMetadata
+			if err != nil || json.Unmarshal(body, &metadata) != nil {
+				return UpstreamModelMetadata{}, false
+			}
+			return metadata, true
+		}
+	}
 	snapshot := a.GetUpstreamModelMetadataSnapshot()
 	if snapshot == nil {
 		return UpstreamModelMetadata{}, false
 	}
-	metadata, ok := snapshot.Models[strings.TrimSpace(modelID)]
+	metadata, ok := snapshot.Models[modelID]
 	return metadata, ok
 }
 
@@ -215,14 +245,9 @@ func (s *AccountTestService) FetchUpstreamSupportedModels(ctx context.Context, a
 }
 
 // SyncUpstreamModelCatalog fetches the account's live model list, enriches
-// missing capability fields from the provider registry used by the upstream,
-// and persists a normalized account snapshot when complete metadata is available.
-//
-// Persistence is per-model: models with complete capability fields are saved even
-// when other IDs in the same sync remain incomplete. An incomplete warning is
-// still returned so admins can tell ID sync succeeded without a full capability
-// snapshot. When no model is complete, the existing account snapshot is left
-// untouched.
+// missing capability fields from the matching provider registry, and saves
+// each model's available declarations. Missing fields affect warnings only.
+// An ID-only or display-only list must not displace a capability snapshot.
 func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, account *Account) (*UpstreamModelCatalog, error) {
 	fetched, err := s.fetchUpstreamModelListWithObservation(ctx, account)
 	var (
@@ -309,9 +334,9 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 		}
 	}
 
-	completeMetadata := completeUpstreamModelMetadataSubset(capabilityIDs, catalog.Metadata)
+	savedMetadata := upstreamModelCapabilitySubset(capabilityIDs, catalog.Metadata)
 	persistedCapabilities := false
-	if len(completeMetadata) > 0 && account != nil && account.ID > 0 && s.accountRepo != nil {
+	if len(savedMetadata) > 0 && account != nil && account.ID > 0 && s.accountRepo != nil {
 		// Retain known metadata only for models still listed or explicitly mapped.
 		if previous := account.GetUpstreamModelMetadataSnapshot(); previous != nil {
 			retainedModels := capabilityIDs
@@ -326,21 +351,30 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 				if !exists {
 					continue
 				}
-				if entry, ok := completeMetadata[modelID]; ok {
+				entry, ok := savedMetadata[modelID]
+				if !ok {
+					savedMetadata[modelID] = old
+					continue
+				}
+				if !liveListAvailable {
+					entry, _ = mergeUpstreamModelMetadata(old, entry)
+				}
+				if liveListAvailable && !upstreamModelMetadataIsComplete(entry) {
+					entry, _ = mergeUpstreamModelMetadata(entry, old)
+				}
+				if len(old.CodexToolCapabilities) > 0 {
 					if entry.CodexToolCapabilities == nil {
 						entry.CodexToolCapabilities = make(map[string]json.RawMessage)
 					}
 					applyCodexToolCapabilities(entry.CodexToolCapabilities, old.CodexToolCapabilities, false)
-					completeMetadata[modelID] = entry
-				} else {
-					completeMetadata[modelID] = old
 				}
+				savedMetadata[modelID] = entry
 			}
 		}
 		snapshot := UpstreamModelMetadataSnapshot{
 			Source:   source,
 			SyncedAt: time.Now().UTC().Format(time.RFC3339),
-			Models:   completeMetadata,
+			Models:   savedMetadata,
 		}
 		if err := s.accountRepo.UpdateExtra(ctx, account.ID, map[string]any{UpstreamModelMetadataExtraKey: snapshot}); err != nil {
 			return nil, newUpstreamModelSyncInternalError("Failed to save upstream model metadata", err)
@@ -445,59 +479,61 @@ func upstreamCatalogNeedsRegistry(models []string, metadata map[string]UpstreamM
 func upstreamModelMetadataIsUseful(metadata UpstreamModelMetadata) bool {
 	return strings.TrimSpace(metadata.DisplayName) != "" ||
 		strings.TrimSpace(metadata.Description) != "" ||
+		metadata.hasCapabilities()
+}
+
+func (metadata UpstreamModelMetadata) hasCapabilities() bool {
+	return metadata.Type != "" ||
 		metadata.Reasoning != nil ||
-		len(metadata.SupportedReasoningLevels) > 0 ||
-		len(metadata.InputModalities) > 0 ||
+		metadata.SupportedReasoningLevels != nil ||
+		metadata.InputModalities != nil ||
 		len(metadata.CodexToolCapabilities) > 0 ||
 		metadata.ContextWindow > 0 ||
 		metadata.MaxContextWindow > 0 ||
 		metadata.MaxOutputTokens > 0
 }
 
-// upstreamModelMetadataIsComplete reports whether a snapshot entry is safe to
-// persist and later prefer over local Codex name-based fallbacks.
+func (metadata UpstreamModelMetadata) nonChat() bool {
+	return metadata.Type == "embedding" || metadata.Type == "decision"
+}
+
+// Completeness controls registry lookups and warnings, never persistence.
 func upstreamModelMetadataIsComplete(metadata UpstreamModelMetadata) bool {
+	if metadata.nonChat() {
+		return true
+	}
 	if metadata.Reasoning == nil {
 		return false
 	}
-	if len(normalizeCodexInputModalities(metadata.InputModalities)) == 0 {
+	if len(metadata.InputModalities) == 0 {
 		return false
 	}
-	if metadata.ContextWindow <= 0 {
-		return false
-	}
-	if *metadata.Reasoning && len(normalizeReasoningLevels(metadata.SupportedReasoningLevels)) == 0 {
-		return false
-	}
-	return true
+	return metadata.ContextWindow > 0
 }
 
-func completeUpstreamModelMetadataSubset(
+func upstreamModelCapabilitySubset(
 	modelIDs []string,
 	metadata map[string]UpstreamModelMetadata,
 ) map[string]UpstreamModelMetadata {
 	if len(metadata) == 0 {
 		return nil
 	}
-	complete := make(map[string]UpstreamModelMetadata)
+	saved := make(map[string]UpstreamModelMetadata)
 	for _, modelID := range modelIDs {
 		modelID = strings.TrimSpace(modelID)
 		if modelID == "" {
 			continue
 		}
 		entry, ok := metadata[modelID]
-		if !ok || !upstreamModelMetadataIsComplete(entry) {
+		if !ok || !entry.hasCapabilities() {
 			continue
 		}
 		if strings.TrimSpace(entry.ID) == "" {
 			entry.ID = modelID
 		}
-		complete[modelID] = entry
+		saved[modelID] = entry
 	}
-	if len(complete) == 0 {
-		return nil
-	}
-	return complete
+	return saved
 }
 
 func mergeUpstreamModelMetadata(primary, fallback UpstreamModelMetadata) (UpstreamModelMetadata, bool) {
@@ -515,21 +551,23 @@ func mergeUpstreamModelMetadata(primary, fallback UpstreamModelMetadata) (Upstre
 		merged.Description = strings.TrimSpace(fallback.Description)
 		changed = true
 	}
-	if merged.Reasoning == nil && fallback.Reasoning != nil {
-		reasoning := *fallback.Reasoning
-		merged.Reasoning = &reasoning
+	if merged.Type == "" && fallback.Type != "" {
+		merged.Type = fallback.Type
 		changed = true
 	}
-	if strings.TrimSpace(merged.DefaultReasoningLevel) == "" && strings.TrimSpace(fallback.DefaultReasoningLevel) != "" {
-		merged.DefaultReasoningLevel = strings.TrimSpace(fallback.DefaultReasoningLevel)
+	// An explicit reasoning declaration without efforts means provider-managed
+	// reasoning. Do not inherit presets from an older snapshot or registry.
+	if merged.Reasoning == nil && merged.SupportedReasoningLevels == nil &&
+		(fallback.Reasoning != nil || fallback.SupportedReasoningLevels != nil) {
+		merged.Reasoning = fallback.Reasoning
+		merged.SupportedReasoningLevels = fallback.SupportedReasoningLevels
+		if merged.DefaultReasoningLevel == "" {
+			merged.DefaultReasoningLevel = fallback.DefaultReasoningLevel
+		}
 		changed = true
 	}
-	if len(merged.SupportedReasoningLevels) == 0 && len(fallback.SupportedReasoningLevels) > 0 {
-		merged.SupportedReasoningLevels = append([]string(nil), fallback.SupportedReasoningLevels...)
-		changed = true
-	}
-	if len(merged.InputModalities) == 0 && len(fallback.InputModalities) > 0 {
-		merged.InputModalities = append([]string(nil), fallback.InputModalities...)
+	if merged.InputModalities == nil && fallback.InputModalities != nil {
+		merged.InputModalities = fallback.InputModalities
 		changed = true
 	}
 	if merged.ContextWindow <= 0 && fallback.ContextWindow > 0 {
@@ -656,9 +694,6 @@ func upstreamMetadataFromModelsDevModel(modelID string, model modelsDevModel) Up
 		MaxContextWindow:         model.Limit.Context,
 		MaxOutputTokens:          model.Limit.Output,
 	}
-	if len(levels) > 0 {
-		metadata.DefaultReasoningLevel = levels[0]
-	}
 	if strings.TrimSpace(model.ID) != "" {
 		metadata.ID = strings.TrimSpace(model.ID)
 	}
@@ -666,7 +701,7 @@ func upstreamMetadataFromModelsDevModel(modelID string, model modelsDevModel) Up
 }
 
 func reasoningLevelsFromModelsDevOptions(options []modelsDevReasoningOption) []string {
-	levels := make([]string, 0)
+	var levels []string
 	for _, option := range options {
 		if !strings.EqualFold(strings.TrimSpace(option.Type), "effort") {
 			continue
@@ -1597,9 +1632,10 @@ type upstreamModelEntryMetadata struct {
 
 type upstreamModelCapabilityEntry struct {
 	upstreamModelEntry
+	Type                     string                     `json:"type"`
 	DisplayName              string                     `json:"display_name"`
 	Description              string                     `json:"description"`
-	Reasoning                *bool                      `json:"reasoning"`
+	Reasoning                json.RawMessage            `json:"reasoning"`
 	DefaultReasoningLevel    string                     `json:"default_reasoning_level"`
 	SupportedReasoningLevels []json.RawMessage          `json:"supported_reasoning_levels"`
 	ReasoningOptions         []modelsDevReasoningOption `json:"reasoning_options"`
@@ -1615,6 +1651,18 @@ type upstreamModelCapabilityEntry struct {
 	ThinkingBudget           *int64                     `json:"thinkingBudget"`
 	MaxTokens                int64                      `json:"maxTokens"`
 	MaxOutputTokensCamel     int64                      `json:"maxOutputTokens"`
+	Capabilities             struct {
+		Reasoning json.RawMessage `json:"reasoning"`
+	} `json:"capabilities"`
+}
+
+type upstreamReasoningDescriptor struct {
+	Supported *bool `json:"supported"`
+	Default   struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+	} `json:"default"`
+	Effort []string `json:"effort"`
 }
 
 func extractUpstreamModelIDs(body []byte) ([]string, error) {
@@ -1639,9 +1687,9 @@ func extractUpstreamModelCatalog(body []byte, grok bool) ([]string, map[string]U
 	metadata := make(map[string]UpstreamModelMetadata)
 	for _, raw := range entries {
 		var capability upstreamModelCapabilityEntry
-		if err := json.Unmarshal(raw, &capability); err != nil {
-			continue
-		}
+		// Entries are already valid JSON. A provider-specific field with an
+		// unexpected type must not discard the ID or the other decoded fields.
+		_ = json.Unmarshal(raw, &capability)
 		modelID := strings.TrimSpace(selectID(capability.upstreamModelEntry))
 		if modelID == "" {
 			continue
@@ -1700,15 +1748,33 @@ func extractUpstreamModelRawEntries(body []byte) ([]json.RawMessage, error) {
 }
 
 func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapabilityEntry) UpstreamModelMetadata {
+	reasoning, nestedDefault, nestedLevels := parseUpstreamReasoning(entry.Reasoning)
+	if len(entry.Capabilities.Reasoning) != 0 {
+		supported, preset, efforts := parseUpstreamReasoning(entry.Capabilities.Reasoning)
+		if reasoning == nil {
+			reasoning = supported
+		}
+		if nestedLevels == nil {
+			nestedLevels = efforts
+		}
+		if nestedDefault == "" {
+			nestedDefault = preset
+		}
+	}
 	levels := reasoningLevelsFromRawEntries(entry.SupportedReasoningLevels)
-	if len(levels) == 0 {
+	if levels == nil {
+		levels = nestedLevels
+	}
+	if levels == nil {
 		levels = reasoningLevelsFromModelsDevOptions(entry.ReasoningOptions)
 	}
-	reasoning := entry.Reasoning
+	if entry.DefaultReasoningLevel == "" {
+		entry.DefaultReasoningLevel = nestedDefault
+	}
 	if reasoning == nil {
 		reasoning = entry.SupportsThinking
 	}
-	if len(levels) == 0 && entry.SupportsThinking != nil && *entry.SupportsThinking {
+	if levels == nil && entry.SupportsThinking != nil && *entry.SupportsThinking {
 		level := "high"
 		fixedLevel := normalizeReasoningLevel(modelID[strings.LastIndex(modelID, "-")+1:])
 		// Provider-declared custom values are preserved, but a model suffix alone
@@ -1733,11 +1799,11 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 			// Bare and tiered AGY models accept configurable budgets. The fetched
 			// thinkingBudget is their default, not the only supported budget.
 			levels = []string{"low", "medium", "high"}
-			if entry.DefaultReasoningLevel == "" {
-				entry.DefaultReasoningLevel = level
-			}
 		} else {
 			levels = []string{level}
+		}
+		if entry.DefaultReasoningLevel == "" {
+			entry.DefaultReasoningLevel = level
 		}
 	}
 	if reasoning == nil && len(levels) > 0 {
@@ -1745,10 +1811,10 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 		reasoning = &inferred
 	}
 	modalities := entry.InputModalities
-	if len(modalities) == 0 {
+	if modalities == nil {
 		modalities = entry.Modalities.Input
 	}
-	if len(modalities) == 0 && (entry.SupportsImages != nil || entry.SupportsThinking != nil || entry.MaxTokens > 0) {
+	if modalities == nil && (entry.SupportsImages != nil || entry.SupportsThinking != nil || entry.MaxTokens > 0) {
 		// AGY models accept text; image input requires an explicit capability.
 		modalities = []string{"text"}
 		if entry.SupportsImages != nil && *entry.SupportsImages {
@@ -1773,8 +1839,8 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 		maxOutputTokens = entry.MaxOutputTokensCamel
 	}
 	defaultReasoningLevel := normalizeReasoningLevel(entry.DefaultReasoningLevel)
-	if defaultReasoningLevel == "" && len(levels) > 0 {
-		defaultReasoningLevel = levels[0]
+	if !stringSliceContains(levels, defaultReasoningLevel) {
+		defaultReasoningLevel = ""
 	}
 	displayName := strings.TrimSpace(entry.DisplayName)
 	if displayName == "" {
@@ -1785,6 +1851,7 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 	}
 	return UpstreamModelMetadata{
 		ID:                       modelID,
+		Type:                     strings.ToLower(strings.TrimSpace(entry.Type)),
 		DisplayName:              displayName,
 		Description:              strings.TrimSpace(entry.Description),
 		Reasoning:                reasoning,
@@ -1797,7 +1864,31 @@ func upstreamMetadataFromCapabilityEntry(modelID string, entry upstreamModelCapa
 	}
 }
 
+func parseUpstreamReasoning(raw json.RawMessage) (*bool, string, []string) {
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		return nil, "", nil
+	}
+	if raw[0] != '{' {
+		var supported *bool
+		if json.Unmarshal(raw, &supported) != nil {
+			return nil, "", nil
+		}
+		return supported, "", nil
+	}
+	var descriptor upstreamReasoningDescriptor
+	_ = json.Unmarshal(raw, &descriptor)
+	levels := normalizeReasoningLevels(descriptor.Effort)
+	defaultLevel := ""
+	if strings.EqualFold(strings.TrimSpace(descriptor.Default.Type), "effort") {
+		defaultLevel = normalizeReasoningLevel(descriptor.Default.Value)
+	}
+	return descriptor.Supported, defaultLevel, levels
+}
+
 func reasoningLevelsFromRawEntries(entries []json.RawMessage) []string {
+	if entries == nil {
+		return nil
+	}
 	levels := make([]string, 0, len(entries))
 	for _, raw := range entries {
 		var effort string
@@ -1816,6 +1907,9 @@ func reasoningLevelsFromRawEntries(entries []json.RawMessage) []string {
 }
 
 func normalizeReasoningLevels(levels []string) []string {
+	if levels == nil {
+		return nil
+	}
 	seen := make(map[string]struct{}, len(levels))
 	normalized := make([]string, 0, len(levels))
 	for _, level := range levels {
@@ -1848,18 +1942,25 @@ func normalizeReasoningLevel(level string) string {
 }
 
 func normalizeCodexInputModalities(modalities []string) []string {
-	seen := make(map[string]struct{}, len(modalities))
-	normalized := make([]string, 0, len(modalities))
+	if modalities == nil {
+		return nil
+	}
+	normalized := make([]string, 0, min(len(modalities), 3))
 	for _, modality := range modalities {
 		modality = strings.ToLower(strings.TrimSpace(modality))
+		if kind, subtype, mime := strings.Cut(modality, "/"); mime && subtype != "" {
+			modality = kind
+		}
 		if modality != "text" && modality != "image" && modality != "audio" {
 			continue
 		}
-		if _, exists := seen[modality]; exists {
+		if stringSliceContains(normalized, modality) {
 			continue
 		}
-		seen[modality] = struct{}{}
 		normalized = append(normalized, modality)
+		if len(normalized) == 3 {
+			break
+		}
 	}
 	return normalized
 }

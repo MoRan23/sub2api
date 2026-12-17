@@ -37,7 +37,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		return s.forwardCodexEngine(ctx, c, account, body, endpoint, "")
 	}
-	ingressModel := gjson.GetBytes(body, "model").String()
+	ingress := newOpenAIRequestView(body)
+	ingressModel := ingress.Model
 	ctx = withOpenAIDaybreakHTTPInboundModel(ctx, c, ingressModel)
 	ctx, account, scopeErr := s.prepareOpenAIOAuthRequestScope(ctx, c, account, body)
 	if scopeErr != nil {
@@ -58,7 +59,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	// stale stream=false marker behind.  Refresh it from the immutable ingress
 	// body before any OAuth identity fallback or plan resolution runs.
 	if c != nil {
-		setOpenAIClientRequestedStream(c, newOpenAIRequestView(body).Stream)
+		setOpenAIClientRequestedStream(c, ingress.Stream)
 	}
 	if account != nil && usesOpenAICodexIdentityProtocol(account) {
 		capture, captured := OpenAIOAuthIdentityCaptureFromContext(c)
@@ -83,24 +84,39 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 	beginUpstreamResponseModelObservation(c)
 	ClearActualOpenAIUpstreamEndpoint(c)
-	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
+	rawChat := shouldForwardOpenAIResponsesViaRawChatCompletions(account)
+	if rawChat {
 		SetActualOpenAIUpstreamEndpoint(c, "/v1/chat/completions")
 	}
 	originalReasoningBody := body
 	finalModel := ingressModel
+	compactPath := isOpenAIResponsesCompactPath(c)
+	explicitNone := strings.EqualFold(ingress.ReasoningEffort, "none") || strings.EqualFold(ingress.ReasoningEffortTop, "none")
+	explicitMinimal := strings.EqualFold(ingress.ReasoningEffort, "minimal") || strings.EqualFold(ingress.ReasoningEffortTop, "minimal")
+	customResponses := account.IsOpenAIApiKey() && !rawChat && !compactPath &&
+		GetOpenAIClientTransport(c) != OpenAIClientTransportWS && !isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL())
 	if account.IsOpenAI() {
 		finalModel = s.resolveOpenAIResponsesHTTPFinalModel(c, account, ingressModel)
-		normalized, err := normalizeGPT63HTTPResponsesRequest(c, body, finalModel)
+		normalized, err := normalizeGPT63HTTPResponsesRequest(c, body, finalModel, customResponses && (explicitNone || explicitMinimal))
 		if err != nil {
 			return nil, err
 		}
 		body = normalized
 	}
-	filteredBody, filterErr := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
-	if filterErr != nil {
-		return nil, filterErr
+	filterNone := !customResponses
+	if customResponses && explicitNone && !account.IsOpenAIPassthroughEnabled() {
+		// A missing effort list can mean provider-managed reasoning. Only
+		// the non-reasoning Codex placeholder is safe to drop.
+		metadata, _ := account.GetUpstreamModelMetadata(finalModel)
+		filterNone = metadata.Reasoning != nil && !*metadata.Reasoning && !stringSliceContains(metadata.SupportedReasoningLevels, "none")
 	}
-	body = filteredBody
+	if filterNone {
+		filteredBody, filterErr := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
+		if filterErr != nil {
+			return nil, filterErr
+		}
+		body = filteredBody
+	}
 	clearGrokResponsesClientToolMapping(c)
 	clearOpenAIResponsesClientToolMapping(c)
 	clearOpenAIResponsesNamespaceNames(c)
@@ -181,7 +197,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 
 	passthroughEnabled := account.IsOpenAIPassthroughEnabled()
-	compactPath := isOpenAIResponsesCompactPath(c)
 	var routingModel, upstreamProtocol, webToolModel string
 	var deepSeekReplay *deepSeekResponsesReplayState
 	if account.Type == AccountTypeAPIKey && (account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek) &&
@@ -195,9 +210,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		if deepSeekResponsesHTTPEnabled(c, account, deepSeekModel, upstreamProtocol, compactPath) {
 			identity := resolveDeepSeekResponsesIdentity(c, originalReasoningBody, apiKeyID)
-			suppressReasoningReplay := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning.effort").String()), "none") ||
-				strings.EqualFold(strings.TrimSpace(gjson.GetBytes(originalReasoningBody, "reasoning_effort").String()), "none")
-			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, identity.executionScope, suppressReasoningReplay)
+			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, identity.executionScope, explicitNone)
 			deepSeekReplay.identitySource = identity.source
 			deepSeekReplay.identityConflicts = identity.conflicts
 		}
@@ -549,7 +562,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Upstream model resolved: %s -> %s (account: %s, type: %s, isCodexCLI: %v)", billingModel, upstreamModel, account.Name, account.Type, isCodexCLI)
 		}
 	}
-	if requestView.ReasoningEffort == "minimal" {
+	if !customResponses && requestView.ReasoningEffort == "minimal" {
 		markPatchSet("reasoning.effort", "none")
 		logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Normalized reasoning.effort: minimal -> none (account: %s)", account.Name)
 	}

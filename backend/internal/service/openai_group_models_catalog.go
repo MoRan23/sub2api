@@ -166,7 +166,11 @@ func (s *OpenAIGatewayService) fetchGroupOfficialCodexModels(ctx context.Context
 		}
 		manifest, err := s.fetchCodexModelsManifest(ctx, scoped, clientVersion, "", true)
 		if err == nil {
-			return manifest, scoped
+			// A pinned catalog can supply membership while another OAuth
+			// account supplies the official descriptor. Keep their scopes apart.
+			result := *manifest
+			result.catalogAccountID = account.ID
+			return &result, scoped
 		}
 	}
 	return nil, nil
@@ -192,19 +196,17 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	// discards Codex fields. These are metadata only; membership is filtered below.
 	fixedByID := make(map[string]json.RawMessage)
 	fixedMetadata := make(map[string]map[string]json.RawMessage)
-	fixedAudio := make(map[int64]map[string]bool, len(fixed))
+	live := make(groupModelDeclarations, len(fixed)+len(automatic))
 	for _, result := range fixed {
-		audio := fixedAudio[result.account.ID]
-		if audio == nil {
-			audio = make(map[string]bool)
-			fixedAudio[result.account.ID] = audio
+		entriesByID := live[result.account.ID]
+		if entriesByID == nil {
+			entriesByID = make(map[string]json.RawMessage)
+			live[result.account.ID] = entriesByID
 		}
 		if _, entries, sourceErr := modelCatalogEntries(result.response.upstreamSourceBody, "models"); sourceErr == nil {
 			for id, raw := range indexCodexCatalogModels(entries) {
-				if _, exists := audio[id]; !exists {
-					if supported, declared := catalogModelAudioDeclaration(raw); declared {
-						audio[id] = supported
-					}
+				if entriesByID[id] == nil {
+					entriesByID[id] = raw
 				}
 				if fixedByID[id] == nil && fixedMetadata[id] == nil {
 					fixedByID[id] = raw
@@ -225,10 +227,8 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 					delete(fields, key)
 				}
 				id = strings.TrimSpace(id)
-				if _, exists := audio[id]; !exists {
-					if supported, declared := catalogModelAudioDeclaration(raw); declared {
-						audio[id] = supported
-					}
+				if entriesByID[id] == nil {
+					entriesByID[id] = raw
 				}
 				if len(fields) != 0 && fixedMetadata[id] == nil && fixedByID[id] == nil {
 					fixedMetadata[id] = fields
@@ -236,7 +236,14 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			}
 		}
 	}
-	automaticIDs, automaticDescriptors, automaticStandard, err := indexAutomaticOpenAIGroupSources(group, automatic, fixedAudio)
+	officialID := official.catalogAccountID
+	if officialID == 0 && fixed == nil && selected != nil && selected.IsOpenAIOAuthLike() {
+		officialID = selected.ID
+	}
+	if officialID != 0 && official != public && live[officialID] == nil {
+		live[officialID] = officialByID
+	}
+	automaticIDs, automaticDescriptors, automaticStandard, err := indexAutomaticOpenAIGroupSources(group, automatic, live)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -272,18 +279,14 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 				ids = append(ids, entry.Slug)
 			}
 		}
-		mappingAccounts := make([]Account, 0, len(visible))
-		for _, account := range visible {
-			if !openAIGroupCatalogIgnoresModelMapping(&account) {
-				mappingAccounts = append(mappingAccounts, account)
-			}
-		}
-		ids = append(ids, openAIConfiguredCodexModelIDs(mappingAccounts)...)
+		ids = append(ids, collectConfiguredCodexModelIDs(visible, openAIGroupCatalogIgnoresModelMapping)...)
 		// Preserve standard Images discovery without adding stale LLM defaults
 		// back into the official catalog. Codex pickers continue to omit media.
-		for _, id := range openai.DefaultModelIDs() {
-			if isCodexDedicatedMediaModel(id) {
-				ids = append(ids, id)
+		if !codex {
+			for _, id := range openai.DefaultModelIDs() {
+				if isCodexDedicatedMediaModel(id) {
+					ids = append(ids, id)
+				}
 			}
 		}
 		if group.ModelAllowlistEnabled() {
@@ -350,6 +353,16 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	models := make([]json.RawMessage, 0, len(ids))
 	unknownIDs := make([]string, 0)
 	descriptors := make(map[string]json.RawMessage, len(ids))
+	routes := visible
+	if fixed != nil {
+		routes = accounts
+	}
+	var declarations groupModelDeclarations
+	var overrides map[string]codexModelMetadataOverride
+	if codex {
+		declarations = live
+		overrides = make(map[string]codexModelMetadataOverride, len(ids))
+	}
 	for _, id := range ids {
 		if raw := hiddenAuto[id]; raw != nil && !(group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, id)) {
 			descriptors[id], _, err = codexModelWithVisibility(raw, "list")
@@ -358,7 +371,16 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			}
 			continue
 		}
-		target := openAIGroupCatalogMetadataTarget(group, accounts, id)
+		target, metadata := declarations.forModel(group, visible, id)
+		if fixed != nil {
+			target = openAIGroupCatalogMetadataTarget(group, routes, id)
+		}
+		if codex {
+			if metadata.nonChat() {
+				continue
+			}
+			overrides[id] = metadata
+		}
 		sourceIndex := fixedByID
 		upstreamFields := fixedMetadata[id]
 		if upstreamFields != nil {
@@ -390,15 +412,13 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			unknownIDs = append(unknownIDs, id)
 			continue
 		}
-		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, upstreamFields,
-			openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-			group.DeepSeekCyberCatalogOverride)
+		descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, upstreamFields, overrides[id], group.DeepSeekCyberCatalogOverride)
 		if err != nil {
 			return nil, nil, err
 		}
 	}
 	if len(unknownIDs) > 0 {
-		fallback, buildErr := buildCodexModelsManifestForAccounts(PlatformOpenAI, unknownIDs, openAIGroupCatalogSynthesisAccounts(accounts), group, nil, true)
+		fallback, buildErr := buildCodexModelsManifestForAccounts(PlatformOpenAI, unknownIDs, openAIGroupCatalogSynthesisAccounts(routes), group, nil, true)
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
@@ -407,13 +427,11 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 			return nil, nil, decodeErr
 		}
 		for id, raw := range indexCodexCatalogModels(entries) {
-			metadataID := openAIGroupCatalogMetadataTarget(group, accounts, id)
+			metadataID := openAIGroupCatalogMetadataTarget(group, routes, id)
 			if fixedMetadata[id] != nil {
 				metadataID = id
 			}
-			descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id],
-				openAIGroupCatalogSupportsAudioInput(group, accounts, fixedAudio, id, metadataID, raw),
-				group.DeepSeekCyberCatalogOverride)
+			descriptors[id], err = projectOpenAIGroupCodexDescriptor(raw, id, metadataID, fixedMetadata[id], overrides[id], group.DeepSeekCyberCatalogOverride)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -422,7 +440,11 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 	for _, id := range ids {
 		if raw := descriptors[id]; raw != nil {
 			models = append(models, raw)
-		} else if !codex && isCodexDedicatedMediaModel(id) {
+			continue
+		}
+		// The ordinary /models list also exposes non-chat IDs omitted by
+		// the Codex fallback builder. Membership was authorized above.
+		if !codex {
 			raw, _ := json.Marshal(map[string]string{"slug": id, "display_name": id})
 			models = append(models, raw)
 		}
@@ -566,14 +588,14 @@ func selectOpenAIGroupCodexDescriptor(publicID, targetID string, fixed, official
 	return nil, targetID
 }
 
-func projectOpenAIGroupCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput, deepSeekCyberOverride bool) (json.RawMessage, error) {
+func projectOpenAIGroupCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, metadata codexModelMetadataOverride, deepSeekCyberOverride bool) (json.RawMessage, error) {
 	if deepSeekCyberOverride && (publicID == deepSeekFlashCyberCatalogModel || (metadataID == deepSeekFlashCyberCatalogModel && len(upstreamFields) == 0)) {
 		return projectDeepSeekFlashCyberDescriptor(publicID)
 	}
-	return projectOfficialCodexDescriptor(raw, publicID, metadataID, upstreamFields, audioInput)
+	return projectOfficialCodexDescriptor(raw, publicID, metadataID, upstreamFields, metadata)
 }
 
-func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, audioInput bool) (json.RawMessage, error) {
+func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID string, upstreamFields map[string]json.RawMessage, metadata codexModelMetadataOverride) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return nil, err
@@ -600,7 +622,10 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 	}
 	fields["shell_type"] = json.RawMessage(`"unified_exec"`)
 	fields["visibility"] = json.RawMessage(`"list"`)
-	if !audioInput {
+	if _, overridden := codexUserModelDescriptorOverride(canonicalCyberDescriptorID(metadataID)); !overridden {
+		applyGroupModelDeclarations(fields, metadata, metadataID)
+	}
+	if !metadata.audioInput {
 		var modalities []string
 		if json.Unmarshal(fields["input_modalities"], &modalities) == nil && stringSliceContains(modalities, "audio") {
 			fields["input_modalities"], _ = json.Marshal(codexAudioInputModalities(modalities, false))
@@ -643,27 +668,8 @@ func openAIGroupCatalogCanRoute(group *Group, accounts []Account, modelID string
 }
 
 func openAIGroupCatalogMetadataTarget(group *Group, accounts []Account, modelID string) string {
-	routed := group.GetRoutingAccountIDs(modelID)
-	targets := make(map[string]struct{})
-	for i := range accounts {
-		account := &accounts[i]
-		if account.Platform != PlatformOpenAI || !account.IsModelSupported(modelID) || (len(routed) != 0 && !containsInt64(routed, account.ID)) {
-			continue
-		}
-		target := modelID
-		if !openAIGroupCatalogUsesPassthroughNames(account) {
-			if mapped, matched := account.ResolveMappedModel(modelID); matched && strings.TrimSpace(mapped) != "" {
-				target = strings.TrimSpace(mapped)
-			}
-		}
-		targets[target] = struct{}{}
-	}
-	if len(targets) == 1 {
-		for target := range targets {
-			return target
-		}
-	}
-	return modelID
+	target, _ := groupModelDeclarations(nil).forModel(group, accounts, modelID)
+	return target
 }
 
 func openAIGroupCatalogIgnoresModelMapping(account *Account) bool {

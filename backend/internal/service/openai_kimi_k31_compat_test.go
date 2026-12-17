@@ -16,11 +16,8 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// Exercise the gateway boundaries, not just the effort normalizer: model
-// mapping must happen before model-specific effort handling. On the Responses
-// path none is the Codex catalog placeholder and is stripped for compatible
-// upstreams, exactly like every other Kimi model, so clients that still hold
-// the previous none-only catalog keep working with K3.1's default effort.
+// A mapped Kimi name alone cannot identify a catalog-only placeholder.
+// Keep the explicit effort on the wire across all three ingress protocols.
 func TestKimiK31MappedReasoningAcrossProtocols(t *testing.T) {
 	for _, model := range []string{"k3.1-pro", "k3.1-pro-highspeed"} {
 		for _, protocol := range []string{"responses", "chat/completions", "messages"} {
@@ -67,10 +64,6 @@ func TestKimiK31MappedReasoningAcrossProtocols(t *testing.T) {
 					require.NotNil(t, upstream.lastReq)
 					require.Equal(t, "/v1/responses", upstream.lastReq.URL.Path)
 					require.Equal(t, model, gjson.GetBytes(upstream.lastBody, "model").String())
-					if protocol == "responses" && effort == "none" {
-						require.False(t, gjson.GetBytes(upstream.lastBody, "reasoning.effort").Exists())
-						return
-					}
 					require.Equal(t, effort, gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
 				})
 			}

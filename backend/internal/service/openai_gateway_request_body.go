@@ -1804,7 +1804,12 @@ func normalizeOpenAIOAuthResponsesCompatibilityBody(body []byte) ([]byte, bool, 
 	return replaceOpenAIRawInput(normalized, input, items), true, nil
 }
 
-func normalizeGPT63HTTPResponsesRequest(c *gin.Context, body []byte, model string) ([]byte, error) {
+func normalizeGPT63HTTPResponsesRequest(c *gin.Context, body []byte, model string, providerEffort bool) ([]byte, error) {
+	// Compatible providers define their own effort presets, even for GPT aliases.
+	if providerEffort && openai.GPT63ModelID(model) != "" {
+		normalized, _, err := normalizeGPT6ResponsesSampling(body, model)
+		return normalized, err
+	}
 	normalized, err := normalizeGPT63ResponsesRequest(body, model)
 	if err == nil {
 		return normalized, nil

@@ -59,7 +59,7 @@ func TestGPT62And63GroupCatalogUsesCompleteFallbackWithoutReplacingLiveFields(t 
 			raw, sourceID := selectOpenAIGroupCodexDescriptor(model, model, nil, nil, nil)
 			require.Equal(t, model, sourceID)
 			require.NotEmpty(t, raw)
-			projected, err := projectOfficialCodexDescriptor(raw, model, sourceID, nil, true)
+			projected, err := projectOfficialCodexDescriptor(raw, model, sourceID, nil, codexModelMetadataOverride{audioInput: true})
 			require.NoError(t, err)
 			var got map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(projected, &got))
@@ -126,7 +126,7 @@ func TestUserCatalogOfficialDescriptorsAreListed(t *testing.T) {
 					raw, err := json.Marshal(expected)
 					require.NoError(t, err)
 					original := string(raw)
-					projected, err := projectOfficialCodexDescriptor(raw, publicID, slug, nil, true)
+					projected, err := projectOfficialCodexDescriptor(raw, publicID, slug, nil, codexModelMetadataOverride{audioInput: true})
 					require.NoError(t, err)
 					expected["slug"], err = json.Marshal(publicID)
 					require.NoError(t, err)

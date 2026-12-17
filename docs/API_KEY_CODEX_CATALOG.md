@@ -7,11 +7,13 @@ OpenAI 分组未启用固定目录来源时，优先使用可用的 OAuth 目录
 - `models[]` 中的完整模型描述保留原始字段，包括 `base_instructions`、`model_messages`、上下文长度、推理档位、`null` 和未知扩展字段。
 - 上游只返回标准 `data[]` 时保留其扩展元数据；缺失的能力信息继续使用现有目录补全规则。上游已经提供提示词时，不再用本地 `model_messages` 覆盖它。
 - 同名模型优先使用公开模型自身的描述，缺失时才继承明确映射的目标。继承时保留公开名称。
-- 多个来源提供同名原生描述时，按账号 `priority` 升序、账号 ID 升序选择整份描述，不拼接不同账号的能力字段。
+- 多个来源提供同名原生描述时，按账号 `priority` 升序、账号 ID 升序选择基础描述。实际可路由账号的上下文窗口及最大窗口分别取最小值，输入模态和推理档位分别取交集。某个字段未知时，该账号不参与该字段的合并。若显式路由只指定一个账号，则采用该账号的能力。
+- 图片和音频的 MIME 类型会归一为 `image` 和 `audio`。已声明支持推理但未列出固定档位时，保留推理能力，档位列表为空，默认行为由上游决定。上游明确指定的有效默认值优先于本地模板。
+- 标记为 `embedding` 或 `decision` 的模型保留在普通模型列表和账号同步结果中，Codex 选择器与糖果测试会排除它们。
 - 每个来源先按自身账号与分组的授权、路由规则投影，再参与合并。其他账号的授权不会使该来源被禁止的模型元数据进入结果。
 - 客户端目录仍统一使用 `visibility: list`、`shell_type: unified_exec`，并保留已有音频能力判断和显式 Cyber 目录覆盖规则。
 
-完整元数据保存在目录缓存中，账号 `Extra` 的能力摘要继续用于原有调度与管理功能。模型目录变化不会修改服务端缺省提示词或客户端请求正文。
+完整元数据保存在目录缓存中，账号 `Extra` 按字段保存已知能力。原生 HTTP Responses 转发至第三方 OpenAI API Key 账号时，保留客户端指定的 `minimal` 和 `none`，即使能力未知。仅在确认模型不支持推理时清理兼容占位 `none`。管理员配置的档位映射和上限继续优先。
 
 ## 缓存与刷新
 
@@ -29,7 +31,9 @@ API Key 发现阶段最多并发 4 个来源，使用有界超时；源刷新同
 
 OpenAI groups without pinned catalog sources prefer a usable OAuth catalog, including its valid cache. If none is available, the gateway merges all routable API Key catalogs in the group. Pinned-source behavior is unchanged.
 
-Complete upstream model descriptors retain prompts, reasoning settings, context limits, null values, and extension fields. Native public descriptors take precedence over mapped targets; otherwise the public name is preserved while inheriting the target's metadata. Conflicts select one complete descriptor by ascending account priority and ID. Authorization is applied independently to each source before merging.
+Complete upstream model descriptors retain prompts, reasoning settings, context limits, null values, and extension fields. Native public descriptors take precedence over mapped targets. Sources are authorized individually. Account priority and ID select the base description. Routable accounts contribute the smallest declared context limits and the intersection of declared modalities and effort levels. Unknown fields are skipped independently. Routing exclusively to one account preserves its capabilities.
+
+Image and audio MIME types map to Codex input types. Reasoning without fixed efforts leaves the list empty and the default up to the provider. Embedding and decision models remain in the standard list and account sync, and are omitted from Codex and Candy selectors. Native HTTP Responses to third-party OpenAI API keys preserve explicit `minimal` and `none` unless administrator policies apply or `none` is a compatibility placeholder for a known non-reasoning model.
 
 The existing client projection rules still apply: list visibility, unified-exec shell, audio capability handling, and explicit Cyber overrides. Raw catalog metadata is cached separately from the account capability summary. It does not replace server defaults or explicit client instructions.
 

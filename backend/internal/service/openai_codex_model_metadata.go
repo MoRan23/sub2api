@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
@@ -11,6 +12,7 @@ import (
 
 var codexToolCapabilityFields = []string{
 	"service_tiers",
+	"supports_image_detail_original",
 	"supports_search_tool", "web_search_provider", "apply_patch_tool_type", "comp_hash", "tool_mode", "use_responses_lite",
 	"multi_agent_reasoning_effort", "multi_agent_version", "multi_agent_tools_in_code_mode",
 }
@@ -33,7 +35,7 @@ func applyCodexToolCapabilities(dst, src map[string]json.RawMessage, overwrite b
 				if json.Unmarshal(value, &tiers) != nil {
 					continue
 				}
-			case "supports_search_tool", "use_responses_lite", "multi_agent_tools_in_code_mode":
+			case "supports_search_tool", "supports_image_detail_original", "use_responses_lite", "multi_agent_tools_in_code_mode":
 				if !bytes.Equal(value, []byte("true")) && !bytes.Equal(value, []byte("false")) {
 					continue
 				}
@@ -90,6 +92,9 @@ func accountCodexToolCapabilities(account *Account, modelID string) map[string]j
 		applyCodexToolCapabilities(capabilities, defaults, false)
 	}
 	if account.IsOpenAIApiKey() {
+		if !official && capabilities["supports_image_detail_original"] == nil && bundledCodexModelDefault(modelID) != nil {
+			capabilities["supports_image_detail_original"] = json.RawMessage("false")
+		}
 		target := modelID
 		if isOpenAIGPT6Model(target) {
 			target = normalizeKnownOpenAICodexModel(target)
@@ -188,8 +193,7 @@ func groupCodexModelMetadata(
 		codexExplicitModelTargetsConflictForPlatform(accounts, platform, modelID)
 	publicAlias := upstreamModel != modelID
 	candidates := make([]UpstreamModelMetadata, 0)
-	missingMetadata := false
-	audioInput := true
+	var audio codexAudioDeclarations
 	for i := range accounts {
 		account := &accounts[i]
 		if !codexAccountServesPlatformModel(account, platform, modelID) {
@@ -213,17 +217,9 @@ func groupCodexModelMetadata(
 		if strings.TrimSpace(lookupModel) != modelID {
 			publicAlias = true
 		}
-		metadata, ok := account.GetUpstreamModelMetadata(lookupModel)
-		audioInput = audioInput && accountCodexModelSupportsAudioInput(account, lookupModel, metadata.InputModalities)
-		if !ok {
-			if explicitTargetsConflict {
-				return codexModelMetadataOverride{
-					reasoningConflict:       true,
-					inputModalitiesConflict: true,
-				}, true
-			}
-			missingMetadata = true
-		}
+		metadata, _ := account.GetUpstreamModelMetadata(lookupModel)
+		audio.observe(account, lookupModel, metadata.InputModalities)
+		metadata.applyImageDeclaration(account, lookupModel)
 		metadata.CodexToolCapabilities = accountCodexToolCapabilities(account, lookupModel)
 		candidates = append(candidates, metadata)
 	}
@@ -231,17 +227,62 @@ func groupCodexModelMetadata(
 		return codexModelMetadataOverride{}, false
 	}
 	metadata := intersectUpstreamModelMetadata(modelID, candidates)
-	if missingMetadata {
-		metadata = codexModelMetadataOverride{UpstreamModelMetadata: UpstreamModelMetadata{
-			CodexToolCapabilities: metadata.CodexToolCapabilities,
-		}}
+	if explicitTargetsConflict {
+		// Ambiguous aliases cannot inherit a guessed capability. A declaration
+		// on one of their routes is still useful when other routes are silent.
+		if metadata.Reasoning == nil && metadata.SupportedReasoningLevels == nil {
+			metadata.reasoningConflict = true
+		}
+		if metadata.InputModalities == nil {
+			metadata.inputModalitiesConflict = true
+		}
 	}
 	if publicAlias {
 		metadata.DisplayName = modelID
 		metadata.Description = configuredCodexCustomDescription
 	}
-	metadata.audioInput = audioInput
+	metadata.audioInput = audio.supported && !audio.excluded && !metadata.inputModalitiesConflict
 	return metadata, true
+}
+
+func (m *UpstreamModelMetadata) applyImageDeclaration(account *Account, modelID string) {
+	if !accountDeclaresImageInputModel(account, modelID) || slices.Contains(m.InputModalities, "image") {
+		return
+	}
+	if len(m.InputModalities) == 0 {
+		m.InputModalities = []string{"text", "image"}
+		return
+	}
+	m.InputModalities = append(slices.Clone(m.InputModalities), "image")
+}
+
+type codexAudioDeclarations struct {
+	supported          bool
+	excluded           bool
+	lastTarget         string
+	officialAudioModel bool
+}
+
+func (audio *codexAudioDeclarations) observe(account *Account, modelID string, modalities []string) {
+	if audio.excluded {
+		return
+	}
+	if modalities == nil && account.IsOpenAI() {
+		// Most pools map every account to the same target. Only Sol and Astra
+		// have implicit audio capabilities, so resolve the family once per target.
+		if audio.lastTarget != modelID {
+			audio.lastTarget = modelID
+			audio.officialAudioModel = openai.GPT62ModelID(modelID) == "gpt-6.2-sol" || openai.GPT63ModelID(modelID) == "gpt-6.3-astra"
+		}
+		if !audio.officialAudioModel || !isOfficialOpenAICodexAccount(account) {
+			return
+		}
+	}
+	if accountCodexModelSupportsAudioInput(account, modelID, modalities) {
+		audio.supported = true
+		return
+	}
+	audio.excluded = true
 }
 
 func accountCodexModelSupportsAudioInput(account *Account, modelID string, modalities []string) bool {
@@ -252,7 +293,7 @@ func accountCodexModelSupportsAudioInput(account *Account, modelID string, modal
 	if protocol != APIProtocolResponses && protocol != APIProtocolChatCompletions {
 		return false
 	}
-	if len(modalities) > 0 {
+	if modalities != nil {
 		return stringSliceContains(modalities, "audio")
 	}
 	// Bundled Codex subscription manifests declare audio for GPT-6.2 Sol
@@ -323,7 +364,7 @@ func intersectUpstreamModelMetadata(modelID string, candidates []UpstreamModelMe
 		} else if declared {
 			fallback := json.RawMessage("null")
 			switch field {
-			case "supports_search_tool", "use_responses_lite":
+			case "supports_search_tool", "supports_image_detail_original", "use_responses_lite":
 				fallback = json.RawMessage("false")
 			case "service_tiers":
 				fallback = json.RawMessage("[]")
@@ -340,96 +381,50 @@ func intersectUpstreamModelMetadata(modelID string, candidates []UpstreamModelMe
 		}
 	}
 
-	reasoningKnown := true
-	reasoningValue := false
-	for i, candidate := range candidates {
-		if candidate.Reasoning == nil {
-			reasoningKnown = false
-			break
+	var defaultConflict bool
+	for _, candidate := range candidates {
+		if candidate.nonChat() || result.Type == "" {
+			result.Type = candidate.Type
 		}
-		if i == 0 {
-			reasoningValue = *candidate.Reasoning
-			continue
+		if candidate.Reasoning != nil {
+			if result.Reasoning != nil && *result.Reasoning != *candidate.Reasoning {
+				result.reasoningConflict = true
+			}
+			result.Reasoning = candidate.Reasoning
 		}
-		if reasoningValue != *candidate.Reasoning {
-			reasoningKnown = false
-			result.reasoningConflict = true
-			break
-		}
-	}
-	if reasoningKnown {
-		result.Reasoning = &reasoningValue
-		if reasoningValue {
-			levels := normalizeReasoningLevels(candidates[0].SupportedReasoningLevels)
-			for _, candidate := range candidates[1:] {
-				levels = intersectOrderedStrings(levels, normalizeReasoningLevels(candidate.SupportedReasoningLevels))
+		if levels := normalizeReasoningLevels(candidate.SupportedReasoningLevels); levels != nil {
+			if result.SupportedReasoningLevels != nil {
+				levels = intersectOrderedStrings(result.SupportedReasoningLevels, levels)
 			}
 			result.SupportedReasoningLevels = levels
-			if len(levels) == 0 {
-				result.reasoningConflict = true
-			} else {
-				sharedDefault := normalizeReasoningLevel(candidates[0].DefaultReasoningLevel)
-				for _, candidate := range candidates[1:] {
-					if normalizeReasoningLevel(candidate.DefaultReasoningLevel) != sharedDefault {
-						sharedDefault = ""
-						break
-					}
-				}
-				if !stringSliceContains(levels, sharedDefault) {
-					sharedDefault = levels[0]
-				}
-				result.DefaultReasoningLevel = sharedDefault
+		}
+		if preset := normalizeReasoningLevel(candidate.DefaultReasoningLevel); preset != "" {
+			if result.DefaultReasoningLevel != "" && result.DefaultReasoningLevel != preset {
+				defaultConflict = true
 			}
+			result.DefaultReasoningLevel = preset
+		}
+		if modalities := normalizeCodexInputModalities(candidate.InputModalities); modalities != nil {
+			if result.InputModalities != nil {
+				modalities = intersectOrderedStrings(result.InputModalities, modalities)
+			}
+			result.InputModalities = modalities
+		}
+		if window := candidate.ContextWindow; window > 0 && (result.ContextWindow == 0 || window < result.ContextWindow) {
+			result.ContextWindow = window
+		}
+		ceiling := candidate.MaxContextWindow
+		if ceiling <= 0 {
+			ceiling = candidate.ContextWindow
+		}
+		if ceiling > 0 && (result.MaxContextWindow == 0 || ceiling < result.MaxContextWindow) {
+			result.MaxContextWindow = ceiling
 		}
 	}
-
-	modalitiesKnown := true
-	modalities := normalizeCodexInputModalities(candidates[0].InputModalities)
-	if len(modalities) == 0 {
-		modalitiesKnown = false
+	if defaultConflict || !stringSliceContains(result.SupportedReasoningLevels, result.DefaultReasoningLevel) {
+		result.DefaultReasoningLevel = ""
 	}
-	for _, candidate := range candidates[1:] {
-		candidateModalities := normalizeCodexInputModalities(candidate.InputModalities)
-		if len(candidateModalities) == 0 {
-			modalitiesKnown = false
-			break
-		}
-		modalities = intersectOrderedStrings(modalities, candidateModalities)
-	}
-	if modalitiesKnown && len(modalities) > 0 {
-		result.InputModalities = modalities
-	} else if modalitiesKnown {
-		result.inputModalitiesConflict = true
-	}
-
-	contextKnown := true
-	for i, candidate := range candidates {
-		if candidate.ContextWindow <= 0 {
-			contextKnown = false
-			break
-		}
-		if i == 0 || candidate.ContextWindow < result.ContextWindow {
-			result.ContextWindow = candidate.ContextWindow
-		}
-	}
-	if !contextKnown {
-		result.ContextWindow = 0
-	}
-	for i, candidate := range candidates {
-		maxContextWindow := candidate.MaxContextWindow
-		if maxContextWindow <= 0 {
-			// Older snapshots only stored the default window. Keep that bound
-			// until a sync supplies the upstream's explicit maximum.
-			maxContextWindow = candidate.ContextWindow
-		}
-		if maxContextWindow <= 0 {
-			result.MaxContextWindow = 0
-			break
-		}
-		if i == 0 || maxContextWindow < result.MaxContextWindow {
-			result.MaxContextWindow = maxContextWindow
-		}
-	}
+	result.inputModalitiesConflict = result.InputModalities != nil && len(result.InputModalities) == 0
 	return result
 }
 
@@ -446,37 +441,36 @@ func applyUpstreamModelMetadataToCodexDescriptor(
 	if strings.TrimSpace(metadata.Description) != "" {
 		descriptor.Description = strings.TrimSpace(metadata.Description)
 	}
-	if metadata.reasoningConflict {
+	switch {
+	case metadata.reasoningConflict:
 		descriptor.DefaultReasoningLevel = nil
 		descriptor.SupportedReasoningLevels = []configuredCodexReasoningLevel{}
-	} else if metadata.Reasoning != nil && !*metadata.Reasoning {
+	case metadata.Reasoning != nil && !*metadata.Reasoning:
 		none := "none"
 		descriptor.DefaultReasoningLevel = &none
 		descriptor.SupportedReasoningLevels = []configuredCodexReasoningLevel{{
 			Effort:      "none",
 			Description: configuredCodexReasoningLevelDescription("none"),
 		}}
-	} else if metadata.Reasoning != nil && *metadata.Reasoning {
+	case metadata.Reasoning != nil || metadata.SupportedReasoningLevels != nil:
 		levels := normalizeReasoningLevels(metadata.SupportedReasoningLevels)
-		if len(levels) == 0 {
-			descriptor.DefaultReasoningLevel = nil
-			descriptor.SupportedReasoningLevels = []configuredCodexReasoningLevel{}
-		} else {
-			defaultLevel := normalizeReasoningLevel(metadata.DefaultReasoningLevel)
-			if !stringSliceContains(levels, defaultLevel) {
-				defaultLevel = levels[0]
-			}
+		defaultLevel := normalizeReasoningLevel(metadata.DefaultReasoningLevel)
+		if defaultLevel == "" && descriptor.DefaultReasoningLevel != nil && *descriptor.DefaultReasoningLevel != "none" {
+			defaultLevel = *descriptor.DefaultReasoningLevel
+		}
+		descriptor.DefaultReasoningLevel = nil
+		if stringSliceContains(levels, defaultLevel) {
 			descriptor.DefaultReasoningLevel = &defaultLevel
-			descriptor.SupportedReasoningLevels = make([]configuredCodexReasoningLevel, 0, len(levels))
-			for _, level := range levels {
-				descriptor.SupportedReasoningLevels = append(descriptor.SupportedReasoningLevels, configuredCodexReasoningLevel{
-					Effort:      level,
-					Description: configuredCodexReasoningLevelDescription(level),
-				})
-			}
+		}
+		descriptor.SupportedReasoningLevels = make([]configuredCodexReasoningLevel, 0, len(levels))
+		for _, level := range levels {
+			descriptor.SupportedReasoningLevels = append(descriptor.SupportedReasoningLevels, configuredCodexReasoningLevel{
+				Effort:      level,
+				Description: configuredCodexReasoningLevelDescription(level),
+			})
 		}
 	}
-	if metadata.inputModalitiesConflict {
+	if metadata.inputModalitiesConflict || (metadata.InputModalities != nil && len(metadata.InputModalities) == 0) {
 		descriptor.InputModalities = []string{"text"}
 	} else if modalities := normalizeCodexInputModalities(metadata.InputModalities); len(modalities) > 0 {
 		descriptor.InputModalities = modalities

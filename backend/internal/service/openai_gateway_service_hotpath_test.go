@@ -156,11 +156,11 @@ func TestOpenAIGatewayService_Forward_APIKeyMissingInstructionsKeepsLargeInputRa
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.NotNil(t, upstream.lastReq)
-	expectedBody := `{"model":"gpt-5","stream":false,"reasoning":{"effort":"none"},"input":[{"type":"message","content":[{"type":"input_text","text":"hi","nonce":9007199254740993}]}]}`
 	require.Equal(t, defaultCodexSynthInstructions("gpt-5"), gjson.GetBytes(upstream.lastBody, "instructions").String())
 	withoutDefault, err := sjson.DeleteBytes(upstream.lastBody, "instructions")
 	require.NoError(t, err)
-	require.JSONEq(t, expectedBody, string(withoutDefault))
+	require.JSONEq(t, string(body), string(withoutDefault))
+	require.Equal(t, "minimal", gjson.GetBytes(upstream.lastBody, "reasoning.effort").String())
 	require.Equal(t, "9007199254740993", gjson.GetBytes(upstream.lastBody, "input.0.content.0.nonce").Raw)
 }
 

@@ -291,7 +291,7 @@ func (s *OpenAIGatewayService) forwardCodexEngine(ctx context.Context, c *gin.Co
 	var err error
 	responses := endpoint == "/v1/responses" || endpoint == "/v1/responses/compact"
 	if responses {
-		body, err = normalizeGPT63HTTPResponsesRequest(c, body, upstreamModel)
+		body, err = normalizeGPT63HTTPResponsesRequest(c, body, upstreamModel, false)
 		if err != nil {
 			return nil, err
 		}

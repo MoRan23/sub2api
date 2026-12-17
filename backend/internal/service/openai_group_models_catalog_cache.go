@@ -8,7 +8,10 @@ import (
 
 type catalogSourceReadOnlyContextKey struct{}
 
-type catalogSourceVersion struct{ Identity, Content, ETag string }
+type catalogSourceVersion struct {
+	Identity, Content, ETag string
+	AccountID               int64 `json:",omitzero"`
+}
 
 func catalogSourceVersionOf(response *OpenAIModelsResponse) catalogSourceVersion {
 	if response == nil {
@@ -21,7 +24,7 @@ func catalogSourceVersionOf(response *OpenAIModelsResponse) catalogSourceVersion
 	if content == "" && response.ETag == "" {
 		content = codexModelsManifestBodyETag(response.Body)
 	}
-	return catalogSourceVersion{response.sourceIdentity, content, response.ETag}
+	return catalogSourceVersion{Identity: response.sourceIdentity, Content: content, ETag: response.ETag, AccountID: response.catalogAccountID}
 }
 
 // Fixed-source membership is also a projection: cache it before the final

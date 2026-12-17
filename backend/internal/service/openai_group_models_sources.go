@@ -13,7 +13,7 @@ type openAIGroupSourceDescriptor struct {
 
 // Each descriptor stays scoped to a public name authorized by its own source.
 // A model available through another account must not borrow a disallowed entry.
-func indexAutomaticOpenAIGroupSources(group *Group, sources []pinnedOpenAIModelsResult, audio map[int64]map[string]bool) ([]string, map[string]openAIGroupSourceDescriptor, map[string]json.RawMessage, error) {
+func indexAutomaticOpenAIGroupSources(group *Group, sources []pinnedOpenAIModelsResult, live groupModelDeclarations) ([]string, map[string]openAIGroupSourceDescriptor, map[string]json.RawMessage, error) {
 	if len(sources) == 0 {
 		return nil, nil, nil, nil
 	}
@@ -31,7 +31,7 @@ func indexAutomaticOpenAIGroupSources(group *Group, sources []pinnedOpenAIModels
 			return nil, nil, nil, err
 		}
 		byID := make(map[string]openAIGroupSourceDescriptor, len(native))
-		audio[source.account.ID] = make(map[string]bool)
+		live[source.account.ID] = make(map[string]json.RawMessage)
 		for _, entry := range native {
 			var fields map[string]json.RawMessage
 			if err := json.Unmarshal(entry, &fields); err != nil {
@@ -49,9 +49,7 @@ func indexAutomaticOpenAIGroupSources(group *Group, sources []pinnedOpenAIModels
 			if _, exists := byID[id]; exists {
 				continue
 			}
-			if supported, declared := catalogModelAudioDeclaration(entry); declared {
-				audio[source.account.ID][id] = supported
-			}
+			live[source.account.ID][id] = entry
 			if complete {
 				byID[id] = openAIGroupSourceDescriptor{modelID: id, raw: entry}
 				continue

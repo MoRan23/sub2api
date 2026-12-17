@@ -113,6 +113,7 @@ func codexProviderQualifiedModelID(modelID string) string {
 // together with upstream and client caching metadata.
 type OpenAIModelsResponse struct {
 	sourceIdentity               string
+	catalogAccountID             int64
 	sourceContentVersion         string
 	Body                         []byte
 	ETag                         string
@@ -288,11 +289,15 @@ func loadCodexGroupCatalogAccounts(ctx context.Context, repo AccountRepository, 
 }
 
 func openAIConfiguredCodexModelIDs(accounts []Account) []string {
+	return collectConfiguredCodexModelIDs(accounts, nil)
+}
+
+func collectConfiguredCodexModelIDs(accounts []Account, skip func(*Account) bool) []string {
 	seen := make(map[string]struct{})
 	models := make([]string, 0)
 	for i := range accounts {
 		account := &accounts[i]
-		if account.Platform != PlatformOpenAI || hasEmptyEngineModelCatalog(account) {
+		if account.Platform != PlatformOpenAI || hasEmptyEngineModelCatalog(account) || (skip != nil && skip(account)) {
 			continue
 		}
 		for modelID := range account.GetModelMapping() {
@@ -1077,7 +1082,7 @@ func buildCodexModelsManifest(
 		if metadataModelID == "" {
 			metadataModelID = modelID
 		}
-		if isCodexDedicatedMediaModel(modelID) || isCodexDedicatedMediaModel(metadataModelID) {
+		if isCodexDedicatedMediaModel(modelID) || isCodexDedicatedMediaModel(metadataModelID) || modelMetadata[modelID].nonChat() {
 			continue
 		}
 		seen[modelID] = struct{}{}
@@ -2671,7 +2676,7 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 	if !ok {
 		return body
 	}
-	var entries []map[string]json.RawMessage
+	var entries []json.RawMessage
 	if err := json.Unmarshal(data, &entries); err != nil {
 		return body
 	}
@@ -2683,12 +2688,10 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 	modelIDs := make([]string, 0, len(entries))
 	modelMetadata := make(map[string]codexModelMetadataOverride, len(entries))
 	metadataModels := make(map[string]string, len(entries))
-	for _, entry := range entries {
-		var id string
-		if err := json.Unmarshal(entry["id"], &id); err != nil {
-			continue
-		}
-		id = strings.TrimSpace(id)
+	for _, raw := range entries {
+		var entry upstreamModelCapabilityEntry
+		_ = json.Unmarshal(raw, &entry)
+		id := strings.TrimSpace(entry.ID)
 		if id == "" {
 			continue
 		}
@@ -2699,21 +2702,18 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 		}
 		metadataModels[id] = capabilityModel
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
-		applyCodexToolCapabilities(capabilities, entry, true)
-		var modalities []string
-		_ = json.Unmarshal(entry["input_modalities"], &modalities)
-		if len(modalities) == 0 {
-			var declared modelsDevModalities
-			_ = json.Unmarshal(entry["modalities"], &declared)
-			modalities = declared.Input
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) == nil {
+			applyCodexToolCapabilities(capabilities, fields, true)
 		}
-		if len(modalities) == 0 && account != nil {
-			synced, _ := account.GetUpstreamModelMetadata(capabilityModel)
-			modalities = synced.InputModalities
+		metadata := upstreamMetadataFromCapabilityEntry(id, entry)
+		if saved, ok := account.GetUpstreamModelMetadata(capabilityModel); ok {
+			metadata, _ = mergeUpstreamModelMetadata(metadata, saved)
 		}
+		metadata.CodexToolCapabilities = capabilities
 		modelMetadata[id] = codexModelMetadataOverride{
-			UpstreamModelMetadata: UpstreamModelMetadata{CodexToolCapabilities: capabilities},
-			audioInput:            accountCodexModelSupportsAudioInput(account, capabilityModel, normalizeCodexInputModalities(modalities)),
+			UpstreamModelMetadata: metadata,
+			audioInput:            accountCodexModelSupportsAudioInput(account, capabilityModel, metadata.InputModalities),
 		}
 	}
 	if len(modelIDs) == 0 {
@@ -2721,7 +2721,9 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 	}
 	imageInputModels := make(map[string]bool, len(modelIDs))
 	for _, modelID := range modelIDs {
-		if accountCodexModelSupportsImageInput(account, modelID) {
+		target := metadataModels[modelID]
+		if accountDeclaresImageInputModel(account, target) ||
+			(modelMetadata[modelID].InputModalities == nil && accountCodexModelSupportsImageInput(account, target)) {
 			imageInputModels[modelID] = true
 		}
 	}
@@ -2777,115 +2779,78 @@ func (s *OpenAIGatewayService) CompleteAPIKeyCodexModelsManifestForClient(manife
 	return nil
 }
 
-func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account, overwriteLocalDefaults bool) ([]byte, error) {
-	snapshot := account.GetUpstreamModelMetadataSnapshot()
-	if snapshot == nil || len(snapshot.Models) == 0 {
+func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account, convertedFromList bool) ([]byte, error) {
+	// The standard list converter already resolved live declarations before
+	// snapshot defaults. A second projection would undo those declarations.
+	if convertedFromList {
 		return body, nil
 	}
-
-	var envelope map[string]json.RawMessage
-	if err := json.Unmarshal(body, &envelope); err != nil {
-		return nil, fmt.Errorf("decode JSON object: %w", err)
+	envelope, models, err := modelCatalogEntries(body, "models")
+	if err != nil {
+		return nil, err
 	}
-	var models []json.RawMessage
-	if err := json.Unmarshal(envelope["models"], &models); err != nil {
-		return nil, fmt.Errorf("decode top-level models array: %w", err)
-	}
-
 	changed := false
-	for i, rawModel := range models {
-		var model map[string]json.RawMessage
-		if err := json.Unmarshal(rawModel, &model); err != nil || model == nil {
+	visible := models[:0]
+	for _, raw := range models {
+		var entry upstreamModelCapabilityEntry
+		_ = json.Unmarshal(raw, &entry)
+		slug := strings.TrimSpace(entry.Slug)
+		if slug == "" {
+			visible = append(visible, raw)
 			continue
 		}
-		var slug string
-		if err := json.Unmarshal(model["slug"], &slug); err != nil {
+		target := account.GetMappedModel(slug)
+		metadata := upstreamMetadataFromCapabilityEntry(target, entry)
+		saved, found := account.GetUpstreamModelMetadata(target)
+		if found {
+			metadata, _ = mergeUpstreamModelMetadata(metadata, saved)
+		}
+		if metadata.nonChat() {
+			changed = true
 			continue
 		}
-		slug = strings.TrimSpace(slug)
-		lookupModel := account.GetMappedModel(slug)
-		metadata, ok := snapshot.Models[lookupModel]
-		if !ok {
+		metadata.applyImageDeclaration(account, target)
+		if !found && !metadata.hasCapabilities() {
+			visible = append(visible, raw)
 			continue
 		}
-		if lookupModel != slug {
-			metadata.DisplayName = ""
-			metadata.Description = ""
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return nil, err
 		}
-
-		descriptor := newConfiguredCodexModelDescriptor(slug)
-		applyUpstreamModelMetadataToCodexDescriptor(
-			&descriptor,
-			codexModelMetadataOverride{UpstreamModelMetadata: metadata},
-		)
-		descriptorBody, err := json.Marshal(descriptor)
-		if err != nil {
-			return nil, fmt.Errorf("encode synced model %q: %w", slug, err)
-		}
-		var syncedFields map[string]json.RawMessage
-		if err := json.Unmarshal(descriptorBody, &syncedFields); err != nil {
-			return nil, fmt.Errorf("decode synced model %q: %w", slug, err)
-		}
-
-		fields := make([]string, 0, 7)
-		if strings.TrimSpace(metadata.DisplayName) != "" {
-			fields = append(fields, "display_name")
-		}
-		if strings.TrimSpace(metadata.Description) != "" {
-			fields = append(fields, "description")
-		}
-		if metadata.Reasoning != nil {
-			fields = append(fields, "default_reasoning_level", "supported_reasoning_levels")
-		}
-		if len(normalizeCodexInputModalities(metadata.InputModalities)) > 0 {
-			fields = append(fields, "input_modalities")
-		}
-		if metadata.ContextWindow > 0 {
-			fields = append(fields, "context_window", "max_context_window")
-		}
-
-		// List conversion has already applied live fields over account capabilities.
-		modelChanged := applyCodexToolCapabilities(model, metadata.CodexToolCapabilities, false)
-		for _, field := range fields {
-			value, exists := syncedFields[field]
-			if !exists {
-				continue
+		if target == slug {
+			for field, value := range map[string]string{"display_name": metadata.DisplayName, "description": metadata.Description} {
+				if value != "" && (fields[field] == nil || string(fields[field]) == "null") {
+					fields[field], _ = json.Marshal(value)
+				}
 			}
-			current, currentExists := model[field]
-			current = bytes.TrimSpace(current)
-			if !overwriteLocalDefaults && currentExists && len(current) > 0 && !bytes.Equal(current, []byte("null")) {
-				continue
-			}
-			if bytes.Equal(current, bytes.TrimSpace(value)) {
-				continue
-			}
-			model[field] = value
-			modelChanged = true
 		}
-		if !modelChanged {
-			continue
+		// Native descriptors can include richer level descriptions or nullable
+		// fields. Preserve them, normalizing only the client-facing capabilities.
+		if metadata.MaxContextWindow == 0 && metadata.ContextWindow > 0 && entry.ContextWindow == 0 {
+			fields["max_context_window"], _ = json.Marshal(metadata.ContextWindow)
 		}
-		encoded, err := json.Marshal(model)
+		originalDefault := fields["default_reasoning_level"]
+		applyGroupModelDeclarations(fields, codexModelMetadataOverride{UpstreamModelMetadata: metadata}, target)
+		if string(originalDefault) == "null" {
+			fields["default_reasoning_level"] = originalDefault
+		}
+		applyCodexToolCapabilities(fields, saved.CodexToolCapabilities, false)
+		encoded, err := json.Marshal(fields)
 		if err != nil {
 			return nil, fmt.Errorf("encode model %q with synced metadata: %w", slug, err)
 		}
-		models[i] = encoded
+		visible = append(visible, encoded)
 		changed = true
 	}
 	if !changed {
 		return body, nil
 	}
-
-	encodedModels, err := json.Marshal(models)
+	envelope["models"], err = json.Marshal(visible)
 	if err != nil {
-		return nil, fmt.Errorf("encode models with synced metadata: %w", err)
+		return nil, err
 	}
-	envelope["models"] = encodedModels
-	updated, err := json.Marshal(envelope)
-	if err != nil {
-		return nil, fmt.Errorf("encode manifest with synced metadata: %w", err)
-	}
-	return updated, nil
+	return json.Marshal(envelope)
 }
 
 func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, account *Account) ([]byte, error) {
@@ -2982,6 +2947,9 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
 		modelChanged := applyCodexToolCapabilities(model, capabilities, false)
 		if completeDescriptor {
+			if _, declared := model["supported_reasoning_levels"]; declared {
+				delete(defaults, "default_reasoning_level")
+			}
 			if astra {
 				if err := clearLegacyAstraTemplate(model); err != nil {
 					return nil, fmt.Errorf("更新 %q 的旧版提示词失败: %w", slug, err)
@@ -3220,6 +3188,9 @@ func CodexModelsManifestETagMatches(ifNoneMatch, etag string) bool {
 }
 
 func isOfficialOpenAIModelsBaseURL(raw string) bool {
+	if raw == "https://api.openai.com" || raw == "https://api.openai.com/v1" {
+		return true
+	}
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return false
@@ -3267,6 +3238,9 @@ func (d configuredCodexModelDescriptor) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	for key, value := range official {
+		if key == "default_reasoning_level" && d.DefaultReasoningLevel == nil {
+			continue
+		}
 		if _, exists := fields[key]; !exists {
 			fields[key] = value
 		}

@@ -959,37 +959,42 @@ func TestBuildCodexModelsManifestForGroupUsesDeclaredImageInputModels(t *testing
 	tests := []struct {
 		name       string
 		accounts   []Account
-		modalities []any
+		modalities []string
 	}{
 		{
 			name:       "undeclared self-hosted model",
 			accounts:   []Account{newAccount(1, nil, nil)},
-			modalities: []any{"text"},
+			modalities: []string{"text"},
 		},
 		{
 			name:       "declared self-hosted model",
 			accounts:   []Account{newAccount(1, []any{model}, nil)},
-			modalities: []any{"text", "image"},
+			modalities: []string{"text", "image"},
 		},
 		{
 			name:       "declaration ignores case",
 			accounts:   []Account{newAccount(1, []any{"DeepSeek-V4.1-Flash"}, nil)},
-			modalities: []any{"text", "image"},
+			modalities: []string{"text", "image"},
 		},
 		{
 			name:       "declaration overrides synced text-only metadata",
 			accounts:   []Account{newAccount(1, []any{model}, []string{"text"})},
-			modalities: []any{"text", "image"},
+			modalities: []string{"text", "image"},
 		},
 		{
 			name:       "another model declared",
 			accounts:   []Account{newAccount(1, []any{"qwen3-vl"}, nil)},
-			modalities: []any{"text"},
+			modalities: []string{"text"},
 		},
 		{
-			name:       "an undeclared account in the pool keeps text only",
+			name:       "an undeclared account does not veto image input",
 			accounts:   []Account{newAccount(1, []any{model}, nil), newAccount(2, nil, nil)},
-			modalities: []any{"text"},
+			modalities: []string{"text", "image"},
+		},
+		{
+			name:       "a declared text only account excludes image input",
+			accounts:   []Account{newAccount(1, nil, []string{"text", "image"}), newAccount(2, nil, []string{"text"})},
+			modalities: []string{"text"},
 		},
 	}
 
@@ -1005,7 +1010,7 @@ func TestBuildCodexModelsManifestForGroupUsesDeclaredImageInputModels(t *testing
 			require.NoError(t, err)
 			models := decodeCodexManifestModels(t, body)
 			require.Len(t, models, 1)
-			require.Equal(t, tt.modalities, models[0]["input_modalities"])
+			require.ElementsMatch(t, tt.modalities, models[0]["input_modalities"])
 		})
 	}
 }

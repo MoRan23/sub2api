@@ -121,25 +121,23 @@ func candyTestUpstreamModelOptions(account *Account, body []byte) ([]CandyTestMo
 			continue
 		}
 		seen[id] = true
-		if !candyModelCanAnswer(id) {
+		metadata := liveMetadata[id]
+		if saved, ok := account.GetUpstreamModelMetadata(id); ok {
+			metadata, _ = mergeUpstreamModelMetadata(metadata, saved)
+		}
+		if metadata.nonChat() || (metadata.Type != "chat" && !candyModelCanAnswer(id)) {
 			continue
 		}
-		metadata := liveMetadata[id]
 		option := CandyTestModelOption{ID: id, DisplayName: metadata.DisplayName, ReasoningEfforts: []string{}}
 		if option.DisplayName == "" {
 			option.DisplayName = openaiCodexDisplayName(id)
-		}
-		// Saved/bundled capabilities may fill missing reasoning metadata only;
-		// neither can add a model that the live upstream omitted.
-		if saved, ok := account.GetUpstreamModelMetadata(id); ok {
-			metadata, _ = mergeUpstreamModelMetadata(metadata, saved)
 		}
 		if metadata.Reasoning != nil && !*metadata.Reasoning {
 			out = append(out, option)
 			continue
 		}
 		option.ReasoningEfforts = normalizeCandyEfforts(metadata.SupportedReasoningLevels)
-		if len(option.ReasoningEfforts) == 0 && bundledCodexModelDefault(id) != nil {
+		if metadata.Reasoning == nil && metadata.SupportedReasoningLevels == nil && bundledCodexModelDefault(id) != nil {
 			descriptor := newConfiguredCodexModelDescriptor(id)
 			for _, level := range descriptor.SupportedReasoningLevels {
 				option.ReasoningEfforts = append(option.ReasoningEfforts, level.Effort)
