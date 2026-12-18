@@ -21,6 +21,7 @@ export type Platform =
   | 'opencode_go'
   | 'typesafe'
   | 'command_code'
+  | 'multimodal'
   | 'cline'
   | 'ollama_cloud'
   | 'composite'
@@ -39,6 +40,7 @@ const BADGE: Record<Platform, string> = {
   opencode_go: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-300',
   typesafe: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-300',
   command_code: 'bg-neutral-500/10 text-neutral-700 border-neutral-500/30 dark:text-neutral-300',
+  multimodal: 'bg-cyan-500/10 text-cyan-700 border-cyan-500/30 dark:text-cyan-300',
   cline: 'bg-violet-500/10 text-violet-600 border-violet-500/30 dark:text-violet-400',
   ollama_cloud: 'bg-stone-500/10 text-stone-600 border-stone-500/30 dark:text-stone-300',
   composite: 'bg-cyan-500/10 text-cyan-700 border-cyan-500/30 dark:text-cyan-300',
@@ -59,6 +61,7 @@ const BADGE_LIGHT: Record<Platform, string> = {
   opencode_go: 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
   typesafe: 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
   command_code: 'bg-neutral-500/10 text-neutral-700 dark:bg-neutral-500/10 dark:text-neutral-300',
+  multimodal: 'bg-cyan-500/10 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300',
   cline: 'bg-violet-500/10 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300',
   ollama_cloud: 'bg-stone-500/10 text-stone-600 dark:bg-stone-500/10 dark:text-stone-300',
   composite: 'bg-cyan-500/10 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300',
@@ -78,6 +81,7 @@ const BORDER: Record<Platform, string> = {
   opencode_go: 'border-amber-500/20 dark:border-amber-500/20',
   typesafe: 'border-sky-500/20 dark:border-sky-500/20',
   command_code: 'border-neutral-500/20 dark:border-neutral-500/20',
+  multimodal: 'border-cyan-500/20 dark:border-cyan-500/20',
   cline: 'border-violet-500/20 dark:border-violet-500/20',
   ollama_cloud: 'border-stone-500/20 dark:border-stone-500/20',
   composite: 'border-cyan-500/20 dark:border-cyan-500/20',
@@ -98,6 +102,7 @@ const BORDER_STRONG: Record<Platform, string> = {
   opencode_go: 'border-amber-500/35 dark:border-amber-500/30',
   typesafe: 'border-sky-500/35 dark:border-sky-500/30',
   command_code: 'border-neutral-500/35 dark:border-neutral-500/30',
+  multimodal: 'border-cyan-500/35 dark:border-cyan-500/30',
   cline: 'border-violet-500/35 dark:border-violet-500/30',
   ollama_cloud: 'border-stone-500/35 dark:border-stone-500/30',
   composite: 'border-cyan-500/35 dark:border-cyan-500/30',
@@ -119,6 +124,7 @@ const ACCENT: Record<Platform, string> = {
   opencode_go: '#f59e0b', // amber-500
   typesafe: '#0ea5e9', // sky-500
   command_code: '#737373', // neutral-500
+  multimodal: '#06b6d4', // cyan-500
   cline: '#8b5cf6', // violet-500（Cline 品牌紫 #9F58FA）
   ollama_cloud: '#78716c', // stone-500
   composite: '#06b6d4', // cyan-500
@@ -139,6 +145,7 @@ const ACCENT_BAR: Record<Platform, string> = {
   opencode_go: 'bg-gradient-to-r from-amber-400 to-amber-500',
   typesafe: 'bg-gradient-to-r from-sky-400 to-sky-500',
   command_code: 'bg-gradient-to-r from-neutral-400 to-neutral-500',
+  multimodal: 'bg-gradient-to-r from-cyan-400 to-cyan-500',
   cline: 'bg-gradient-to-r from-violet-400 to-violet-500',
   ollama_cloud: 'bg-gradient-to-r from-stone-400 to-stone-500',
   composite: 'bg-gradient-to-r from-slate-500 to-cyan-500',
@@ -159,6 +166,7 @@ const TEXT: Record<Platform, string> = {
   opencode_go: 'text-amber-700 dark:text-amber-300',
   typesafe: 'text-sky-700 dark:text-sky-300',
   command_code: 'text-neutral-700 dark:text-neutral-300',
+  multimodal: 'text-cyan-700 dark:text-cyan-300',
   cline: 'text-violet-600 dark:text-violet-400',
   ollama_cloud: 'text-stone-600 dark:text-stone-300',
   composite: 'text-cyan-700 dark:text-cyan-300',
@@ -179,6 +187,7 @@ const ICON: Record<Platform, string> = {
   opencode_go: 'text-amber-500 dark:text-amber-300',
   typesafe: 'text-sky-500 dark:text-sky-300',
   command_code: 'text-neutral-500 dark:text-neutral-300',
+  multimodal: 'text-cyan-500 dark:text-cyan-300',
   cline: 'text-violet-500 dark:text-violet-400',
   ollama_cloud: 'text-stone-500 dark:text-stone-300',
   composite: 'text-cyan-600 dark:text-cyan-300',
@@ -199,6 +208,7 @@ const BUTTON: Record<Platform, string> = {
   opencode_go: 'bg-amber-500 text-white hover:bg-amber-600 active:bg-amber-700 dark:bg-amber-500/80 dark:hover:bg-amber-500',
   typesafe: 'bg-sky-600 text-white hover:bg-sky-700 active:bg-sky-800 dark:bg-sky-600/80 dark:hover:bg-sky-600',
   command_code: 'bg-neutral-500 text-white hover:bg-neutral-600 active:bg-neutral-700 dark:bg-neutral-500/80 dark:hover:bg-neutral-500',
+  multimodal: 'bg-cyan-500 text-white hover:bg-cyan-600 active:bg-cyan-700 dark:bg-cyan-500/80 dark:hover:bg-cyan-500',
   cline: 'bg-violet-500 text-white hover:bg-violet-600 active:bg-violet-700 dark:bg-violet-500/80 dark:hover:bg-violet-500',
   ollama_cloud: 'bg-stone-600 text-white hover:bg-stone-700 active:bg-stone-800 dark:bg-stone-600/80 dark:hover:bg-stone-600',
   composite: 'bg-cyan-700 text-white hover:bg-cyan-800 active:bg-cyan-900 dark:bg-cyan-600 dark:hover:bg-cyan-500',
@@ -219,6 +229,7 @@ const DISCOUNT: Record<Platform, string> = {
   opencode_go: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   typesafe: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
   command_code: 'bg-neutral-100 text-neutral-800 dark:bg-neutral-900/40 dark:text-neutral-300',
+  multimodal: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
   cline: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
   ollama_cloud: 'bg-stone-100 text-stone-800 dark:bg-stone-900/40 dark:text-stone-300',
   composite: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
@@ -239,6 +250,7 @@ const GRADIENT: Record<Platform, string> = {
   opencode_go: 'from-amber-500 to-amber-600',
   typesafe: 'from-sky-500 to-sky-600',
   command_code: 'from-neutral-500 to-neutral-600',
+  multimodal: 'from-cyan-500 to-cyan-600',
   cline: 'from-violet-500 to-violet-600',
   ollama_cloud: 'from-stone-600 to-stone-800',
   composite: 'from-slate-600 to-cyan-600',
@@ -259,6 +271,7 @@ const GRADIENT_TEXT: Record<Platform, string> = {
   opencode_go: 'text-amber-100',
   typesafe: 'text-sky-100',
   command_code: 'text-neutral-100',
+  multimodal: 'text-cyan-100',
   cline: 'text-violet-100',
   ollama_cloud: 'text-stone-100',
   composite: 'text-cyan-100',
@@ -278,6 +291,7 @@ const GRADIENT_SUBTEXT: Record<Platform, string> = {
   opencode_go: 'text-amber-200',
   typesafe: 'text-sky-200',
   command_code: 'text-neutral-200',
+  multimodal: 'text-cyan-200',
   cline: 'text-violet-200',
   ollama_cloud: 'text-stone-200',
   composite: 'text-cyan-200',
@@ -300,6 +314,7 @@ function isPlatform(p: string): p is Platform {
     p === 'opencode_go' ||
     p === 'typesafe' ||
     p === 'command_code' ||
+    p === 'multimodal' ||
     p === 'cline' ||
     p === 'ollama_cloud' ||
     p === 'composite'

@@ -167,6 +167,7 @@ func TestDeepSeekNativeResponsesForwardPreservesAndRecoversReasoning(t *testing.
 		{"openai mapped model", PlatformOpenAI, "", "public-alias", false, map[string]any{"public-alias": "deepseek-flash"}},
 		{"deepseek mapped model", PlatformDeepseek, APIProtocolResponses, "public-alias", false, map[string]any{"public-alias": "deepseek-flash"}},
 		{"deepseek adaptive", PlatformDeepseek, APIProtocolAdaptive, "deepseek-flash", false, nil},
+		{"multimodal native", PlatformMultimodal, APIProtocolAdaptive, "deepseek-flash", false, nil},
 		{"passthrough uses wire model", PlatformOpenAI, "", "deepseek-flash", true, map[string]any{"deepseek-flash": "gpt-5.4"}},
 	}
 	formats := []struct {

@@ -99,6 +99,11 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
+                v-if="hasMediaGroup(row)"
+                class="btn btn-secondary btn-sm whitespace-nowrap"
+                @click="pricingTarget = row"
+              >{{ t('multimodal.pricing') }}</button>
+              <button
                 @click="openEditDialog(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
@@ -661,6 +666,7 @@
       @confirm="confirmDelete"
       @cancel="showDeleteDialog = false"
     />
+    <MultimodalPrices v-if="pricingTarget" :target="pricingTarget" scope="channel" @close="pricingTarget = null" />
   </AppLayout>
 </template>
 
@@ -682,6 +688,7 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import MultimodalPrices from '@/components/admin/MultimodalPrices.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
@@ -705,6 +712,7 @@ const WEB_SEARCH_EMULATION_PLATFORMS: ReadonlySet<string> = new Set([
   'anthropic',
   'openai',
   'command_code',
+  'multimodal',
   'opencode_go',
   'minimax',
   'zhipu',
@@ -806,6 +814,10 @@ const activeTab = ref<string>('basic')
 
 // Groups
 const allGroups = ref<AdminGroup[]>([])
+const pricingTarget = ref<{ id: number; name: string } | null>(null)
+function hasMediaGroup(channel: Channel) {
+  return allGroups.value.some(group => group.platform === 'multimodal' && channel.group_ids?.includes(group.id))
+}
 const groupsLoading = ref(false)
 
 // All channels for group-conflict detection (independent of current page)

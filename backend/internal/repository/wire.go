@@ -99,6 +99,7 @@ var ProviderSet = wire.NewSet(
 	NewUsageLogRepository,
 	NewUsageExportRepository,
 	NewUsageBillingRepository,
+	NewMultimodalRepository,
 	NewCodexEngineBillingStore,
 	NewBatchImageRepository,
 	NewGeminiCachedContentRepository,

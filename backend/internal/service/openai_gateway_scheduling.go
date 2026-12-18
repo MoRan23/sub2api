@@ -1752,6 +1752,9 @@ func (s *OpenAIGatewayService) tryAcquireAccountSlot(ctx context.Context, accoun
 	if s.concurrencyService == nil {
 		return &AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
 	}
+	if route := mediaRoutes(ctx)[accountID]; route != nil && route.concurrency > 0 && (maxConcurrency <= 0 || route.concurrency < maxConcurrency) {
+		maxConcurrency = route.concurrency
+	}
 	return s.concurrencyService.AcquireAccountSlot(ctx, accountID, maxConcurrency)
 }
 

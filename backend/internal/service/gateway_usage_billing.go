@@ -85,8 +85,10 @@ type postUsageBillingParams struct {
 	engineUsageReceipt    *codexEngineUsageReceipt
 	IsSubscriptionBill    bool
 	AccountRateMultiplier float64
-	APIKeyService         APIKeyQuotaUpdater
-	Platform              string // 来自 APIKey 关联 Group 的平台标识
+	// A covered plan can have zero upstream cost even when the user pays.
+	accountQuotaBase *float64
+	APIKeyService    APIKeyQuotaUpdater
+	Platform         string // 来自 APIKey 关联 Group 的平台标识
 	// SimpleModeKeyRateLimitOnly opts the request into the simple-mode billing
 	// path that records only API-key 5h/1d/7d window usage. It must not trigger
 	// balance, subscription, account, platform, or lifetime-key-quota effects.
@@ -152,7 +154,17 @@ func (p *postUsageBillingParams) shouldUpdateRateLimits() bool {
 }
 
 func (p *postUsageBillingParams) shouldUpdateAccountQuota() bool {
+	if p.accountQuotaBase != nil {
+		return *p.accountQuotaBase > 0 && p.Account.SupportsAccountQuota() && p.Account.HasAnyQuotaLimit()
+	}
 	return p.Cost.TotalCost > 0 && p.Account.SupportsAccountQuota() && p.Account.HasAnyQuotaLimit()
+}
+
+func (p *postUsageBillingParams) accountQuotaCost() float64 {
+	if p.accountQuotaBase != nil {
+		return *p.accountQuotaBase * p.AccountRateMultiplier
+	}
+	return accountUsageCost(p.Cost, p.AccountRateMultiplier)
 }
 
 // postUsageBilling is the legacy fallback billing path used when the unified
@@ -201,7 +213,7 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 	}
 
 	if p.shouldUpdateAccountQuota() {
-		accountCost := accountUsageCost(cost, p.AccountRateMultiplier)
+		accountCost := p.accountQuotaCost()
 		if err := deps.accountRepo.IncrementQuotaUsed(billingCtx, p.Account.ID, accountCost); err != nil {
 			slog.Error("increment account quota used failed", "account_id", p.Account.ID, "cost", accountCost, "error", err)
 		}
@@ -374,7 +386,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		cmd.APIKeyRateLimitCost = p.Cost.ActualCost
 	}
 	if p.shouldUpdateAccountQuota() {
-		cmd.AccountQuotaCost = accountUsageCost(p.Cost, p.AccountRateMultiplier)
+		cmd.AccountQuotaCost = p.accountQuotaCost()
 		cmd.AccountQuotaHasDailyLimit = p.Account.GetQuotaDailyLimit() > 0
 		cmd.AccountQuotaHasWeeklyLimit = p.Account.GetQuotaWeeklyLimit() > 0
 	}
@@ -638,7 +650,7 @@ func notifyAccountQuota(ctx context.Context, p *postUsageBillingParams, deps *bi
 		)
 		return
 	}
-	accountCost := accountUsageCost(p.Cost, p.AccountRateMultiplier)
+	accountCost := p.accountQuotaCost()
 	var quotaState *AccountQuotaState
 	if result != nil {
 		quotaState = result.QuotaState

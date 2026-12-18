@@ -977,6 +977,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{}, // grok_safety_rejection
 			sql.NullString{}, // deepseek_tool_usage
 			sql.NullString{}, // web_tool_delegation
+			sql.NullString{}, // media_detail
 		}})
 		require.NoError(t, err)
 		require.Equal(t, 2, log.ImageCount)
@@ -1062,6 +1063,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{}, // grok_safety_rejection
 			sql.NullString{}, // deepseek_tool_usage
 			sql.NullString{}, // web_tool_delegation
+			sql.NullString{}, // media_detail
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
@@ -1130,6 +1132,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{}, // grok_safety_rejection
 			sql.NullString{}, // deepseek_tool_usage
 			sql.NullString{}, // web_tool_delegation
+			sql.NullString{}, // media_detail
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
@@ -1199,6 +1202,7 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{}, // grok_safety_rejection
 			sql.NullString{}, // deepseek_tool_usage
 			sql.NullString{}, // web_tool_delegation
+			sql.NullString{}, // media_detail
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)

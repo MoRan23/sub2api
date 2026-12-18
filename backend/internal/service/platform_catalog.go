@@ -88,6 +88,10 @@ func providerProfileInfo(profile *ProviderProfile) *ProviderProfileInfo {
 		endpoints := profile.Modes[mode]
 		baseURLs := make(map[string]string, len(endpoints.BaseURLs))
 		for protocol, baseURL := range endpoints.BaseURLs {
+			if profile.Platform == PlatformMultimodal {
+				// Publish protocol capabilities, never the private routing origin.
+				baseURL = ""
+			}
 			baseURLs[protocol] = baseURL
 		}
 		info.Modes = append(info.Modes, ProviderModeInfo{

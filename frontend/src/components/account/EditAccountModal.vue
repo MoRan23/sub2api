@@ -42,13 +42,15 @@
 
       <!-- API Key fields (only for apikey type) -->
       <div v-if="account.type === 'apikey'" class="space-y-4">
-        <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
+        <MultimodalPlanEditor v-if="account.platform === 'multimodal'" :key="account.id" v-model="mediaPlan" :account-id="account.id" />
+        <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive' || account.platform === 'multimodal'">
           <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
           <input
             v-model="editBaseUrl"
             type="text"
             class="input"
             :placeholder="
+              account.platform === 'multimodal' ? t('multimodal.baseHint') :
               account.platform === 'openai'
                 ? 'https://api.openai.com'
                 : account.platform === 'gemini'
@@ -229,7 +231,7 @@
           <p class="input-hint">{{ t(`admin.accounts.cnProviders.accountMode.${editAccountMode}Desc`) }}</p>
         </div>
         <!-- API Protocol Selection (CN providers / OpenCode) -->
-        <div v-if="isCNApiKeyAccount">
+        <div v-if="isCNApiKeyAccount && account.platform !== 'multimodal'">
           <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.title') }}</label>
           <div class="mt-2 flex flex-wrap gap-2">
             <button
@@ -250,7 +252,7 @@
           <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`) }}</p>
         </div>
         <OpenCodeGoProtocolRulesEditor
-          v-if="isCNApiKeyAccount && providerRoutesByModel(account.platform) && editApiProtocol === 'adaptive'"
+          v-if="isCNApiKeyAccount && account.platform !== 'multimodal' && providerRoutesByModel(account.platform) && editApiProtocol === 'adaptive'"
           v-model:rows="editOpenCodeGoProtocolRules"
           :platform="account.platform"
           :plan="currentOpenCodeOrCNMode()"
@@ -3839,6 +3841,8 @@ import {
   type OpenAIImageSizeTier
 } from '@/components/account/openaiImageSizeTiers'
 import Toggle from '@/components/common/Toggle.vue'
+import MultimodalPlanEditor from './MultimodalPlanEditor.vue'
+import { accountPlan } from './multimodalPlan'
 import Icon from '@/components/icons/Icon.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import OpenAIOAuthOSProfiles from './OpenAIOAuthOSProfiles.vue'
@@ -4064,6 +4068,7 @@ onMounted(() => {
 
 // Platform-specific hint for Base URL
 const baseUrlHint = computed(() => {
+  if (props.account?.platform === 'multimodal') return ''
   if (!props.account) return t('admin.accounts.baseUrlHint')
   if (props.account.platform === 'openai') return t('admin.accounts.openai.baseUrlHint')
   if (props.account.platform === 'gemini') return t('admin.accounts.gemini.baseUrlHint')
@@ -4152,6 +4157,7 @@ const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
 // 存储版 base_url（可能是用户自定义/中转地址）覆盖为官方预设并在下次保存时持久化。
 // nextTick 后解除，此后用户主动切换模式/协议仍正常联动重置。
 const syncingForm = ref(false)
+const mediaPlan = ref(accountPlan())
 const cnAccountModeOptions = computed<Array<{ value: CnAccountMode; labelKey: 'payg' | 'coding' }>>(
   () => {
     // DeepSeek 无 coding 套餐（与创建弹窗一致），仅保留按量付费。
@@ -5234,6 +5240,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   mixedScheduling.value = false
   allowOverages.value = false
 	const extra = newAccount.extra as Record<string, unknown> | undefined
+  mediaPlan.value = accountPlan(extra)
   webTools.value = readWebToolSettings(extra)
 	mixedScheduling.value = extra?.mixed_scheduling === true
 	allowOverages.value = extra?.allow_overages === true
@@ -5594,7 +5601,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
             : isMultiProtocolApiKeyPlatform(newAccount.platform)
               ? defaultCNBaseUrl(newAccount.platform, currentOpenCodeOrCNMode(), editApiProtocol.value)
               : 'https://api.anthropic.com'
-    editBaseUrl.value = isCNApiKeyAccount.value && editApiProtocol.value === 'adaptive'
+    editBaseUrl.value = newAccount.platform !== 'multimodal' && isCNApiKeyAccount.value && editApiProtocol.value === 'adaptive'
       ? editAdaptiveBaseUrls.value.chat_completions
       : (credentials.base_url as string) || platformDefaultUrl
 
@@ -6503,7 +6510,7 @@ const handleSubmit = async () => {
           else delete newCredentials.monthly_credit_usd
         }
         newCredentials.api_protocol = editApiProtocol.value
-        if (editApiProtocol.value === 'adaptive') {
+        if (props.account.platform !== 'multimodal' && editApiProtocol.value === 'adaptive') {
           const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
           const protocolBaseUrls: Record<string, string> = {}
           for (const item of editAdaptiveProtocolOptions.value) {
@@ -6514,7 +6521,7 @@ const handleSubmit = async () => {
         } else {
           delete newCredentials.api_base_urls
         }
-        if (providerRoutesByModel(props.account.platform)) {
+        if (props.account.platform !== 'multimodal' && providerRoutesByModel(props.account.platform)) {
           applyOpenCodeGoProtocolRules(newCredentials, editOpenCodeGoProtocolRules.value, 'edit')
         }
         // 智谱团队版 Coding Plan：组织/项目 ID 写入凭据（非空才写，清空即移除回落个人版路径）
@@ -7317,6 +7324,10 @@ const handleSubmit = async () => {
       if (tlsFingerprintProfileId.value !== protectedConfigInitial.value.tlsProfileId) {
         protectedEdits.tls_fingerprint_profile_id = tlsFingerprintProfileId.value
       }
+    }
+    if (props.account.platform === 'multimodal') {
+      const extra = updatePayload.extra as Record<string, unknown> | undefined
+      updatePayload.extra = { ...(extra ?? props.account.extra), multimodal_plan: mediaPlan.value }
     }
     if (Object.keys(protectedEdits).length > 0) {
       updatePayload.extra = { ...((updatePayload.extra as Record<string, unknown>) || {}), ...protectedEdits }

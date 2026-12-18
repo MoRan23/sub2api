@@ -61,8 +61,8 @@ func TestUsageExportXLSXStreamsLiteralCells(t *testing.T) {
 		require.Contains(t, sheet, `_x0000__x005F_x000A_`)
 		require.Contains(t, sheet, `<c r="C2"><v>123</v></c>`)
 		require.Contains(t, sheet, `<c r="D2"><v>4.5</v></c>`)
-		require.Contains(t, sheet, `<c r="BD2" t="inlineStr">`)
-		require.Contains(t, sheet, `<autoFilter ref="A1:BD2"/>`)
+		require.Contains(t, sheet, `<c r="BN2" t="inlineStr">`)
+		require.Contains(t, sheet, `<autoFilter ref="A1:BN2"/>`)
 		require.NotContains(t, sheet, `<f>`)
 		require.Error(t, writer.WriteRow(row))
 	}
@@ -102,7 +102,7 @@ func TestUsageExportRowPreservesColumnsAndBilling(t *testing.T) {
 	}
 	row := usageExportRow(log, UsageExportSpec{Language: "en", Timezone: "Asia/Tokyo"})
 	require.Len(t, row, usageExportColumnCount)
-	require.Len(t, row, 56)
+	require.Len(t, row, 66)
 	require.Equal(t, "Username", usageExportHeaders("en")[2])
 	require.Equal(t, "用户名", usageExportHeaders("zh")[2])
 	require.Equal(t, "2026-11-16T01:02:03.0000004Z", row[0])
@@ -137,9 +137,16 @@ func TestUsageExportDelegatedSearch(t *testing.T) {
 	row := usageExportRow(&UsageLog{WebToolDelegation: detail}, UsageExportSpec{Language: "zh"})
 	require.Equal(t, "目标分组", usageExportHeaders("zh")[48])
 	require.Equal(t, "Web failure", usageExportHeaders("en")[55])
-	require.Equal(t, []interface{}{"p", "2", "search", "16", "target", "openai", "hosted", "1", "0.02000000", "0.01000000", "0.03000000", ""}, row[44:])
+	require.Equal(t, []interface{}{"p", "2", "search", "16", "target", "openai", "hosted", "1", "0.02000000", "0.01000000", "0.03000000", ""}, row[44:56])
 	require.Equal(t, "AZ", usageExportColumn(51))
 	require.Equal(t, "BA", usageExportColumn(52))
+}
+
+func TestUsageExportMultimodal(t *testing.T) {
+	detail := &MediaUsageDetail{TaskID: "mt_123", Kind: "video", Status: "succeeded", Seconds: 5, Quantity: 6, Unit: "per_second", Resolution: "720p", Tier: "720p", Version: "v3"}
+	row := usageExportRow(&UsageLog{MediaDetail: detail}, UsageExportSpec{})
+	require.Equal(t, "价格版本", usageExportHeaders("zh")[65])
+	require.Equal(t, []interface{}{"mt_123", "video", "succeeded", "720p", 5.0, int64(0), "per_second", "720p", 6.0, "v3"}, row[56:])
 }
 
 func TestUsageExportDeepSeekToolDetails(t *testing.T) {

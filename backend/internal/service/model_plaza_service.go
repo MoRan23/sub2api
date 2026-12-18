@@ -22,6 +22,7 @@ type PlazaOfficialPricing struct {
 
 // PlazaModel 模型广场中单个模型条目：按实收口径合成的展示定价 + 官方参考价。
 type PlazaModel struct {
+	Multimodal      *MediaPublicModel
 	Name            string
 	Platform        string
 	Pricing         *ChannelModelPricing
@@ -67,6 +68,7 @@ type PlazaGroup struct {
 // 模型枚举来自渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
 // 查询给出（与扣费走同一条解析链与计费函数），图片/按次模型沿用渠道/分组档位价。
 type ModelPlazaService struct {
+	media          *MultimodalService
 	channelRepo    ChannelRepository
 	groupRepo      GroupRepository
 	pricingService *PricingService
@@ -81,6 +83,7 @@ func NewModelPlazaService(
 	pricingService *PricingService,
 	billingService *BillingService,
 	resolver *ModelPricingResolver,
+	media *MultimodalService,
 ) *ModelPlazaService {
 	return &ModelPlazaService{
 		channelRepo:    channelRepo,
@@ -88,6 +91,7 @@ func NewModelPlazaService(
 		pricingService: pricingService,
 		billingService: billingService,
 		resolver:       resolver,
+		media:          media,
 	}
 }
 
@@ -202,6 +206,20 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
+		if pg.Platform == PlatformMultimodal {
+			models, err := s.media.PublicModels(ctx, groupEnt[gid])
+			if err != nil {
+				return nil, fmt.Errorf("list multimodal models: %w", err)
+			}
+			pg.Models = make([]PlazaModel, 0, len(models))
+			for i := range models {
+				pg.Models = append(pg.Models, PlazaModel{Name: models[i].ID, Platform: pg.Platform, Multimodal: &models[i]})
+			}
+			if len(pg.Models) > 0 {
+				out = append(out, *pg)
+			}
+			continue
+		}
 		if len(pg.Models) == 0 {
 			continue
 		}

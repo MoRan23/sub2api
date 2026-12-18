@@ -199,7 +199,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	passthroughEnabled := account.IsOpenAIPassthroughEnabled()
 	var routingModel, upstreamProtocol, webToolModel string
 	var deepSeekReplay *deepSeekResponsesReplayState
-	if account.Type == AccountTypeAPIKey && (account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek) &&
+	if account.Type == AccountTypeAPIKey && (account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek || account.Platform == PlatformMultimodal) &&
 		GetOpenAIClientTransport(c) == OpenAIClientTransportHTTP && !compactPath {
 		routingModel = upstreamRoutingModel(account, body, "")
 		upstreamProtocol = s.resolveUpstreamProtocolFor(ctx, account, APIProtocolResponses, routingModel)
@@ -726,7 +726,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		maxOutputTokens := requestView.MaxOutputTokens
 		if maxOutputTokens.Exists() {
 			switch account.Platform {
-			case PlatformOpenAI, PlatformDeepseek, PlatformOllamaCloud:
+			case PlatformOpenAI, PlatformDeepseek, PlatformOllamaCloud, PlatformMultimodal:
 				// Preserve Responses-native output limits unless the selected upstream
 				// explicitly rejects the field in the bounded HTTP retry loop below.
 				// Ollama Cloud over-cap values are clamped after this switch.

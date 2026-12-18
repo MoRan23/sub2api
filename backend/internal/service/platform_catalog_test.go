@@ -32,6 +32,14 @@ func TestBuildPlatformCatalogMirrorsPlatformListAndProfiles(t *testing.T) {
 		require.Len(t, entry.MultiProtocol.Modes, len(profile.Modes), entry.ID)
 		for _, mode := range entry.MultiProtocol.Modes {
 			endpoints := profile.Modes[mode.Mode]
+			if entry.ID == PlatformMultimodal {
+				require.Len(t, mode.BaseURLs, len(endpoints.BaseURLs))
+				for protocol := range endpoints.BaseURLs {
+					require.Contains(t, mode.BaseURLs, protocol)
+					require.Empty(t, mode.BaseURLs[protocol])
+				}
+				continue
+			}
 			require.Equal(t, endpoints.BaseURLs, mode.BaseURLs, "%s/%s", entry.ID, mode.Mode)
 			require.Equal(t, len(endpoints.ProtocolRules), len(mode.ProtocolRules), "%s/%s", entry.ID, mode.Mode)
 			for j, rule := range endpoints.ProtocolRules {

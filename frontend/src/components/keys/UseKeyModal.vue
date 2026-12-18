@@ -1430,6 +1430,7 @@ function generateRoutedCodexFiles(
     command_code: 'Command Code',
     cline: 'Cline',
     ollama_cloud: 'Ollama Cloud',
+    multimodal: t('multimodal.platform'),
     composite: 'Composite'
   }
   const label = labels[platform]

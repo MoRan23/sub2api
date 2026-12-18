@@ -806,7 +806,7 @@
       </div>
 
       <!-- API Protocol Selection (Kimi / Zhipu / DeepSeek / OpenCode) -->
-      <div v-if="isMultiProtocolPlatform" class="mt-4">
+      <div v-if="isMultiProtocolPlatform && form.platform !== 'multimodal'" class="mt-4">
         <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.title') }}</label>
         <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button
@@ -1650,7 +1650,8 @@
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
       <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
-        <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
+        <MultimodalPlanEditor v-if="form.platform === 'multimodal'" v-model="mediaPlan" />
+        <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive' || form.platform === 'multimodal'">
           <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
           <input
             v-model="apiKeyBaseUrl"
@@ -1725,7 +1726,7 @@
           <p class="input-hint">{{ t('admin.accounts.openai.modelCatalogUrlHint') }}</p>
         </div>
         <OpenCodeGoProtocolRulesEditor
-          v-if="routesByModel && apiProtocol === 'adaptive'"
+          v-if="routesByModel && form.platform !== 'multimodal' && apiProtocol === 'adaptive'"
           v-model:rows="openCodeGoProtocolRules"
           :platform="form.platform"
           :plan="currentOpenCodeOrCNMode()"
@@ -4590,6 +4591,8 @@ import {
   type OpenAIImageSizeTier
 } from '@/components/account/openaiImageSizeTiers'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import MultimodalPlanEditor from './MultimodalPlanEditor.vue'
+import { accountPlan } from './multimodalPlan'
 import Icon from '@/components/icons/Icon.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import OpenAIOAuthOSProfiles from './OpenAIOAuthOSProfiles.vue'
@@ -4709,6 +4712,7 @@ const withGatewayExtras = <T extends Record<string, unknown> | undefined>(extra:
 }
 
 const baseUrlHint = computed(() => {
+  if (form.platform === 'multimodal') return t('multimodal.baseHint')
   if (form.platform === 'openai') return t('admin.accounts.openai.baseUrlHint')
   if (form.platform === 'gemini') return t('admin.accounts.gemini.baseUrlHint')
   if (form.platform === 'grok') return ''
@@ -4848,6 +4852,7 @@ const submitting = ref(false)
 const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for account category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
+const mediaPlan = ref(accountPlan())
 const modelCatalogUrlEnabled = ref(false)
 const modelCatalogUrl = ref('/codex/models')
 const apiKeyValue = ref('')
@@ -6189,6 +6194,7 @@ const submitCreateAccount = async (payload: CreateAccountRequest) => {
 
 // Methods
 const resetForm = () => {
+  mediaPlan.value = accountPlan()
   webTools.value = readWebToolSettings()
   step.value = 1
   form.name = ''
@@ -6799,7 +6805,8 @@ const handleSubmit = async () => {
       credentials.monthly_credit_usd = monthlyCreditUsd
     }
     credentials.api_protocol = apiProtocol.value
-    if (apiProtocol.value === 'adaptive') {
+    if (form.platform === 'multimodal') credentials.base_url = apiKeyBaseUrl.value.trim()
+    if (apiProtocol.value === 'adaptive' && form.platform !== 'multimodal') {
       const defaults = defaultCNAdaptiveBaseUrls(form.platform, currentOpenCodeOrCNMode())
       const protocolBaseUrls: Record<string, string> = {}
       for (const item of cnAdaptiveProtocolOptions.value) {
@@ -6819,7 +6826,7 @@ const handleSubmit = async () => {
       if (zhipuOrganization.value.trim()) credentials.zhipu_organization = zhipuOrganization.value.trim()
       if (zhipuProject.value.trim()) credentials.zhipu_project = zhipuProject.value.trim()
     }
-    if (providerRoutesByModel(form.platform)) {
+    if (form.platform !== 'multimodal' && providerRoutesByModel(form.platform)) {
       applyOpenCodeGoProtocolRules(credentials, openCodeGoProtocolRules.value, 'create')
     }
   }
@@ -6894,7 +6901,7 @@ const handleSubmit = async () => {
   await doCreateAccount({
     ...form,
     group_ids: form.group_ids,
-    extra: withGatewayExtras(extra),
+    extra: withGatewayExtras(form.platform === 'multimodal' ? { ...extra, multimodal_plan: mediaPlan.value } : extra),
     upstream_billing_probe_enabled: upstreamBillingAutoProbeEnabled.value,
     upstream_billing_group_sync_enabled: upstreamGroupSyncEnabled.value,
     auto_pause_on_expired: autoPauseOnExpired.value

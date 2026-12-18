@@ -702,6 +702,23 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	}
 
 	// Route to platform-specific test method
+	if account.Platform == PlatformMultimodal {
+		c.Header("Content-Type", "text/event-stream")
+		s.sendEvent(c, TestEvent{Type: "test_start", Model: PlatformMultimodal})
+		if s.openAIGatewayService == nil || s.openAIGatewayService.Multimodal == nil {
+			return s.sendErrorAndEnd(c, "Catalog service unavailable")
+		}
+		state, err := s.openAIGatewayService.Multimodal.syncAccount(ctx, account)
+		if err != nil {
+			return s.sendErrorAndEnd(c, "Could not synchronize model catalog")
+		}
+		s.sendEvent(c, TestEvent{Type: "content", Text: fmt.Sprintf("Catalog: %d models", len(state.Catalog.Models))})
+		if state.LastError != "" {
+			return s.sendErrorAndEnd(c, "Catalog sync failed: "+state.LastError)
+		}
+		s.sendEvent(c, TestEvent{Type: "test_complete", Success: true})
+		return nil
+	}
 	// Ollama Cloud 有专属测试路径（默认测试模型取账号可出站模型、原生 Responses 探针），
 	// 须先于下面按入站协议分流的通用分支。
 	if account.IsOllamaCloud() {

@@ -1895,6 +1895,9 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	if account == nil {
 		return false, "account_nil"
 	}
+	if account.Platform == PlatformMultimodal && mediaRoutes(ctx)[account.ID] == nil {
+		return false, "model_not_authorized"
+	}
 	if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount {
 		if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !CompositeAccountMeetsClaimTier(ctx, account, publicModel) {
 			return false, "account_model_not_owned"
@@ -2271,6 +2274,11 @@ func (s *OpenAIGatewayService) SelectAccountWithSchedulerForCapability(
 	platform := PlatformOpenAI
 	if len(platformOverride) > 0 {
 		platform = platformOverride[0]
+	}
+	if platform == PlatformMultimodal {
+		return s.Multimodal.selectText(ctx, groupID, requestedModel, previousResponseID, excludedIDs, func(ctx context.Context, skip map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+			return s.selectAccountWithScheduler(ctx, groupID, previousResponseID, sessionHash, requestedModel, skip, requiredTransport, requiredCapability, "", requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
+		})
 	}
 	return s.selectAccountWithScheduler(ctx, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, "", requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
 }

@@ -195,7 +195,15 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// Async image task polling only reads data that already belongs to the
 		// authenticated key and must remain available after the completed
 		// generation consumes the key's remaining balance.
+		mediaRead := apiKey.Group != nil && apiKey.Group.Platform == service.PlatformMultimodal &&
+			(c.Param("request_id") != "" || c.Param("task_id") != "") &&
+			(c.Request.Method == http.MethodGet || c.Request.Method == http.MethodDelete || strings.HasSuffix(c.FullPath(), "/cancel"))
+		if mediaRead && (apiKey.Status == service.StatusAPIKeyExpired || apiKey.IsExpired()) {
+			AbortWithError(c, http.StatusForbidden, "API_KEY_EXPIRED", "API key 已过期")
+			return
+		}
 		skipBilling := c.Request.URL.Path == "/v1/usage" ||
+			mediaRead ||
 			billingInfoRequest || whoamiRequest || codexHistoryNotesRequest ||
 			isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) ||
 			isStagedFileDelete(c.Request.Method, c.Request.URL.Path)

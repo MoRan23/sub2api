@@ -85,6 +85,13 @@
             </div>
             <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
             <div v-if="row.grok_safety_rejection" data-testid="grok-safety-rejection" class="text-xs font-medium text-red-600 dark:text-red-400">{{ t('usage.grokSafetyRejection') }}</div>
+            <div v-if="row.media_detail" class="text-xs text-primary-600 dark:text-primary-400" :title="row.media_detail.task_id">
+              {{ t('multimodal.kind.' + row.media_detail.kind, row.media_detail.kind) }}
+              · {{ t('multimodal.state.' + row.media_detail.status, row.media_detail.status) }}
+              <span v-if="row.media_detail.resolution"> · {{ row.media_detail.resolution }}</span>
+              <span v-if="row.media_detail.seconds"> · {{ row.media_detail.seconds }}s</span>
+              <span v-if="row.media_detail.count"> × {{ row.media_detail.count }}</span>
+            </div>
             <div v-if="row.web_tool_delegation" data-testid="web-tool-usage" class="text-xs text-primary-600 dark:text-primary-400">
               {{ t('usage.webDelegation.' + row.web_tool_delegation.operation) }}
               · {{ t('usage.webDelegation.round', { round: row.web_tool_delegation.round }) }}
@@ -167,13 +174,17 @@
 
         <template #cell-billing_mode="{ row }">
           <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getBillingModeBadgeClass(getDisplayBillingMode(row))">
-            {{ getBillingModeLabel(getDisplayBillingMode(row), t) }}
+            {{ row.media_detail ? t('multimodal.unit.' + row.media_detail.unit, row.media_detail.unit) : getBillingModeLabel(getDisplayBillingMode(row), t) }}
           </span>
         </template>
 
         <template #cell-tokens="{ row }">
           <!-- 图片生成请求（仅按次计费时显示图片格式） -->
-          <div v-if="isImageUsage(row)" class="flex items-center gap-1.5">
+          <div v-if="row.media_detail" class="text-sm tabular-nums">
+            {{ row.media_detail.quantity }} {{ t('multimodal.unit.' + row.media_detail.unit, row.media_detail.unit) }}
+            <div class="text-xs text-gray-500 dark:text-gray-400">{{ mediaTier(row.media_detail.tier) }}</div>
+          </div>
+          <div v-else-if="isImageUsage(row)" class="flex items-center gap-1.5">
             <svg class="h-4 w-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
@@ -613,6 +624,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaTier } from '@/composables/useMediaTier'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
 import { getTooltipPosition } from '@/utils/floatingPanel'
@@ -687,6 +699,7 @@ const emit = defineEmits<{
   ipGeoBatchFailed: []
 }>()
 const { t } = useI18n()
+const { label: mediaTier } = useMediaTier()
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const showAccountBilling = props.showAccountBilling

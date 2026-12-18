@@ -33,7 +33,7 @@ type deepSeekResponsesReplayState struct {
 
 func deepSeekResponsesHTTPEnabled(c *gin.Context, account *Account, model, upstreamProtocol string, compact bool) bool {
 	return account != nil && account.Type == AccountTypeAPIKey &&
-		(account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek) &&
+		(account.Platform == PlatformOpenAI || account.Platform == PlatformDeepseek || account.Platform == PlatformMultimodal) &&
 		GetOpenAIClientTransport(c) == OpenAIClientTransportHTTP && !compact &&
 		upstreamProtocol == APIProtocolResponses && strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "deepseek-")
 }

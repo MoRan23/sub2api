@@ -221,6 +221,32 @@ func RegisterGatewayRoutes(
 	gateway.Use(rejectConflictingFields)
 	gateway.Use(compositeTarget)
 	gateway.Use(requireGroupAnthropic)
+	multimodal := func(c *gin.Context) {
+		if getGroupPlatform(c) == service.PlatformMultimodal {
+			h.OpenAIGateway.MultimodalGateway(c)
+		}
+	}
+	gateway.Use(multimodal)
+	// Shared image/video URLs are already registered below. Routes exclusive
+	// to this platform fall through to 404 for other group types.
+	unsupportedMedia := func(c *gin.Context) { c.AbortWithStatus(http.StatusNotFound) }
+	for _, path := range []string{"/audio/speech", "/audio/music", "/audio/sound-effects", "/audio/generations", "/3d/tasks", "/worlds/tasks", "/media/uploads"} {
+		gateway.POST(path, unsupportedMedia)
+	}
+	for _, base := range []string{"/images/tasks/:task_id", "/videos/:request_id", "/audio/tasks/:task_id", "/3d/tasks/:task_id", "/worlds/tasks/:task_id"} {
+		gateway.GET(base+"/files/:file_id", unsupportedMedia)
+		if base != "/videos/:request_id" {
+			gateway.GET(base+"/content", unsupportedMedia)
+			if base != "/images/tasks/:task_id" {
+				gateway.GET(base, unsupportedMedia)
+			}
+		}
+	}
+	gateway.GET("/audio/tasks/:task_id/subtitles/:file_id", unsupportedMedia)
+	gateway.GET("/videos/:request_id/last-frame", unsupportedMedia)
+	gateway.DELETE("/images/tasks/:task_id", unsupportedMedia)
+	gateway.DELETE("/videos/:request_id", unsupportedMedia)
+	gateway.POST("/videos/:request_id/cancel", unsupportedMedia)
 	{
 		// /v1/messages: auto-route based on group platform
 		gateway.POST("/messages", func(c *gin.Context) {
@@ -394,7 +420,7 @@ func RegisterGatewayRoutes(
 	// 根路径别名共用中间件链：白名单准入在 apiKeyAuth 之后、compositeTarget
 	// 之前，避免逐条路由手工维护链导致漏挂。
 	rootRoute := func(method, path string, limit gin.HandlerFunc, handler gin.HandlerFunc) {
-		r.Handle(method, path, limit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, handler)
+		r.Handle(method, path, limit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, multimodal, handler)
 	}
 	for _, prefix := range []string{"/api/v3", "/v3", "/v1", ""} {
 		rootRoute(http.MethodPost, prefix+"/contents/generations/tasks", bodyLimit, h.OpenAIGateway.SeedanceTasks)
@@ -413,7 +439,7 @@ func RegisterGatewayRoutes(
 	rootRoute(http.MethodGet, "/models/:model", bodyLimit, h.Gateway.Models)
 	rootRoute(http.MethodPost, "/messages/count_tokens", bodyLimit, countTokensHandler)
 	codexDirect := r.Group("/backend-api/codex")
-	codexDirect.Use(groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic)
+	codexDirect.Use(groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, multimodal)
 	{
 		codexDirect.POST("/realtime/calls", h.OpenAIGateway.Live)
 		codexDirect.GET("/:call_id", h.OpenAIGateway.LiveSideband)

@@ -91,6 +91,24 @@ func (p *ProviderProfile) SupportsProtocol(mode, protocol string) bool {
 // 上游协议分流方式、Responses 路径约定与 IsMultiProtocolAPIKeyProvider 归属。
 // 默认端点需与前端 credentialsBuilder.ts 的预设保持一致。
 var providerProfiles = map[string]*ProviderProfile{
+	PlatformMultimodal: {
+		Platform: PlatformMultimodal, DefaultMode: AccountModePayG, Routing: ProviderRoutingByModel,
+		ModelCatalog: true,
+		Modes: map[string]ProviderEndpoints{
+			AccountModePayG: {
+				BaseURLs: map[string]string{
+					APIProtocolChatCompletions: multimodalOrigin + "/v1",
+					APIProtocolResponses:       multimodalOrigin + "/v1",
+					APIProtocolAnthropic:       multimodalOrigin,
+				},
+				ProtocolRules: []ProtocolRule{
+					{Pattern: "claude-*", Protocol: APIProtocolAnthropic},
+					{Pattern: "gpt-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions}},
+					{Pattern: "deepseek-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions}},
+				},
+			},
+		},
+	},
 	PlatformKimi: {
 		Platform:    PlatformKimi,
 		DefaultMode: AccountModePayG,

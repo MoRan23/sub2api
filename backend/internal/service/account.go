@@ -23,6 +23,7 @@ import (
 )
 
 type Account struct {
+	mediaText                *mediaTextRoute // Only set on the admitted, request-owned copy.
 	catalogProjectionVersion string
 	// Set only on the benchmark's request-owned copy, never persisted or decoded.
 	openAICandyTest                      bool
@@ -1781,6 +1782,9 @@ func (a *Account) IsOpenAIApiKey() bool {
 // 适用 openai、国产 OpenAI 兼容供应商（kimi/zhipu/deepseek）、OpenCode Go 与
 // Ollama Cloud；grok 走 GetGrokBaseURL，此处对 grok 返回 "" 以保持原有行为。
 func (a *Account) GetOpenAIBaseURL() string {
+	if a.Platform == PlatformMultimodal {
+		return a.GetCNProtocolBaseURL(APIProtocolChatCompletions)
+	}
 	if !a.IsOpenAI() && !a.IsMultiProtocolAPIKey() {
 		return ""
 	}
@@ -1832,6 +1836,9 @@ func (a *Account) IsCodingPlan() bool {
 // （按入站协议选择供应商原生端点）。responses 协议仅 deepseek / kimi / minimax 支持
 // （官方原生 Responses 端点，适配 Codex）；zhipu 无此端点。
 func (a *Account) GetAPIProtocol() string {
+	if a != nil && a.Platform == PlatformMultimodal {
+		return APIProtocolAdaptive
+	}
 	if a == nil || !a.IsMultiProtocolAPIKey() {
 		return APIProtocolChatCompletions
 	}
@@ -1888,6 +1895,16 @@ func (a *Account) IsAdaptiveAPIProtocol() bool {
 // adaptive 账号优先使用 api_base_urls 中的分协议地址，缺失时按平台和
 // account_mode 使用官方默认端点。base_url 继续作为 Chat Completions 地址兼容旧字段。
 func (a *Account) GetCNProtocolBaseURL(protocol string) string {
+	if a != nil && a.Platform == PlatformMultimodal && a.Type == AccountTypeAPIKey {
+		base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(a.GetCredential("base_url")), "/"), "/v1")
+		if base == "" {
+			base = multimodalOrigin
+		}
+		if protocol == APIProtocolAnthropic {
+			return base
+		}
+		return base + "/v1"
+	}
 	if a == nil || !a.IsMultiProtocolAPIKey() {
 		return ""
 	}

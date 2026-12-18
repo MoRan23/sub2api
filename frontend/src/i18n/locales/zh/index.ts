@@ -13,7 +13,10 @@ import { candyTestsZh } from '../candyTests'
 import { attributionZh } from '../modelAttribution'
 import { diagnosticDaybreakZh } from '../diagnosticDaybreak'
 
+import { multimodalZh } from '../multimodal'
+
 export default {
+  multimodal: multimodalZh,
   qqNotifications,
   subscriptionTopup,
   attribution: attributionZh,

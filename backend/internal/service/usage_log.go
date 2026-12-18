@@ -103,6 +103,7 @@ func ApplyLegacyRequestFields(requestType RequestType, fallbackStream bool, fall
 
 type UsageLog struct {
 	WebToolDelegation   *WebToolDelegation
+	MediaDetail         *MediaUsageDetail
 	GrokSafetyRejection *GrokSafetyRejection
 	DeepSeekToolUsage   *DeepSeekToolUsage
 	ID                  int64

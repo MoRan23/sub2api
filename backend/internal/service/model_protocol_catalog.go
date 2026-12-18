@@ -260,5 +260,11 @@ func (s *OpenAIGatewayService) fetchModelProtocolCatalog(ctx context.Context, ur
 // resolveUpstreamProtocolFor 是网关入口使用的 resolveUpstreamProtocol：按模型分流且平台
 // 提供模型目录时，带上目录中该模型支持的协议。
 func (s *OpenAIGatewayService) resolveUpstreamProtocolFor(ctx context.Context, account *Account, inbound, model string) string {
+	if account != nil && account.Platform == PlatformMultimodal {
+		if account.mediaText != nil {
+			return resolveUpstreamProtocol(account, inbound, model, account.mediaText.protocols)
+		}
+		return resolveUpstreamProtocol(account, inbound, model, nil)
+	}
 	return resolveUpstreamProtocol(account, inbound, model, s.modelCatalogProtocols(ctx, account, model))
 }

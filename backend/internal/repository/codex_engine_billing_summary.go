@@ -79,6 +79,10 @@ func (r *codexEngineBillingStore) ReadSummary(ctx context.Context, jobID, throug
 // Keep platform quota increments in the same transaction as the event ledger,
 // ordinary billing and usage row. The existing window helpers define resets.
 func incrementEngineBillingPlatformQuota(ctx context.Context, tx *sql.Tx, userID int64, platform string, cost float64, now time.Time) error {
+	return incrementPlatformQuotaTx(ctx, tx, userID, platform, cost, cost, now)
+}
+
+func incrementPlatformQuotaTx(ctx context.Context, tx *sql.Tx, userID int64, platform string, cost, engineCost float64, now time.Time) error {
 	if !validEngineBillingText(platform, 64) {
 		return errors.New("invalid engine billing quota platform")
 	}
@@ -99,12 +103,13 @@ func incrementEngineBillingPlatformQuota(ctx context.Context, tx *sql.Tx, userID
 	now = now.Truncate(time.Microsecond)
 	cost = service.QuantizeUsageBillingAmount(cost)
 	day, week := quotaCalendarStart(dailyStart, timezone.StartOfDay(now)), quotaCalendarStart(weeklyStart, timezone.StartOfWeek(now))
-	engineMonthly, _ = monthlyMaybeReset(engineMonthly, monthlyStart, cost, now)
+	engineCost = service.QuantizeUsageBillingAmount(engineCost)
+	engineMonthly, _ = monthlyMaybeReset(engineMonthly, monthlyStart, engineCost, now)
 	monthly, nextMonth := monthlyMaybeReset(monthly, monthlyStart, cost, now)
 	_, err = tx.ExecContext(ctx, `UPDATE user_platform_quotas SET daily_usage_usd=$2,weekly_usage_usd=$3,monthly_usage_usd=$4,
 		daily_window_start=$5,weekly_window_start=$6,monthly_window_start=$7,
 		engine_daily_usage_usd=$8,engine_weekly_usage_usd=$9,engine_monthly_usage_usd=$10,updated_at=NOW() WHERE id=$1`,
 		id, maybeReset(daily, dailyStart, day, cost), maybeReset(weekly, weeklyStart, week, cost), monthly, day, week, nextMonth,
-		maybeReset(engineDaily, dailyStart, day, cost), maybeReset(engineWeekly, weeklyStart, week, cost), engineMonthly)
+		maybeReset(engineDaily, dailyStart, day, engineCost), maybeReset(engineWeekly, weeklyStart, week, engineCost), engineMonthly)
 	return err
 }

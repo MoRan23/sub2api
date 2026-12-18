@@ -553,7 +553,23 @@ func normalizeOpenAIInstallationPinUpdateExtra(account *Account, input *UpdateAc
 	return normalized, nil
 }
 
+func validateMediaAccount(a *Account) error {
+	if a.Platform != PlatformMultimodal {
+		return nil
+	}
+	if a.Type != AccountTypeAPIKey || strings.TrimSpace(a.GetOpenAIProtocolAPIKey()) == "" {
+		return infraerrors.BadRequest("MULTIMODAL_KEY_REQUIRED", "An API key is required")
+	}
+	if _, err := a.MultimodalPlan(); err != nil {
+		return infraerrors.BadRequest("MULTIMODAL_PLAN_INVALID", "Invalid plan entitlement")
+	}
+	return nil
+}
+
 func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]any) (*Account, error) {
+	if err := validateMediaAccount(&Account{Platform: input.Platform, Type: input.Type, Credentials: input.Credentials, Extra: accountExtra}); err != nil {
+		return nil, err
+	}
 	if err := ValidateOpenAIShortTermSettings(&Account{Platform: input.Platform, Type: input.Type}, accountExtra); err != nil {
 		return nil, err
 	}
@@ -1234,6 +1250,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		account.AutoPauseOnExpired = *input.AutoPauseOnExpired
 	}
 
+	if err := validateMediaAccount(account); err != nil {
+		return nil, err
+	}
 	// 先验证分组是否存在（在任何写操作之前）
 	if input.GroupIDs != nil {
 		if err := s.validateGroupIDsExist(ctx, *input.GroupIDs); err != nil {

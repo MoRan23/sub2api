@@ -394,6 +394,11 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
+                v-if="row.platform === 'multimodal'"
+                class="btn btn-secondary btn-sm whitespace-nowrap"
+                @click="pricingTarget = row"
+              >{{ t('multimodal.pricing') }}</button>
+              <button
                 @click="handleEdit(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
@@ -4244,6 +4249,7 @@
       @close="showRPMOverridesModal = false"
       @success="loadGroups"
     />
+    <MultimodalPrices v-if="pricingTarget" :target="pricingTarget" scope="group" @close="pricingTarget = null" />
   </AppLayout>
 </template>
 
@@ -4278,6 +4284,7 @@ import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import MultimodalPrices from '@/components/admin/MultimodalPrices.vue'
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
@@ -4832,6 +4839,7 @@ const deletingGroup = ref<AdminGroup | null>(null);
 const duplicatingGroupIds = reactive(new Set<number>());
 const showRateMultipliersModal = ref(false);
 const rateMultipliersGroup = ref<AdminGroup | null>(null);
+const pricingTarget = ref<{ id: number; name: string } | null>(null);
 const showRPMOverridesModal = ref(false);
 const rpmOverridesGroup = ref<AdminGroup | null>(null);
 const sortableGroups = ref<AdminGroup[]>([]);

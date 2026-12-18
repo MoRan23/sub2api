@@ -175,7 +175,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	codexEngineBillingService := service.NewCodexEngineBillingService(codexEngineBillingStore, accountRepository, httpUpstream, configConfig)
 	publicCodexCatalogStore := repository.NewPublicCodexCatalogStore(redisClient)
 	publicCodexCatalogService := service.ProvidePublicCodexCatalogService(configConfig, publicCodexCatalogStore)
-	openAIGatewayService := service.ProvideOpenAIGatewayService(accountRepository, usageLogRepository, usageBillingRepository, userRepository, userSubscriptionRepository, userGroupRateRepository, gatewayCache, configConfig, schedulerSnapshotService, concurrencyService, billingService, rateLimitService, billingCacheService, httpUpstream, deferredService, openAITokenProvider, grokTokenProvider, modelPricingResolver, channelService, balanceNotifyService, settingService, serviceUserPlatformQuotaRepository, oAuthSyncSessionRepository, oAuthDailySessionRepository, codexTelemetryService, openAIEgressLocationService, codexEngineBillingService, codexEngineBillingStore, apiKeyService, publicCodexCatalogService)
+	multimodalRepository := repository.NewMultimodalRepository(db)
+	openAIGatewayService := service.ProvideOpenAIGatewayService(accountRepository, usageLogRepository, usageBillingRepository, userRepository, userSubscriptionRepository, userGroupRateRepository, gatewayCache, configConfig, schedulerSnapshotService, concurrencyService, billingService, rateLimitService, billingCacheService, httpUpstream, deferredService, openAITokenProvider, grokTokenProvider, modelPricingResolver, channelService, balanceNotifyService, settingService, serviceUserPlatformQuotaRepository, oAuthSyncSessionRepository, oAuthDailySessionRepository, codexTelemetryService, openAIEgressLocationService, codexEngineBillingService, codexEngineBillingStore, apiKeyService, publicCodexCatalogService, multimodalRepository)
 	geminiOAuthClient := repository.NewGeminiOAuthClient(configConfig)
 	geminiCliCodeAssistClient := repository.NewGeminiCliCodeAssistClient()
 	driveClient := repository.NewGeminiDriveClient()
@@ -352,7 +353,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	handlerPaymentHandler := handler.NewPaymentHandler(paymentService, paymentConfigService)
 	paymentWebhookHandler := handler.NewPaymentWebhookHandler(paymentService, registry)
 	availableChannelHandler := handler.NewAvailableChannelHandler(channelService, apiKeyService, settingService)
-	modelPlazaService := service.NewModelPlazaService(channelRepository, groupRepository, pricingService, billingService, modelPricingResolver)
+	multimodalService := openAIGatewayService.Multimodal
+	modelPlazaService := service.NewModelPlazaService(channelRepository, groupRepository, pricingService, billingService, modelPricingResolver, multimodalService)
 	modelPlazaHandler := handler.NewModelPlazaHandler(modelPlazaService, apiKeyService, settingService)
 	imageTaskStore := repository.NewImageTaskStore(redisClient)
 	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageStorageSettingService)
@@ -523,6 +525,9 @@ func provideCleanup(
 		}
 		if openAIGateway != nil {
 			openAIGateway.StopPublicCodexCatalog()
+			if openAIGateway.Multimodal != nil {
+				openAIGateway.Multimodal.Stop()
+			}
 		}
 		if openAIOAuthOSProfiles != nil {
 			openAIOAuthOSProfiles.Stop()

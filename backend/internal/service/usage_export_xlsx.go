@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-const usageExportColumnCount = 56
+const usageExportColumnCount = 66
 
 // Zero-based columns, including the two-letter range AA through ZZ.
 func usageExportColumn(index int) string {
@@ -200,6 +200,11 @@ func usageExportHeaders(language string) []any {
 		webHeaders = []string{"委托请求 ID", "轮次", "操作", "目标分组 ID", "目标分组", "服务商", "执行方式", "联网计费次数", "联网单价（USD/次）", "联网工具费用（用户扣费）", "联网模型 Token 费用（用户扣费）", "联网失败原因"}
 	}
 	headers = append(headers, webHeaders...)
+	mediaHeaders := []string{"Task ID", "Type of media", "Task status", "Resolution", "Seconds", "Count", "Unit", "Tier", "Quantity", "Price version"}
+	if language == "zh" {
+		mediaHeaders = []string{"任务 ID", "媒体类型", "任务状态", "分辨率", "秒数", "数量", "计费单位", "规格", "计费数量", "价格版本"}
+	}
+	headers = append(headers, mediaHeaders...)
 	row := make([]any, len(headers))
 	for i := range headers {
 		row[i] = headers[i]
@@ -391,5 +396,9 @@ func usageExportRow(log *UsageLog, spec UsageExportSpec) []any {
 	for _, value := range web {
 		row = append(row, value)
 	}
+	if d := log.MediaDetail; d != nil {
+		return append(row, d.TaskID, d.Kind, d.Status, d.Resolution, d.Seconds, d.Count, d.Unit, d.Tier, d.Quantity, d.Version)
+	}
+	row = append(row, "", "", "", "", "", "", "", "", "", "")
 	return row
 }

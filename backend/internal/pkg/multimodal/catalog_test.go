@@ -1,0 +1,238 @@
+//go:build unit
+
+package multimodal
+
+import (
+	"encoding/json"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"github.com/tidwall/gjson"
+)
+
+func fixtures(t *testing.T) map[string]Model {
+	t.Helper()
+	catalog, err := os.ReadFile("testdata/media_catalog.json")
+	require.NoError(t, err)
+	prices, err := RateCatalog(catalog)
+	require.NoError(t, err)
+	models, err := MergeMedia(catalog, prices, Catalog{}, time.Unix(100, 0))
+	require.NoError(t, err)
+	return models
+}
+
+func TestCatalogTariffs(t *testing.T) {
+	models := fixtures(t)
+	require.Len(t, models, 30)
+	kinds := map[string]bool{}
+	for _, m := range models {
+		kinds[m.Kind] = true
+		require.False(t, m.Pending, m.ID)
+		offer := m.Offer(PriceBook{}, PriceBook{}, "v1")
+		require.Equal(t, "ready", offer.Status, m.ID)
+		for _, tier := range offer.Prices {
+			require.NotNil(t, tier.Rate, m.ID)
+		}
+	}
+	require.Len(t, kinds, 8)
+	for _, tc := range []struct {
+		model  string
+		meter  Meter
+		amount float64
+	}{
+		{"nano-banana-3", Meter{Spec: Spec{Resolution: "8K", Count: 2}}, .6804},
+		{"seedream-5.5", Meter{Spec: Spec{Pixels: 2610000, Count: 1}}, .02},
+		{"seedream-5.5", Meter{Spec: Spec{Pixels: 2610001, Count: 1}}, .035},
+		{"seedream-5.5", Meter{Spec: Spec{Pixels: 4624221, Count: 1}}, .079},
+		{"happywan", Meter{Spec: Spec{Seconds: 2, Resolution: "720p"}}, .082513 * 5},
+		{"magi-2", Meter{Spec: Spec{Seconds: 12, Resolution: "1080p"}}, .08 * 12},
+		{"doubao-seedance-2-5-260628", Meter{Spec: Spec{Resolution: "1080p", Reference: true}, Tokens: 500000}, 3.5},
+		{"doubao-seedance-2-6-261215", Meter{Spec: Spec{Resolution: "4K"}, Tokens: 100000}, .52},
+		{"gpt-image-2", Meter{Spec: Spec{Quality: "high", Count: 3}}, .633},
+		{"elevenlabs-v3", Meter{Spec: Spec{Characters: 500}}, .04},
+		{"elevenlabs-music-v2", Meter{Spec: Spec{Seconds: 30}}, .075},
+		{"elevenlabs-sound-v3", Meter{Credits: 100}, .0165},
+		{"seed-audio-1.5", Meter{Spec: Spec{Mode: "dubbing_video", Seconds: 120}}, 1.2},
+		{"hy-3d-3.6", Meter{}, .8}, {"worldlabs-atlas", Meter{}, 1},
+	} {
+		q, err := models[tc.model].Offer(PriceBook{}, PriceBook{}, "v1").Quote(tc.meter)
+		require.NoError(t, err, tc.model)
+		require.InDelta(t, tc.amount, q.Amount, 1e-10, tc.model)
+	}
+}
+
+func TestCatalogSubmissionMatrix(t *testing.T) {
+	for _, model := range fixtures(t) {
+		for op, schema := range model.Schemas {
+			t.Run(model.ID+"/"+op, func(t *testing.T) {
+				request := `{"prompt":"sample"}`
+				switch op {
+				case "images/edits":
+					request = `{"prompt":"edit","images":["asset_123"]}`
+				case "audio/speech":
+					voice := defaultValue(schema, "voice")
+					request = `{"input":"文字","voice":"` + voice + `"}`
+				case "audio/music":
+					request = `{"parameters":{"prompt":"jazz","music_length_ms":30000}}`
+				case "audio/sound-effects":
+					request = `{"parameters":{"text":"thunder"}}`
+				case "3d/tasks":
+					request = `{"operation":"text_to_model","prompt":"teapot"}`
+				case "worlds/tasks":
+					request = `{"operation":"atlasGenerate","prompt":"forest"}`
+				}
+				out, spec, err := model.Prepare(op, []byte(request))
+				require.NoError(t, err)
+				require.Equal(t, model.ID, gjson.GetBytes(out, "model").String())
+				receipt := []byte(`{"usage":{"image_count":1,"duration_seconds":12,"provider_credits":100,"video_tokens":8000,"pixels":2097152}}`)
+				quote, err := model.Offer(PriceBook{}, PriceBook{}, "v1").Quote(Metered(model.Unit, spec, receipt, false))
+				require.NoError(t, err)
+				require.Positive(t, quote.Amount)
+			})
+		}
+	}
+}
+
+func TestMediaReceiptsAndUploadLimits(t *testing.T) {
+	m := Model{MaxFileBytes: 10, MimeTypes: []string{"image/png"}, UploadLimits: map[string]UploadLimit{
+		"video": {MaxBytes: 100, MimeTypes: []string{"video/mp4"}},
+	}}
+	require.True(t, m.AllowsFile("video/mp4", 100))
+	require.False(t, m.AllowsFile("video/mp4", 101))
+	require.False(t, m.AllowsFile("video/webm", 1))
+	require.True(t, m.AllowsFile("image/png", 10))
+	require.False(t, m.AllowsFile("image/png", 11))
+	require.False(t, m.AllowsFile("text/html", 1))
+	r := []byte(`{"data":{"task":{"status":"succeeded","billed_unit":"per_provider_credit","billed_quantity":18,"audio_asset_id":"a1"}}}`)
+	require.Equal(t, 18.0, Metered(Credit, Spec{}, r, false).Credits)
+	require.Equal(t, 0.0, Metered(Minute, Spec{}, r, false).Seconds)
+	r = []byte(`{"billed_unit":"per_audio_minute","billed_quantity":1.5}`)
+	require.Equal(t, 90.0, Metered(Minute, Spec{}, r, false).Seconds)
+	require.Zero(t, Metered(Second, Spec{Seconds: 45}, r, false).Seconds)
+	r = []byte(`{"billed_unit":"1m_tokens","billed_quantity":0.030004}`)
+	require.EqualValues(t, 30004, Metered(Tokens, Spec{}, r, false).Tokens)
+	r = []byte(`{"assets":[{"duration_seconds":9.5}],"result":{"format":"mp3"}}`)
+	require.Equal(t, 9.5, Metered(Minute, Spec{}, r, false).Seconds)
+	r = []byte(`{"status":"succeeded","asset_ids":["a","b"],"width":1200,"height":1500}`)
+	measured := Metered(PerImage, Spec{Count: 3}, r, false)
+	require.EqualValues(t, 2, measured.Count)
+	require.EqualValues(t, 1800000, measured.Pixels)
+}
+
+func TestReserveIsNotMeasuredUsage(t *testing.T) {
+	const id = "video-token"
+	m := Model{ID: id, Kind: Video, Unit: Tokens, Tiers: []Tier{{Key: "720p / false", Price: new(8.0)}}}
+	book := PriceBook{Rules: map[string]Rule{id: {ReserveUnits: new(0.1)}}}
+	offer := m.Offer(book, PriceBook{}, "v")
+	reserve, err := offer.ReserveQuote(Spec{Resolution: "720p"}, nil)
+	require.NoError(t, err)
+	require.InDelta(t, 0.8, reserve.Amount, 1e-9)
+	_, err = offer.Quote(Meter{Spec: Spec{Resolution: "720p"}})
+	require.ErrorIs(t, err, ErrMeter)
+	models := fixtures(t)
+	wan := models["happywan"].Offer(PriceBook{}, PriceBook{}, "v")
+	s := Spec{Seconds: -1, Resolution: "1080p"}
+	q, err := wan.ReserveQuote(s, json.RawMessage(`{"properties":{"duration":{"enum":[5,-1,45,20]}}}`))
+	require.NoError(t, err)
+	require.Equal(t, 45.0, q.Quantity)
+	measured := Metered(Second, s, []byte(`{"result":{"size":"1920x1080","duration":7}}`), false)
+	q, err = wan.Quote(measured)
+	require.NoError(t, err)
+	require.Equal(t, 7.0, q.Quantity)
+	require.Equal(t, "1080p", q.Key)
+	estimated := []byte(`{"estimate":{"duration":45,"estimated_tokens":12000,"cost_usd":0.08,"credits":19}}`)
+	require.EqualValues(t, 12000, Metered(Tokens, s, estimated, true).Tokens)
+	require.Equal(t, Meter{Spec: s}, Metered(Tokens, s, estimated, false))
+	_, err = wan.Quote(Metered(Second, s, estimated, false))
+	require.ErrorIs(t, err, ErrMeter)
+
+	seed := models["seedream-5.5"].Offer(PriceBook{}, PriceBook{}, "v")
+	img := specification(gjson.Parse(`{"size":"2K","n":2}`))
+	q, err = seed.ReserveQuote(img, nil)
+	require.NoError(t, err)
+	require.Equal(t, .158, q.Amount)
+	_, err = seed.Quote(Metered(PerImage, img, nil, false))
+	require.ErrorIs(t, err, ErrMeter)
+	q, err = seed.Quote(Metered(PerImage, img, []byte(`{"result":{"images":[{"width":1280,"height":2048}]}}`), false))
+	require.NoError(t, err)
+	require.Equal(t, .035, q.Amount)
+	require.EqualValues(t, 1, Metered(PerImage, img, []byte(`{"result":{"asset_id":"only-one"}}`), false).Count)
+	require.EqualValues(t, 0, Metered(PerImage, img, []byte(`{"status":"succeeded"}`), false).Count)
+	require.EqualValues(t, 2, Metered(PerImage, img, []byte(`{"usage":{"image_count":2},"result":{"images":[{}, {}, {}]}}`), false).Count)
+}
+
+func TestAuthorizationAndPrices(t *testing.T) {
+	old := Catalog{Models: fixtures(t)}
+	models, err := MergeMedia([]byte(`{"data":[{"id":"nano-banana-3"},{"id":"happywan","available":false}]}`), nil, old, time.Now())
+	require.NoError(t, err)
+	require.Len(t, models, 1)
+	m := models["nano-banana-3"]
+	require.True(t, m.Tiers[0].Stale)
+	require.False(t, old.Models[m.ID].Tiers[0].Stale)
+	group := PriceBook{Rules: map[string]Rule{m.ID: {Prices: map[string]float64{"1K": 0}}}}
+	channel := PriceBook{Rules: map[string]Rule{m.ID: {Prices: map[string]float64{"1K": .35, "2K": .60}}}}
+	o := m.Offer(group, channel, "v1")
+	require.Zero(t, *o.Price("1K").Rate)
+	require.Equal(t, "channel", o.Price("2K").Source)
+	require.Equal(t, "stale", o.Price("4K").Source)
+	delete(group.Rules, m.ID)
+	require.Equal(t, .35, *m.Offer(group, channel, "v2").Price("1K").Rate)
+	require.Zero(t, *o.Price("1K").Rate)
+	_, err = o.Quote(Meter{Spec: Spec{Resolution: "16K", Count: 1}})
+	require.ErrorIs(t, err, ErrPrice)
+	next, err := MergeMedia([]byte(`[{"model":"next","kind":"unrecognized"}]`), nil, Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.True(t, next["next"].Pending)
+}
+
+func TestCatalogEndpointFallback(t *testing.T) {
+	public, err := RateCatalog([]byte(`[{"model":"draw","kind":"image","input_schema":{"properties":{"prompt":{}}},"endpoints":[
+		{"path":"/api/v1/media/images/generations","method":"POST"},
+		{"path":"/api/v1/media/images/edits","method":"POST","input_schema":{"properties":{"images":{"type":"array"}}}}
+	]}]`))
+	require.NoError(t, err)
+	rows, err := MergeMedia([]byte(`[{"id":"draw","endpoints":[{"method":"POST","path":"/api/v1/media/images/edits"}]}]`), public, Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.Equal(t, []string{"images/edits"}, rows["draw"].Protocols)
+	require.True(t, gjson.GetBytes(rows["draw"].Schemas["images/edits"], "properties.images").Exists())
+	text, err := MergeText([]byte(`[{"id":"vector-1","mode":"embedding"}]`), Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.True(t, text["vector-1"].Pending)
+}
+
+func TestTextRate(t *testing.T) {
+	models, err := MergeText([]byte(`{"data":[{"id":"test","pricing":{"unit":"1m_tokens","output":20,"input":5,"cache_read":1,"peak":{"input":7},"long_context":{"threshold":100,"input":8}}},{"id":"missing"},{"id":"new","supported_endpoints":["/custom"]}]}`), Catalog{}, time.Now())
+	require.NoError(t, err)
+	o := models["test"].Offer(PriceBook{}, PriceBook{}, "v1")
+	cost, err := o.TextCost(TokensUsed{Input: 100, Output: 2}, true)
+	require.NoError(t, err)
+	require.InDelta(t, .00074, cost.Total(), 1e-10)
+	cost, err = o.TextCost(TokensUsed{Input: 100, Output: 2, Read: 10}, true)
+	require.NoError(t, err)
+	require.InDelta(t, .00085, cost.Total(), 1e-10)
+	require.Equal(t, "unpriced", models["missing"].Offer(PriceBook{}, PriceBook{}, "").Status)
+	require.True(t, models["new"].Pending)
+}
+func TestSchemaEntitlementAndReceipt(t *testing.T) {
+	now := time.Now()
+	model := fixtures(t)["happywan"]
+	plan := Plan{ExpiresAt: new(now.Add(time.Hour)), Models: map[string]Entitlement{model.ID: {Resolution: "720p", Seconds: 20}}}
+	body, s, err := model.Prepare("videos/tasks", []byte(`{"seconds":"20","resolution":"720p","prompt":"test"}`))
+	require.NoError(t, err)
+	require.True(t, json.Valid(body))
+	require.Equal(t, int64(20), gjson.GetBytes(body, "duration").Int())
+	require.True(t, plan.Covers(model.ID, s, now))
+	require.False(t, plan.Covers(model.ID, s, now.Add(time.Hour)))
+	s.Seconds = 21
+	require.False(t, plan.Covers(model.ID, s, now))
+	_, _, err = model.Prepare("videos/tasks", []byte(`{"seconds":"48"}`))
+	require.ErrorIs(t, err, ErrSpec)
+	o := model.Offer(PriceBook{}, PriceBook{}, "")
+	_, err = o.Quote(Metered(Second, s, []byte(`{}`), false))
+	require.ErrorIs(t, err, ErrMeter)
+	q, err := o.Quote(Metered(Second, s, []byte(`{"result":{"duration":10}}`), false))
+	require.NoError(t, err)
+	require.Equal(t, 10.0, q.Quantity)
+}

@@ -419,6 +419,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if result.ServiceTier != nil {
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
+	if account.Platform == PlatformMultimodal {
+		if account.mediaText == nil {
+			return ErrMediaDisabled
+		}
+		ctx = context.WithValue(ctx, mediaBillingKey{}, account.mediaText)
+	}
 	longContextBillingGate := openAILongContextBillingGate(billingAccount)
 	modelLongContextExempt := openAISubscriptionLongContextExempt(billingAccount, result)
 	if len(result.TurnUsages) > 0 {
@@ -751,9 +757,21 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		)
 	}
 
+	var accountQuotaBase *float64
+	if route := account.mediaText; route != nil {
+		_, reference, priceErr := route.cost(tokens, apiKey.Group.inPeakPeriod(pricingAt), multiplier)
+		if priceErr != nil {
+			return priceErr
+		}
+		accountQuotaBase = reference
+		usageLog.AccountStatsCost = reference
+		if len(route.offer.Version) <= 50 {
+			usageLog.BillingTier = &route.offer.Version
+		}
+	}
 	simpleModeKeyRateLimitOnly := simpleModeKeyRateLimitBillingEnabled(s.cfg, apiKey)
 	simpleModeRecordOnly := s.cfg != nil && s.cfg.RunMode == config.RunModeSimple && !simpleModeKeyRateLimitOnly
-	atomicLog := result.GrokSafetyRejection != nil || input.webToolPricing != nil
+	atomicLog := result.GrokSafetyRejection != nil || input.webToolPricing != nil || account.mediaText != nil
 	if simpleModeRecordOnly && !atomicLog {
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.openai_gateway")
 		logger.LegacyPrintf("service.openai_gateway", "[SIMPLE MODE] Usage recorded (not billed): user=%d, tokens=%d", usageLog.UserID, usageLog.TotalTokens())
@@ -770,6 +788,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		RequestPayloadHash:         resolveUsageBillingPayloadFingerprint(ctx, input.RequestPayloadHash),
 		IsSubscriptionBill:         isSubscriptionBilling && !simpleModeKeyRateLimitOnly,
 		AccountRateMultiplier:      accountRateMultiplier,
+		accountQuotaBase:           accountQuotaBase,
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
@@ -851,6 +870,10 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 	modelLongContextExempt bool,
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
+	if route, ok := ctx.Value(mediaBillingKey{}).(*mediaTextRoute); ok {
+		amount, _, priceErr := route.cost(tokens, apiKey.Group.inPeakPeriod(pricingAt), multiplier)
+		return amount, priceErr
+	}
 	if result != nil && result.GrokSafetyRejection != nil {
 		return s.calculateGrokSafetyTokenCost(ctx, result, apiKey, billingModels, multiplier, tokens,
 			serviceTier, longContextBillingGate, modelLongContextExempt, pricingAt)

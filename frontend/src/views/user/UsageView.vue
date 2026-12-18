@@ -681,6 +681,7 @@ const exportToCSV = async () => {
       return
     }
     const withWebTools = allLogs.some((log) => log.web_tool_delegation)
+    const withMedia = allLogs.some((log) => log.media_detail)
     const headers = [
       'Time',
       'API Key Name',
@@ -706,6 +707,7 @@ const exportToCSV = async () => {
       'Successful Tool Calls',
       'Tool Price (USD/1000)',
       'Tool Rate Multiplier',
+      ...(withMedia ? ['Task ID', 'Type of media', 'Task status', 'Resolution', 'Seconds', 'Count', 'Unit', 'Tier', 'Quantity', 'Price version'] : []),
       ...(withWebTools ? [
         'Web Request ID',
         'Round',
@@ -740,6 +742,18 @@ const exportToCSV = async () => {
       log.deepseek_tool_usage?.count ?? '',
       log.deepseek_tool_usage?.price_per_1k ?? '',
       log.deepseek_tool_usage?.rate_multiplier ?? '',
+      ...(withMedia ? [
+        log.media_detail?.task_id ?? '',
+        log.media_detail?.kind ?? '',
+        log.media_detail?.status ?? '',
+        log.media_detail?.resolution ?? '',
+        log.media_detail?.seconds ?? '',
+        log.media_detail?.count ?? '',
+        log.media_detail?.unit ?? '',
+        log.media_detail?.tier ?? '',
+        log.media_detail?.quantity ?? '',
+        log.media_detail?.version ?? ''
+      ] : []),
       ...(withWebTools ? [
         log.web_tool_delegation?.parent_id ?? '',
         log.web_tool_delegation?.round ?? '',

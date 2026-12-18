@@ -747,6 +747,7 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 	}
 	return UsageLog{
 		WebToolDelegation:         delegation,
+		MediaDetail:               l.MediaDetail,
 		GrokSafetyRejection:       grokSafetyRejectionForUser(l.GrokSafetyRejection),
 		DeepSeekToolUsage:         deepSeekToolUsageForUser(l.DeepSeekToolUsage),
 		ID:                        l.ID,

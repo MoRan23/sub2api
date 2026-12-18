@@ -144,8 +144,14 @@ afterEach(() => {
 })
 
 describe('credentialsBuilder derives multi-protocol data from the platform catalog', () => {
-  it('matches the legacy predicates for every platform', () => {
-    for (const platform of probePlatforms) {
+  it('uses all three multimodal protocols without advertising origin addresses', () => {
+    expect(isMultiProtocolApiKeyPlatform('multimodal')).toBe(true)
+    expect(cnSupportsNativeResponses('multimodal')).toBe(true)
+    for (const protocol of protocols) expect(defaultCNBaseUrl('multimodal', 'payg', protocol)).toBe('')
+  })
+
+  it('matches the legacy predicates for every legacy platform', () => {
+    for (const platform of probePlatforms.filter(id => id !== 'multimodal')) {
       expect(isMultiProtocolApiKeyPlatform(platform), platform).toBe(legacyIsMultiProtocol(platform))
       expect(cnSupportsNativeResponses(platform), platform).toBe(legacySupportsResponses(platform))
       for (const type of probeTypes) {

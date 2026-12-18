@@ -3451,7 +3451,7 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 		nil,
 		nil,
 		nil, // userPlatformQuotaRepo
-		nil, nil, nil, nil, engineBilling, engineStore, nil, nil,
+		nil, nil, nil, nil, engineBilling, engineStore, nil, nil, nil,
 	)
 	if tc.assertTurnSlotsReleased {
 		t.Cleanup(func() {

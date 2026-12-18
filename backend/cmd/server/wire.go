@@ -166,6 +166,9 @@ func provideCleanup(
 		}
 		if openAIGateway != nil {
 			openAIGateway.StopPublicCodexCatalog()
+			if openAIGateway.Multimodal != nil {
+				openAIGateway.Multimodal.Stop()
+			}
 		}
 		if openAIOAuthOSProfiles != nil {
 			openAIOAuthOSProfiles.Stop()

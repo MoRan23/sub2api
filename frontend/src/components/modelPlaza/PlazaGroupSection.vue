@@ -53,8 +53,9 @@
 
     <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
     <div>
+      <PlazaMultimodalModels v-if="group.platform === 'multimodal' && group.models.length" :group="group" />
       <PlazaModelPricingTable
-        v-if="group.models.length > 0"
+        v-else-if="group.models.length > 0"
         :models="group.models"
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
@@ -78,6 +79,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
+import PlazaMultimodalModels from './PlazaMultimodalModels.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'

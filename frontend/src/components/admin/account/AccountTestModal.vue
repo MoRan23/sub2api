@@ -57,6 +57,9 @@
         </p>
       </div>
 
+      <p v-if="isMultimodalAccount" class="text-sm text-gray-500 dark:text-gray-400">
+        {{ t('multimodal.testHint') }}
+      </p>
       <div v-if="showModelSelect" class="space-y-1.5">
         <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.selectTestModel') }}
@@ -429,6 +432,7 @@ const uploadAudioName = ref('')
 const imageFileInput = ref<HTMLInputElement | null>(null)
 const audioFileInput = ref<HTMLInputElement | null>(null)
 const isOpenAIAccount = computed(() => props.account?.platform === 'openai')
+const isMultimodalAccount = computed(() => props.account?.platform === 'multimodal')
 const isGrokAccount = computed(() => props.account?.platform === 'grok')
 const openAITestModeOptions = computed(() => [
   { value: 'default', label: t('admin.accounts.openai.testModeDefault') },
@@ -484,6 +488,7 @@ const supportsImageTest = computed(
 
 // Model select only when the mode needs a model.
 const showModelSelect = computed(() => {
+  if (isMultimodalAccount.value) return false
   if (!isGrokAccount.value) return true
   return grokTestMode.value === 'text' || grokTestMode.value === 'image' || grokTestMode.value === 'video'
 })
@@ -681,6 +686,7 @@ const testModeSummary = computed(() => {
 
 const canStartTest = computed(() => {
   if (status.value === 'connecting') return false
+  if (isMultimodalAccount.value) return true
   if (isGrokAccount.value) {
     if (
       grokTestMode.value === 'search' ||
@@ -763,6 +769,12 @@ const loadAvailableModels = async () => {
   modelsController?.abort()
   const account = props.account
   if (!account) return
+  if (isMultimodalAccount.value) {
+    loadingModels.value = false
+    availableModels.value = []
+    selectedModelId.value = ''
+    return
+  }
   const controller = new AbortController()
   modelsController = controller
 

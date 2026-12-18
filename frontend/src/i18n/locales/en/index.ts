@@ -13,7 +13,10 @@ import { candyTestsEn } from '../candyTests'
 import { attributionEn } from '../modelAttribution'
 import { diagnosticDaybreakEn } from '../diagnosticDaybreak'
 
+import { multimodalEn } from '../multimodal'
+
 export default {
+  multimodal: multimodalEn,
   qqNotifications,
   subscriptionTopup,
   attribution: attributionEn,

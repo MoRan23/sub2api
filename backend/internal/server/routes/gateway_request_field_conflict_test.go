@@ -36,8 +36,8 @@ func TestGatewayRoutesRejectConflictingFieldsMountedOnEveryGatewayRoute(t *testi
 	for _, chain := range []string{
 		`gateway.Use(rejectConflictingFields)` + "\n\t" + `gateway.Use(compositeTarget)`,
 		`gemini.Use(rejectConflictingFields)` + "\n\t" + `gemini.Use(compositeGeminiTarget)`,
-		`groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, handler)`,
-		`groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic)`,
+		`groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, multimodal, handler)`,
+		`groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, multimodal)`,
 	} {
 		require.Contains(t, source, chain)
 	}
@@ -70,6 +70,14 @@ func TestGatewayRoutesRejectConflictingFieldsCoversGatewayRoutes(t *testing.T) {
 		{"/v1/embeddings", `{` + duplicate + `}`},
 		{"/v1/images/generations", `{` + duplicate + `}`},
 		{"/v1/videos/generations", `{` + duplicate + `}`},
+		{"/v1/videos", `{` + duplicate + `}`},
+		{"/v1/audio/speech", `{` + duplicate + `}`},
+		{"/v1/audio/music", `{` + duplicate + `}`},
+		{"/v1/audio/sound-effects", `{` + duplicate + `}`},
+		{"/v1/audio/generations", `{` + duplicate + `}`},
+		{"/v1/3d/tasks", `{` + duplicate + `}`},
+		{"/v1/worlds/tasks", `{` + duplicate + `}`},
+		{"/v1/media/uploads", `{` + duplicate + `}`},
 		{"/v1/systemone", `{` + duplicate + `}`},
 		{"/v1/contents/generations/tasks", `{` + duplicate + `}`},
 		{"/api/v3/contents/generations/tasks", `{` + duplicate + `}`},

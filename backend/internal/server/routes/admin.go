@@ -123,6 +123,9 @@ func RegisterAdminRoutes(
 
 		// 渠道管理
 		registerChannelRoutes(admin, h)
+		admin.POST("/multimodal/accounts/:id/sync", h.OpenAIGateway.SyncMediaModels)
+		admin.GET("/multimodal/prices/:scope/:id", h.OpenAIGateway.MediaPricing)
+		admin.PUT("/multimodal/prices/:scope/:id", h.OpenAIGateway.MediaPricing)
 
 		// 渠道监控
 		registerChannelMonitorRoutes(admin, h, settingService)

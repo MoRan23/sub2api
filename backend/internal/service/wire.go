@@ -321,6 +321,7 @@ func ProvideOpenAIGatewayService(
 	engineBillingStore CodexEngineBillingStore,
 	apiKeyService *APIKeyService,
 	publicCodexCatalog *PublicCodexCatalogService,
+	mediaRepo MultimodalRepository,
 ) *OpenAIGatewayService {
 	svc := NewOpenAIGatewayService(
 		accountRepo, usageLogRepo, usageBillingRepo, userRepo, userSubRepo, userGroupRateRepo,
@@ -334,6 +335,10 @@ func ProvideOpenAIGatewayService(
 	svc.egressLocationService = egressLocation
 	svc.codexEngineBilling = engineBilling
 	svc.engineBillingAPIKeys = apiKeyService
+	svc.Multimodal = NewMultimodalService(svc, mediaRepo)
+	if mediaRepo != nil {
+		svc.Multimodal.Start()
+	}
 	svc.publicCodexCatalog = publicCodexCatalog
 	engineBilling.SetSettler(func(ctx context.Context, job *CodexEngineBillingJob, event *CodexEngineBillingUsageEvent) error {
 		return svc.SettleCodexEngineBillingEvent(ctx, engineBillingStore, job, event)
@@ -1183,6 +1188,7 @@ var ProviderSet = wire.NewSet(
 	ProvideChannelCacheInvalidators,
 	NewModelPricingResolver,
 	NewModelPlazaService,
+	wire.FieldsOf(new(*OpenAIGatewayService), "Multimodal"),
 	ProvideContentModerationService,
 	NewAffiliateService,
 	ProvidePaymentConfigService,
