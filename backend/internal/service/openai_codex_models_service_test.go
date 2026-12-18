@@ -879,7 +879,7 @@ func TestBuildCodexModelsManifestForGroupUsesDeepSeekVisionCapabilities(t *testi
 		{
 			name: "Command Code with a custom Responses endpoint", platform: PlatformCommandCode,
 			accounts:   []Account{customResponses},
-			modalities: []any{"text"},
+			modalities: []any{"text", "image"},
 		},
 		{
 			name: "Command Code text-only override", platform: PlatformCommandCode,
@@ -897,9 +897,9 @@ func TestBuildCodexModelsManifestForGroupUsesDeepSeekVisionCapabilities(t *testi
 			modalities: []any{"text", "image"},
 		},
 		{
-			name: "text-only DeepSeek Flash", platform: PlatformDeepseek,
+			name: "DeepSeek Flash without a declaration", platform: PlatformDeepseek,
 			accounts:   []Account{newAccount(1, PlatformDeepseek, "deepseek-v4-flash", nil)},
-			modalities: []any{"text"},
+			modalities: []any{"text", "image"},
 		},
 		{
 			name: "explicit text-only metadata", platform: PlatformDeepseek,
@@ -910,7 +910,7 @@ func TestBuildCodexModelsManifestForGroupUsesDeepSeekVisionCapabilities(t *testi
 			name: "mixed vision and text-only alias", platform: PlatformDeepseek,
 			accounts: []Account{
 				newAccount(1, PlatformDeepseek, visionModel, nil),
-				newAccount(2, PlatformDeepseek, "deepseek-v4-flash", nil),
+				newAccount(2, PlatformDeepseek, "deepseek-v4-flash", []string{"text"}),
 			},
 			modalities: []any{"text"},
 		},
@@ -936,7 +936,7 @@ func TestBuildCodexModelsManifestForGroupUsesDeepSeekVisionCapabilities(t *testi
 func TestBuildCodexModelsManifestForGroupUsesDeclaredImageInputModels(t *testing.T) {
 	t.Parallel()
 
-	const model = "deepseek-v4.1-flash"
+	const model = "private-vl"
 	newAccount := func(id int64, declared []any, syncedModalities []string) Account {
 		account := Account{
 			ID: id, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
@@ -973,7 +973,7 @@ func TestBuildCodexModelsManifestForGroupUsesDeclaredImageInputModels(t *testing
 		},
 		{
 			name:       "declaration ignores case",
-			accounts:   []Account{newAccount(1, []any{"DeepSeek-V4.1-Flash"}, nil)},
+			accounts:   []Account{newAccount(1, []any{"Private-VL"}, nil)},
 			modalities: []string{"text", "image"},
 		},
 		{
@@ -2765,6 +2765,19 @@ func TestFetchCodexModelsManifestOAuthPreservesResponsesLite(t *testing.T) {
 	require.Equal(t, manifestBody, string(manifest.Body))
 }
 
+func TestAPIKeyCodexDeepSeekFlashImageAliases(t *testing.T) {
+	t.Parallel()
+	account := deepSeekCyberCatalogAccount(t, PlatformOpenAI, `{"alias":"deepseek-v4.1-flash-fast","deepseek-flash":"deepseek-v4-pro"}`)
+	account.Credentials["base_url"] = "https://upstream.example/v1"
+	manifest := catalogFixture(`{"models":[{"slug":"alias"},{"slug":"deepseek-flash"},{"slug":"deepseek-v4-flash","input_modalities":["text"]}]}`)
+	require.NoError(t, (&OpenAIGatewayService{}).CompleteAPIKeyCodexModelsManifestForClient(manifest, &account))
+	models := decodeCodexManifestModels(t, manifest.Body)
+	require.Len(t, models, 3)
+	require.ElementsMatch(t, []string{"text", "image"}, models[0]["input_modalities"])
+	require.ElementsMatch(t, []string{"text"}, models[1]["input_modalities"])
+	require.ElementsMatch(t, []string{"text"}, models[2]["input_modalities"])
+}
+
 func TestConvertOpenAIModelListToCompleteCodexManifest(t *testing.T) {
 	t.Parallel()
 
@@ -2776,6 +2789,8 @@ func TestConvertOpenAIModelListToCompleteCodexManifest(t *testing.T) {
 	requireCompleteConfiguredCodexModel(t, models[1], "deepseek-v4-pro")
 	require.Equal(t, "DeepSeek V4 Flash", models[0]["display_name"])
 	require.Equal(t, "DeepSeek V4 Pro", models[1]["display_name"])
+	require.ElementsMatch(t, []string{"text", "image"}, models[0]["input_modalities"])
+	require.ElementsMatch(t, []string{"text"}, models[1]["input_modalities"])
 	require.EqualValues(t, 1_000_000, models[0]["context_window"])
 	require.EqualValues(t, 1_000_000, models[1]["context_window"])
 }

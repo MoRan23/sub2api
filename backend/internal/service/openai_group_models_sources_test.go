@@ -111,6 +111,46 @@ func TestAutomaticGroupCatalogMetadataIsAuthorizedAndNativeFirst(t *testing.T) {
 	}
 }
 
+func TestAutomaticGroupCatalogDeepSeekFlashImageDefaults(t *testing.T) {
+	t.Parallel()
+	group := &Group{ID: 1, Platform: PlatformOpenAI}
+	empty := catalogFixture(`{"models":[]}`)
+	for _, tc := range []struct {
+		target string
+		fields string
+		image  bool
+	}{
+		{"deepseek-flash", "", true},
+		{"deepseek-flash-cyber", "", true},
+		{"deepseek/deepseek-v4.1-flash-fast", "", true},
+		{"DeepSeek-V4.1-Flash-1214", `,"input_modalities":null`, true},
+		{"deepseek-v4.1-flash", `,"input_modalities":["text"]`, false},
+		{"deepseek-v4.1-flash-fast", `,"input_modalities":[]`, false},
+		{"deepseek-v4-pro", "", false},
+		{"glm-5.3-flash", "", false},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			account := deepSeekCyberCatalogAccount(t, PlatformOpenAI, `{"alias":"`+tc.target+`"}`)
+			accounts := []Account{account}
+			raw := `{"models":[{"slug":"` + tc.target + `"` + tc.fields + `}]}`
+			source := automaticCatalogFixture(t, group, &account, raw)
+			response, _, err := buildOpenAIGroupModelsCatalog(group, accounts, accounts, nil, empty, empty, "", true, nil, source)
+			require.NoError(t, err)
+			var manifest struct {
+				Models []upstreamModelCapabilityEntry `json:"models"`
+			}
+			require.NoError(t, json.Unmarshal(response.Body, &manifest))
+			require.Len(t, manifest.Models, 1)
+			require.Equal(t, "alias", manifest.Models[0].Slug)
+			if tc.image {
+				require.Equal(t, []string{"text", "image"}, manifest.Models[0].InputModalities)
+				return
+			}
+			require.NotContains(t, manifest.Models[0].InputModalities, "image")
+		})
+	}
+}
+
 func TestAutomaticGroupCatalogPartialMetadataDoesNotReplaceBaseInstructions(t *testing.T) {
 	group := &Group{ID: 1, Platform: PlatformOpenAI}
 	account := groupCatalogAccount(1, map[string]interface{}{"alias": "custom"})

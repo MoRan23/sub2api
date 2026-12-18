@@ -8,6 +8,7 @@ OpenAI 分组未启用固定目录来源时，优先使用可用的 OAuth 目录
 - 上游只返回标准 `data[]` 时保留其扩展元数据；缺失的能力信息继续使用现有目录补全规则。上游已经提供提示词时，不再用本地 `model_messages` 覆盖它。
 - 同名模型优先使用公开模型自身的描述，缺失时才继承明确映射的目标。继承时保留公开名称。
 - 多个来源提供同名原生描述时，按账号 `priority` 升序、账号 ID 升序选择基础描述。实际可路由账号的上下文窗口及最大窗口分别取最小值，输入模态和推理档位分别取交集。某个字段未知时，该账号不参与该字段的合并。若显式路由只指定一个账号，则采用该账号的能力。
+- DeepSeek Flash 系列（含版本号、Fast、Cyber 等变体）按实际映射目标判断。可路由账号均未声明输入模态时，Codex 目录默认返回 `["text", "image"]`；明确的纯文本或空列表不自动补图。账号的图片输入配置继续优先。
 - 图片和音频的 MIME 类型会归一为 `image` 和 `audio`。已声明支持推理但未列出固定档位时，保留推理能力，档位列表为空，默认行为由上游决定。上游明确指定的有效默认值优先于本地模板。
 - 标记为 `embedding` 或 `decision` 的模型保留在普通模型列表和账号同步结果中，Codex 选择器与糖果测试会排除它们。
 - 每个来源先按自身账号与分组的授权、路由规则投影，再参与合并。其他账号的授权不会使该来源被禁止的模型元数据进入结果。
@@ -28,6 +29,8 @@ API Key 发现阶段最多并发 4 个来源，使用有界超时；源刷新同
 申请策略列表排除已软删除的分组。页面刷新后会移除失效选择并清理待上传附件状态；历史申请、邮件和协议附件仍可读取。
 
 ## English
+
+For DeepSeek Flash targets, including versioned, Fast and Cyber variants, the Codex catalog defaults to `["text", "image"]` only when no routable account declares input modalities. Explicit text-only or empty lists do not gain image support unless the account administrator enables it.
 
 OpenAI groups without pinned catalog sources prefer a usable OAuth catalog, including its valid cache. If none is available, the gateway merges all routable API Key catalogs in the group. Pinned-source behavior is unchanged.
 

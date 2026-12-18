@@ -75,6 +75,10 @@ func (live groupModelDeclarations) forModel(group *Group, accounts []Account, pu
 	if len(candidates) > 0 {
 		result = intersectUpstreamModelMetadata(publicID, candidates)
 	}
+	// Apply defaults after intersection so unknown accounts never narrow a declaration.
+	if live != nil && result.InputModalities == nil && isDeepSeekFlashCodexModel(descriptorTarget) {
+		result.InputModalities = []string{"text", "image"}
+	}
 	result.audioInput = audio.supported && !audio.excluded && !result.inputModalitiesConflict
 	result.CodexToolCapabilities = disabled
 	return descriptorTarget, result

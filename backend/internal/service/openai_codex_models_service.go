@@ -485,6 +485,10 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		InputModalities:                   []string{"text"},
 	}
 
+	if isDeepSeekFlashCodexModel(modelID) {
+		descriptor.InputModalities = []string{"text", "image"}
+	}
+
 	// K3.1 Pro requires thinking; the generic "none" default is rejected upstream.
 	// Source: https://www.kimi.com/code/docs/kimi-code/models.html
 	if isKimiK31Model(modelID) {
@@ -835,6 +839,12 @@ const deepSeekDefaultReasoningEffort = "high"
 
 func isDeepSeekCodexModel(modelID string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(modelID)), "deepseek-")
+}
+
+var deepSeekFlashCodexModelPattern = regexp.MustCompile(`(?i)^deepseek-(?:v?[0-9]+(?:\.[0-9]+)*-)?flash(?:$|[-:])`)
+
+func isDeepSeekFlashCodexModel(modelID string) bool {
+	return deepSeekFlashCodexModelPattern.MatchString(codexProviderQualifiedModelID(modelID))
 }
 
 func isGrokCodexModel(modelID string) bool {
@@ -1461,28 +1471,19 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 		if accountDeclaresImageInputModel(account, upstreamModel) {
 			return true
 		}
-		if metadata, ok := account.GetUpstreamModelMetadata(upstreamModel); ok {
-			if modalities := normalizeCodexInputModalities(metadata.InputModalities); len(modalities) > 0 {
-				// Official GPT-6 Astra metadata briefly shipped with a stale
-				// text-only modality list. Keep explicit provider metadata
-				// authoritative for compatible hosts, but repair that stale
-				// official snapshot at the capability boundary.
-				if isOpenAIGPT6AstraModel(upstreamModel) && isOfficialOpenAICodexAccount(account) {
-					return true
-				}
-				return stringSliceContains(modalities, "image")
+		metadata, _ := account.GetUpstreamModelMetadata(upstreamModel)
+		if modalities := normalizeCodexInputModalities(metadata.InputModalities); len(modalities) > 0 {
+			// Official GPT-6 Astra metadata briefly shipped with a stale
+			// text-only modality list. Keep explicit provider metadata
+			// authoritative for compatible hosts, but repair that stale
+			// official snapshot at the capability boundary.
+			if isOpenAIGPT6AstraModel(upstreamModel) && isOfficialOpenAICodexAccount(account) {
+				return true
 			}
+			return stringSliceContains(modalities, "image")
 		}
-		if account.IsCommandCode() {
-			// Only infer capabilities for the provider's own endpoints when a
-			// synced model has no input modalities.
-			model := strings.TrimPrefix(strings.TrimSpace(upstreamModel), "deepseek/")
-			return model == "deepseek-v4.1-flash" &&
-				strings.TrimRight(account.GetOpenAIBaseURL(), "/") == DefaultCommandCodeBaseURL &&
-				strings.TrimRight(account.GetCNProtocolBaseURL(APIProtocolResponses), "/") == DefaultCommandCodeBaseURL
-		}
-		if strings.EqualFold(strings.TrimSpace(upstreamModel), "deepseek-v4-flash-vision-exp") {
-			return account.Type == AccountTypeAPIKey
+		if isDeepSeekFlashCodexModel(upstreamModel) {
+			return metadata.InputModalities == nil
 		}
 		if account.Platform != PlatformOpenAI || !isOpenAICodexImageInputModel(upstreamModel) {
 			return false
@@ -2924,7 +2925,10 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 				descriptor.MaxContextWindow = upstreamContext
 			}
 		}
-		if accountCodexModelSupportsImageInput(account, slug) {
+		if capabilityModel != slug && isDeepSeekFlashCodexModel(slug) {
+			descriptor.InputModalities = []string{"text"}
+		}
+		if accountCodexModelSupportsImageInput(account, capabilityModel) {
 			descriptor.InputModalities = []string{"text", "image"}
 		}
 		if forceOfficialImage {
