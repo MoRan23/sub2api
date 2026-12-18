@@ -52,6 +52,7 @@ type Price struct {
 
 type Offer struct {
 	ID             string   `json:"id"`
+	RuleID         string   `json:"rule_id,omitempty"`
 	Kind           string   `json:"kind"`
 	Unit           string   `json:"unit"`
 	Protocols      []string `json:"protocols"`
@@ -146,18 +147,45 @@ type TextCost struct {
 
 func (c TextCost) Total() float64 { return c.Input + c.Output + c.Read + c.Write }
 
-func (o Offer) TextCost(u TokensUsed, peak bool) (TextCost, error) {
-	if o.Kind != Text || o.Status != "ready" {
-		return TextCost{}, ErrPrice
-	}
+// TextRatesForContext resolves the same four prices for the plaza and billing,
+// including the ordinary input tariff for models without a separate cache rate.
+func (o Offer) TextRatesForContext(contextTokens int, peak bool) [4]Price {
 	period := "off_peak."
 	if peak {
 		period = "peak."
 	}
 	prefixes := []string{period, ""}
-	if o.LongContext > 0 && int64(u.Input+u.Read+u.Write) > o.LongContext {
+	if o.LongContext > 0 && int64(contextTokens) > o.LongContext {
 		prefixes = []string{period + "long_context.", "long_context.", period, ""}
 	}
+	var rates [4]Price
+	for i, field := range TokenFields {
+		for _, prefix := range prefixes {
+			p := o.Price(prefix + field)
+			if rates[i].Rate == nil && p.Rate != nil {
+				rates[i].Rate, rates[i].Source = p.Rate, p.Source
+			}
+			if rates[i].Reference == nil {
+				rates[i].Reference = p.Reference
+			}
+		}
+		if i >= 2 {
+			if rates[i].Rate == nil {
+				rates[i].Rate = rates[0].Rate
+			}
+			if rates[i].Reference == nil {
+				rates[i].Reference = rates[0].Reference
+			}
+		}
+	}
+	return rates
+}
+
+func (o Offer) TextCost(u TokensUsed, peak bool) (TextCost, error) {
+	if o.Kind != Text || o.Status != "ready" {
+		return TextCost{}, ErrPrice
+	}
+	rates := o.TextRatesForContext(u.Input+u.Read+u.Write, peak)
 	var cost TextCost
 	reference := 0.0
 	cost.Reference = &reference
@@ -165,29 +193,7 @@ func (o Offer) TextCost(u TokensUsed, peak bool) (TextCost, error) {
 		if n <= 0 {
 			continue
 		}
-		field := TokenFields[i]
-		var rate, base *float64
-		for _, prefix := range prefixes {
-			p := o.Price(prefix + field)
-			if rate == nil {
-				rate = p.Rate
-			}
-			if base == nil {
-				base = p.Reference
-			}
-		}
-		// Without a special cache rate the input tariff applies to all input.
-		if i >= 2 {
-			for _, prefix := range prefixes {
-				p := o.Price(prefix + "input")
-				if rate == nil {
-					rate = p.Rate
-				}
-				if base == nil {
-					base = p.Reference
-				}
-			}
-		}
+		rate, base := rates[i].Rate, rates[i].Reference
 		if rate == nil {
 			return TextCost{}, ErrPrice
 		}

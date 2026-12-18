@@ -3,9 +3,10 @@
     <!-- Collapsed summary header (clickable) -->
     <div
       class="flex cursor-pointer select-none items-center gap-2"
-      @click="collapsed = !collapsed"
+      @click="!offer && (collapsed = !collapsed)"
     >
       <Icon
+        v-if="!offer"
         :name="collapsed ? 'chevronRight' : 'chevronDown'"
         size="sm"
         :stroke-width="2"
@@ -48,13 +49,15 @@
 
       <!-- Expanded: show the label "Pricing Entry" or similar -->
       <div v-else class="flex-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-        {{ t('admin.channels.form.pricingEntry') }}
+        {{ offer ? offer.id : t('admin.channels.form.pricingEntry') }}
       </div>
 
       <!-- Remove button (always visible, stop propagation) -->
       <button
+        v-if="!draft"
         type="button"
         @click.stop="emit('remove')"
+        :aria-label="t('multimodal.remove')"
         class="flex-shrink-0 rounded p-1 text-gray-400 hover:text-red-500"
       >
         <Icon name="trash" size="sm" />
@@ -68,7 +71,7 @@
     >
       <div class="collapsible-inner">
         <!-- Header: Models + Billing Mode -->
-        <div class="mt-3 flex items-start gap-2">
+        <div v-if="!offer || entry.models.length > 1 || entry.models[0] !== offer.id" class="mt-3 flex items-start gap-2">
           <div class="flex-1">
             <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
@@ -81,7 +84,7 @@
               class="mt-1"
             />
           </div>
-          <div class="w-40">
+          <div v-if="!offer" class="w-40">
             <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.billingMode') }}
             </label>
@@ -199,6 +202,13 @@
           />
         </div>
 
+        <MultimodalTierFields
+          v-else-if="offer && offer.kind !== 'text'"
+          :offer="offer"
+          :entry="entry"
+          @update="emit('update', $event)"
+        />
+
         <!-- Per-request mode -->
         <div v-else-if="entry.billing_mode === 'per_request'">
           <!-- Default per-request price -->
@@ -268,7 +278,7 @@
           </div>
         </div>
 
-        <div class="mt-3 border-t border-gray-200 pt-3 dark:border-dark-600" data-testid="reasoning-effort-multipliers">
+        <div v-if="!offer || offer.kind === 'text'" class="mt-3 border-t border-gray-200 pt-3 dark:border-dark-600" data-testid="reasoning-effort-multipliers">
           <div class="flex items-center justify-between gap-2">
             <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.reasoningEffortMultipliers') }}
@@ -317,6 +327,8 @@ import Icon from '@/components/icons/Icon.vue'
 import IntervalRow from './IntervalRow.vue'
 import ModelTagInput from './ModelTagInput.vue'
 import TimePricingSection from './TimePricingSection.vue'
+import MultimodalTierFields from './MultimodalTierFields.vue'
+import type { MultimodalOffer } from '@/api/admin/multimodal'
 import type { PricingFormEntry, IntervalFormEntry } from './types'
 import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, validateReasoningEffortMultipliers } from './types'
 import { REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from '@/constants/channel'
@@ -327,6 +339,8 @@ const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   entry: PricingFormEntry
+  offer?: MultimodalOffer
+  draft?: boolean
   platform?: string
   hideTokenIntervals?: boolean
   enableTimePricing?: boolean
@@ -343,7 +357,7 @@ const emit = defineEmits<{
 }>()
 
 // Collapse state: entries with existing models default to collapsed
-const collapsed = ref(props.entry.models.length > 0)
+const collapsed = ref(!props.offer && props.entry.models.length > 0)
 
 const billingModeOptions = computed(() => [
   { value: 'token', label: t('admin.channels.billingMode.token') },
@@ -423,6 +437,7 @@ function removeInterval(idx: number) {
 async function onModelsUpdate(newModels: string[]) {
   const oldModels = props.entry.models
   emit('update', { ...props.entry, models: newModels })
+  if (props.platform === 'multimodal') return
 
   // 仅在「空条目首次加入单个模型」时自动填充默认价：
   // 条目已有模型时（即使价格留空、按各模型的官方默认价回退）追加模型不应改写整条价格，

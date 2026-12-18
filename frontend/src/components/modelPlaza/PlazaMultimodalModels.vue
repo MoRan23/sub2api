@@ -43,7 +43,8 @@ import { formatScaled } from '@/utils/pricing'
 const props = defineProps<{ group: ModelPlazaGroup }>()
 const { t } = useI18n()
 const { label } = useMediaTier()
-const models = computed(() => props.group.models.flatMap(row => row.multimodal ? [row.multimodal] : []))
+const models = computed(() => props.group.models.flatMap(row =>
+  row.multimodal && (row.multimodal.kind !== 'text' || !row.pricing) ? [row.multimodal] : []))
 
 function multiplier(kind: string) {
   if (kind === 'image' && props.group.image_rate_independent) return props.group.image_rate_multiplier

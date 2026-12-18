@@ -92,6 +92,21 @@ function mountSection(g: ModelPlazaGroup) {
 const NOTE = 'modelPlaza.detail.longContextDisabledNote'
 
 describe('PlazaGroupSection 长上下文说明', () => {
+  it('keeps text in the shared table and renders only media in the tier list', () => {
+    const text = { ...ladderModel(1), platform: 'multimodal', multimodal: {
+      id: 'gpt-5.6-sol', kind: 'text', unit: '1m_tokens', supported_endpoints: ['/v1/responses'], prices: { input: 5 }
+    } }
+    const video = {
+      name: 'happywan', platform: 'multimodal', pricing: null, official_pricing: null,
+      multimodal: { id: 'happywan', kind: 'video', unit: 'second', supported_endpoints: ['/v1/videos'], prices: { '720p': .3 } }
+    }
+    const wrapper = mountSection(group({ platform: 'multimodal', models: [text, video] }))
+    expect(wrapper.getComponent(PlazaModelPricingTable).props('models')).toEqual([text])
+    expect(wrapper.findAll('details')).toHaveLength(1)
+    expect(wrapper.get('details').text()).toContain('happywan')
+    expect(wrapper.get('details').text()).toContain('/v1/videos')
+  })
+
   it('passes video-specific rates to the pricing table', () => {
     const wrapper = mountSection(group({ video_rate_independent: true, video_rate_multiplier: 0 }))
     expect(wrapper.findComponent(PlazaModelPricingTable).props()).toMatchObject({

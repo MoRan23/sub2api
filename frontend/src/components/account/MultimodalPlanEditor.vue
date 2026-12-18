@@ -7,6 +7,7 @@
       </button>
     </div>
     <p class="input-hint" role="status">{{ message || t('multimodal.planHint') }}</p>
+    <p class="input-hint">{{ t('multimodal.planModels') }}</p>
     <div class="grid gap-3 sm:grid-cols-2">
       <label>
         <span class="input-label">{{ t('multimodal.expires') }}</span>
@@ -52,12 +53,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { syncMultimodal } from '@/api/admin/multimodal'
+import { useMediaTier } from '@/composables/useMediaTier'
 import type { MultimodalPlan } from '@/types/multimodal'
 import Icon from '@/components/icons/Icon.vue'
 
 const props = defineProps<{ accountId?: number }>()
 const plan = defineModel<MultimodalPlan>({ required: true })
 const { t } = useI18n()
+const { syncIssue } = useMediaTier()
 const name = ref('')
 const models = ref<string[]>([])
 const busy = ref(false)
@@ -92,6 +95,7 @@ async function sync() {
     const result = await syncMultimodal(props.accountId)
     models.value = result.models
     message.value = t(result.sync_error ? 'multimodal.partial' : 'multimodal.synced', { count: result.models.length })
+    if (result.sync_error) message.value += ' ' + syncIssue(result.sync_error.split(','))
   } catch {
     message.value = t('multimodal.syncFailed')
   } finally {

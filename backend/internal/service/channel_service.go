@@ -818,6 +818,11 @@ func validatePricingBillingMode(pricing []ChannelModelPricing) error {
 }
 
 func checkBillingModeRequirements(p ChannelModelPricing) error {
+	// A blank media card explicitly follows the synced catalog, including
+	// when the channel only permits models with a pricing entry.
+	if p.Platform == PlatformMultimodal {
+		return nil
+	}
 	if p.BillingMode == BillingModePerRequest || p.BillingMode == BillingModeImage || p.BillingMode == BillingModeVideo {
 		if p.PerRequestPrice == nil && len(p.Intervals) == 0 {
 			return infraerrors.BadRequest(

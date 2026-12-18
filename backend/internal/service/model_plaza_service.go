@@ -213,7 +213,11 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			pg.Models = make([]PlazaModel, 0, len(models))
 			for i := range models {
-				pg.Models = append(pg.Models, PlazaModel{Name: models[i].ID, Platform: pg.Platform, Multimodal: &models[i]})
+				row := PlazaModel{Name: models[i].ID, Platform: pg.Platform, Multimodal: &models[i]}
+				if route := models[i].textRoute; route != nil {
+					route.fillPlaza(&row)
+				}
+				pg.Models = append(pg.Models, row)
 			}
 			if len(pg.Models) > 0 {
 				out = append(out, *pg)

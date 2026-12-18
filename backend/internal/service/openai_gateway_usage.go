@@ -759,10 +759,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	var accountQuotaBase *float64
 	if route := account.mediaText; route != nil {
-		_, reference, priceErr := route.cost(tokens, apiKey.Group.inPeakPeriod(pricingAt), multiplier)
-		if priceErr != nil {
-			return priceErr
-		}
+		reference := route.accountCost(tokens, apiKey.Group.inPeakPeriod(pricingAt))
 		accountQuotaBase = reference
 		usageLog.AccountStatsCost = reference
 		if len(route.offer.Version) <= 50 {
@@ -871,8 +868,10 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
 	if route, ok := ctx.Value(mediaBillingKey{}).(*mediaTextRoute); ok {
-		amount, _, priceErr := route.cost(tokens, apiKey.Group.inPeakPeriod(pricingAt), multiplier)
-		return amount, priceErr
+		return route.cost(CostInput{
+			Tokens: tokens, RateMultiplier: multiplier, PricingAt: pricingAt, ServiceTier: serviceTier,
+			ReasoningEffort: optionalStringValue(result.ReasoningEffort),
+		}, apiKey.Group.inPeakPeriod(pricingAt))
 	}
 	if result != nil && result.GrokSafetyRejection != nil {
 		return s.calculateGrokSafetyTokenCost(ctx, result, apiKey, billingModels, multiplier, tokens,

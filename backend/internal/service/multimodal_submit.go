@@ -156,7 +156,7 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 		rate = resolveVideoRateMultiplier(req.Key, rate)
 	}
 	now := time.Now()
-	offer := g.offer(g.saleModel(name))
+	offer := g.offer(name)
 	var choices []mediaCandidate
 	reject := ErrMediaDisabled
 	for _, c := range g.accounts {

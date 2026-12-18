@@ -4,7 +4,10 @@
     <p v-else-if="!data" role="alert" class="text-red-500">{{ t('multimodal.loadFailed') }}</p>
     <div v-else class="space-y-4">
       <p class="input-hint">{{ t('multimodal.priceHint') }}</p>
-      <p v-if="data.sync_errors" role="status" class="text-sm text-amber-600 dark:text-amber-400">
+      <p v-for="issue in data.sync_issues" :key="issue.account_id" role="status" class="text-sm text-amber-600 dark:text-amber-400">
+        #{{ issue.account_id }} · {{ syncIssue(issue.codes) }}
+      </p>
+      <p v-if="data.sync_errors && !data.sync_issues?.length" role="status" class="text-sm text-amber-600 dark:text-amber-400">
         {{ t('multimodal.syncErrors', { count: data.sync_errors }) }}
       </p>
       <p v-if="!data.models.length" class="py-8 text-center text-sm">{{ t('multimodal.empty') }}</p>
@@ -65,7 +68,8 @@
                     {{ price.rate ?? '—' }}
                     <span class="block whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"
                       :title="formatTime(price.updated_at)">
-                      {{ t('multimodal.source.' + price.source) }}
+                      {{ price.source === 'missing' && current.kind === 'text' && current.status === 'ready'
+                        ? t('multimodal.inherit') : t('multimodal.source.' + price.source) }}
                     </span>
                   </td>
                   <td class="w-40 p-2">
@@ -84,7 +88,7 @@
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-end gap-3">
         <span v-if="data && formatTime(data.synced_at)" class="mr-auto text-xs text-gray-500 dark:text-gray-400">
-          {{ t('multimodal.lastSync') }} {{ formatTime(data.synced_at) }} · v{{ data.book.version }}
+          {{ t('multimodal.lastSync') }} {{ formatTime(data.synced_at) }}
         </span>
         <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
         <button type="button" class="btn btn-primary" :disabled="!dirty || saving || invalid.size > 0" @click="save">
@@ -106,7 +110,7 @@ import { useMediaTier } from '@/composables/useMediaTier'
 const props = defineProps<{ target: { id: number; name: string }; scope: PriceScope }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
-const { label } = useMediaTier()
+const { label, syncIssue } = useMediaTier()
 const appStore = useAppStore()
 const data = ref<PriceView>()
 const dirty = ref(false)
@@ -117,7 +121,7 @@ const query = ref('')
 const selected = ref('')
 const filtered = computed(() => (data.value?.models ?? []).filter(m => m.id.toLowerCase().includes(query.value.toLowerCase())))
 const current = computed(() => filtered.value.find(m => m.id === selected.value) ?? filtered.value[0])
-const rule = computed(() => current.value ? data.value?.book.rules[current.value.id] : undefined)
+const rule = computed(() => current.value ? data.value?.book.rules[current.value.rule_id ?? current.value.id] : undefined)
 const threshold = computed(() => current.value?.kind === 'text' ? 'long_context' : 'minimum_seconds')
 
 function formatTime(value: string) {
@@ -127,7 +131,7 @@ function formatTime(value: string) {
 function edit(): PriceRule {
   dirty.value = true
   const rules = data.value!.book.rules
-  const id = current.value!.id
+  const id = current.value!.rule_id ?? current.value!.id
   if (!Object.prototype.hasOwnProperty.call(rules, id)) rules[id] = { prices: {} }
   return rules[id]
 }

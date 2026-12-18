@@ -71,7 +71,7 @@ func (s *MultimodalService) Upload(ctx context.Context, owner MediaOwner, model,
 			}
 			saleID := id
 			if model != "" {
-				saleID = g.saleModel(model)
+				saleID = model
 			}
 			if !g.enabled(id) || g.offer(saleID).Status != "ready" {
 				continue

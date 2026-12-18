@@ -99,11 +99,6 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
-                v-if="hasMediaGroup(row)"
-                class="btn btn-secondary btn-sm whitespace-nowrap"
-                @click="pricingTarget = row"
-              >{{ t('multimodal.pricing') }}</button>
-              <button
                 @click="openEditDialog(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
@@ -473,13 +468,22 @@
                   >
                     {{ syncingPlatform === section.platform ? t('admin.channels.form.syncingModels') : t('admin.channels.form.syncLatestModels') }}
                   </button>
-                  <button type="button" @click="addPricingEntry(sIdx)" class="text-xs text-primary-600 hover:text-primary-700">
+                  <button v-if="section.platform === 'multimodal' && editingChannel && hasMediaGroup(editingChannel)"
+                    type="button" class="text-xs text-primary-600 hover:text-primary-700" @click="pricingTarget = editingChannel">
+                    {{ t('multimodal.advanced') }}
+                  </button>
+                  <button v-if="section.platform !== 'multimodal'" type="button" @click="addPricingEntry(sIdx)" class="text-xs text-primary-600 hover:text-primary-700">
                     + {{ t('common.add', 'Add') }}
                   </button>
                 </div>
               </div>
+              <MultimodalChannelPricing
+                v-if="section.platform === 'multimodal' && section.enabled && showDialog"
+                v-model="section.model_pricing"
+                :group-ids="section.group_ids"
+              />
               <div
-                v-if="section.model_pricing.length === 0"
+                v-else-if="section.model_pricing.length === 0"
                 class="rounded border border-dashed border-gray-300 p-2 text-center text-xs text-gray-400 dark:border-dark-500"
               >
                 {{ t('admin.channels.form.noPricingRules', 'No pricing rules yet. Click "Add" to create one.') }}
@@ -696,6 +700,7 @@ import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
+import MultimodalChannelPricing from '@/components/admin/channel/MultimodalChannelPricing.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
@@ -1643,7 +1648,7 @@ async function handleSubmit() {
   for (const section of form.platforms.filter(s => s.enabled)) {
     for (const entry of section.model_pricing) {
       if (entry.models.length === 0) continue
-      if ((entry.billing_mode === 'per_request' || entry.billing_mode === 'image') &&
+      if (section.platform !== 'multimodal' && (entry.billing_mode === 'per_request' || entry.billing_mode === 'image') &&
           (entry.per_request_price == null || entry.per_request_price === '') &&
           (!entry.intervals || entry.intervals.length === 0)) {
         appStore.showError(t('admin.channels.form.perRequestPriceRequired'))

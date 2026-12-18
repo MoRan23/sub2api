@@ -28,6 +28,7 @@ export interface PriceView {
   book: PriceBook
   models: {
     id: string
+    rule_id?: string
     kind: string
     unit: string
     protocols: string[] | null
@@ -40,7 +41,10 @@ export interface PriceView {
   }[]
   synced_at: string
   sync_errors: number
+  sync_issues?: { account_id: number; codes: string[] }[]
 }
+
+export type MultimodalOffer = PriceView['models'][number]
 
 interface SyncResult {
   models: string[]

@@ -120,6 +120,10 @@
                 {{ t('modelPlaza.table.reasoningMultiplierBadge', { effort, multiplier }) }}
               </span>
             </div>
+            <details v-if="!period && m.multimodal" class="mt-1 text-xs font-normal text-gray-500 dark:text-dark-300">
+              <summary class="cursor-pointer">{{ t('multimodal.input') }}: {{ m.multimodal.input_modalities?.join(', ') || 'text' }}</summary>
+              <code v-for="path in m.multimodal.supported_endpoints" :key="path" class="mt-1 block break-all">{{ path }}</code>
+            </details>
           </td>
 
           <!-- token 计费:输入 / 输出 / 缓存(写/读),有阶梯时每档一行;档位标签只放输入列,其余列按行对齐 -->

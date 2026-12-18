@@ -12,6 +12,7 @@ import (
 )
 
 type MediaPublicModel struct {
+	textRoute      *mediaTextRoute
 	ID             string                     `json:"id"`
 	Object         string                     `json:"object"`
 	OwnedBy        string                     `json:"owned_by"`
@@ -122,17 +123,8 @@ func (s *MultimodalService) PublicModels(ctx context.Context, group *Group) ([]M
 	now := time.Now()
 	for _, c := range g.accounts {
 		a := c.account
-		names := make(map[string]struct{})
-		for id := range c.catalog.Models {
-			names[id] = struct{}{}
-		}
-		for k := range a.GetModelMapping() {
-			if mm.ValidID(k) {
-				names[k] = struct{}{}
-			}
-		}
-		for name := range names {
-			if !publicMediaValue(name) || !a.IsModelSupported(name) || group.ModelAllowlistEnabled() && !group.ModelAllowlist.Allows(name) {
+		for name := range c.names() {
+			if !publicMediaValue(name) || group.ModelAllowlistEnabled() && !group.ModelAllowlist.Allows(name) {
 				continue
 			}
 			if s.gateway.checkChannelPricingRestriction(ctx, &group.ID, name) {
@@ -156,7 +148,7 @@ func (s *MultimodalService) PublicModels(ctx context.Context, group *Group) ([]M
 			if m.Kind == mm.Text && !c.plan.AllowPaid && !c.plan.Covers(id, mm.Spec{}, now) {
 				continue
 			}
-			offer := g.offer(g.saleModel(mapped))
+			offer := g.offer(mapped)
 			if offer.Status != "ready" || !g.enabled(id) || offer.Kind != m.Kind || offer.Unit != m.Unit {
 				continue
 			}
@@ -187,6 +179,9 @@ func (s *MultimodalService) PublicModels(ctx context.Context, group *Group) ([]M
 				if schema := m.Schemas[op]; len(schema) > 0 {
 					item.Parameters[endpoint] = mediaSchema(schema)
 				}
+			}
+			if m.Kind == mm.Text {
+				item.textRoute = &mediaTextRoute{offer: offer, card: g.textCard(mapped)}
 			}
 			item.addRates(offer, limit, true)
 			models[name] = item

@@ -263,6 +263,17 @@ func entries(body []byte) ([]gjson.Result, error) {
 	return nil, ErrCatalog
 }
 
+// The authorized catalog names these operations, the price list names their kinds.
+func mediaKind(kind string) string {
+	switch kind {
+	case "3d_generations":
+		return ThreeD
+	case "world_generations":
+		return World
+	}
+	return kind
+}
+
 func RateCatalog(data []byte) (map[string]RemoteModel, error) {
 	rows, err := entries(data)
 	if err != nil || len(rows) == 0 {
@@ -274,6 +285,7 @@ func RateCatalog(data []byte) (map[string]RemoteModel, error) {
 		if json.Unmarshal([]byte(row.Raw), &model) != nil || !ValidID(model.identifier()) {
 			return nil, ErrCatalog
 		}
+		model.Kind = mediaKind(model.Kind)
 		results[model.identifier()] = model
 	}
 	return results, nil
@@ -308,13 +320,16 @@ func MergeMedia(auth []byte, listed map[string]RemoteModel, previous Catalog, no
 		if !ValidID(id) {
 			return nil, ErrCatalog
 		}
+		m.Kind = mediaKind(m.Kind)
 		old := previous.Models[id]
 		if public, ok := listed[id]; ok {
 			if m.Kind == "" {
 				m.Kind = public.Kind
 			}
 			if m.Kind != public.Kind {
-				return nil, ErrCatalog
+				// Do not apply another operation's tariff or discard unrelated models.
+				models[id] = Model{ID: id, Kind: m.Kind, Pending: true}
+				continue
 			}
 			if len(m.Endpoints) == 0 {
 				m.Endpoints = public.Endpoints
@@ -353,7 +368,42 @@ func MergeMedia(auth []byte, listed map[string]RemoteModel, previous Catalog, no
 
 var TokenFields = []string{"input", "output", "cache_read", "cache_write"}
 
+// TextRates contains standard USD prices, not wallet discounts or entitlements.
+type TextRates map[string]gjson.Result
+
+func TextRateCatalog(body []byte) (TextRates, error) {
+	rows, err := entries(body)
+	if err != nil {
+		return nil, err
+	}
+	rates := make(TextRates, len(rows))
+	for _, row := range rows {
+		id := row.Get("model").String()
+		p := row.Get("pricing")
+		if !ValidID(id) || p.Get("unit").String() != Tokens || p.Get("currency").String() != "USD" {
+			continue
+		}
+		if textPrice(p, "input", Tokens) == nil || textPrice(p, "output", Tokens) == nil {
+			continue
+		}
+		if _, duplicate := rates[id]; duplicate {
+			return nil, ErrCatalog
+		}
+		rates[id] = p
+	}
+	if len(rates) == 0 {
+		return nil, ErrCatalog
+	}
+	return rates, nil
+}
+
 func textPrice(row gjson.Result, name, unit string) *float64 {
+	if !row.IsObject() {
+		return nil
+	}
+	if currency := row.Get("currency"); currency.Exists() && currency.String() != "USD" {
+		return nil
+	}
 	for _, suffix := range []string{"_usd_per_million", "_price_per_million", "_per_million"} {
 		if p := row.Get(name + suffix); p.Type == gjson.Number && ValidPrice(p.Float()) {
 			return new(p.Float())
@@ -364,14 +414,23 @@ func textPrice(row gjson.Result, name, unit string) *float64 {
 	}
 	switch unit {
 	case Tokens, "per_million_tokens", "usd_per_million_tokens":
-		if p := row.Get(name); p.Type == gjson.Number && ValidPrice(p.Float()) {
+		p := row.Get(name)
+		if !p.Exists() {
+			switch name {
+			case "cache_read":
+				p = row.Get("cacheRead")
+			case "cache_write":
+				p = row.Get("cacheWrite")
+			}
+		}
+		if p.Type == gjson.Number && ValidPrice(p.Float()) {
 			return new(p.Float())
 		}
 	}
 	return nil
 }
 
-func MergeText(body []byte, previous Catalog, now time.Time) (map[string]Model, error) {
+func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (map[string]Model, error) {
 	rows, err := entries(body)
 	if err != nil {
 		return nil, err
@@ -385,7 +444,14 @@ func MergeText(body []byte, previous Catalog, now time.Time) (map[string]Model, 
 		if !ValidID(id) || row.Get("available").Raw == "false" || row.Get("enabled").Raw == "false" || row.Get("entitled").Raw == "false" {
 			continue
 		}
+		outputs := row.Get("architecture.output_modalities").Array()
+		if len(outputs) > 0 && !slices.ContainsFunc(outputs, func(v gjson.Result) bool { return v.String() == Text }) {
+			continue
+		}
 		m := Model{ID: id, Kind: Text, Unit: Tokens, ContextWindow: row.Get("context_window").Int()}
+		if m.ContextWindow == 0 {
+			m.ContextWindow = row.Get("context_length").Int()
+		}
 		endpoints := row.Get("supported_endpoints")
 		for _, e := range endpoints.Array() {
 			var protocol string
@@ -420,24 +486,45 @@ func MergeText(body []byte, previous Catalog, now time.Time) (map[string]Model, 
 				m.Pending = true
 			}
 		}
-		for _, v := range row.Get("input_modalities").Array() {
+		inputs := row.Get("input_modalities")
+		if !inputs.Exists() {
+			inputs = row.Get("architecture.input_modalities")
+		}
+		for _, v := range inputs.Array() {
 			if slices.Contains([]string{"text", "image", "audio", "video"}, v.String()) {
 				m.Modalities = append(m.Modalities, v.String())
 			}
 		}
 		prices := row.Get("pricing")
+		standard := listed[id]
 		old := previous.Models[id]
 		m.LongContext = prices.Get("long_context.threshold").Int()
+		long := standard.Get("longContext")
+		threshold := long.Get("inputTokensAbove").Int()
+		if m.LongContext == 0 && threshold > 0 {
+			m.LongContext = threshold
+		}
 		if m.LongContext == 0 {
 			m.LongContext = old.LongContext
 		}
+		unit := prices.Get("unit").String()
 		for _, prefix := range []string{"", "long_context.", "peak.", "off_peak.", "peak.long_context.", "off_peak.long_context."} {
 			p := prices
 			if prefix != "" {
 				p = prices.Get(strings.TrimSuffix(prefix, "."))
 			}
+			var fallback gjson.Result
+			switch {
+			case prefix == "":
+				fallback = standard
+			case prefix == "long_context." && threshold > 0 && threshold == m.LongContext:
+				fallback = long
+			}
 			for _, key := range TokenFields {
-				rate := textPrice(p, key, prices.Get("unit").String())
+				rate := textPrice(p, key, unit)
+				if rate == nil {
+					rate = textPrice(fallback, key, Tokens)
+				}
 				if prefix != "" && rate == nil && !old.hasTier(prefix+key) {
 					continue
 				}

@@ -23,6 +23,60 @@ func fixtures(t *testing.T) map[string]Model {
 	return models
 }
 
+func TestCatalogMediaAliasesAndConflicts(t *testing.T) {
+	raw, err := os.ReadFile("testdata/media_catalog.json")
+	require.NoError(t, err)
+	listed, err := RateCatalog(raw)
+	require.NoError(t, err)
+	auth := []map[string]string{{"id": "happywan", "kind": "image"}}
+	for id, row := range listed {
+		if row.Kind == "world" || row.Kind == "3d" {
+			auth = append(auth, map[string]string{"model": id, "kind": row.Kind + "_generations"})
+		}
+	}
+	require.GreaterOrEqual(t, len(auth), 3)
+	body, err := json.Marshal(map[string][]map[string]string{"data": auth})
+	require.NoError(t, err)
+	models, err := MergeMedia(body, listed, Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.Len(t, models, len(auth))
+	require.True(t, models["happywan"].Pending)
+	for _, row := range auth[1:] {
+		m := models[row["model"]]
+		require.Equal(t, "ready", m.Offer(PriceBook{}, PriceBook{}, "").Status)
+	}
+}
+
+func TestTextRateCatalogJoinsOnlyAuthorizedModels(t *testing.T) {
+	rates, err := TextRateCatalog([]byte(`{"data":[
+		{"model":"alpha","apiWalletRate":{"multiplier":"0.95"},"pricing":{"currency":"USD","unit":"1m_tokens","input":2,"output":10,"cacheRead":0.2,"cacheWrite":3,
+		 "longContext":{"inputTokensAbove":100000,"input":4,"cacheRead":0,"output":20}}},
+		{"model":"private","pricing":{"currency":"USD","unit":"1m_tokens","input":0,"output":0}},
+		{"model":"bad","pricing":{"currency":"EUR","unit":"1m_tokens","input":1,"output":1}}
+	]}`))
+	require.NoError(t, err)
+	require.Len(t, rates, 2)
+	auth := []byte(`{"data":[{"id":"alpha","metadata":{"cost":"high"},"context_length":1048000,
+		"architecture":{"input_modalities":["text","image","video"],"output_modalities":["text"]}},
+		{"id":"bad"},{"id":"movie","architecture":{"output_modalities":["video"]}}]}`)
+	models, err := MergeText(auth, rates, Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.Len(t, models, 2)
+	require.Equal(t, int64(1048000), models["alpha"].ContextWindow)
+	require.Equal(t, []string{"text", "image", "video"}, models["alpha"].Modalities)
+	require.Equal(t, "unpriced", models["bad"].Offer(PriceBook{}, PriceBook{}, "").Status)
+	offer := models["alpha"].Offer(PriceBook{}, PriceBook{}, "")
+	normal := offer.TextRatesForContext(100000, false)
+	long := offer.TextRatesForContext(100001, false)
+	for i, value := range []float64{2, 10, .2, 3} {
+		require.Equal(t, value, *normal[i].Rate)
+		require.Equal(t, []float64{4, 20, 0, 3}[i], *long[i].Rate)
+	}
+	stale, err := MergeText(auth, nil, Catalog{Models: models}, time.Now())
+	require.NoError(t, err)
+	require.Equal(t, "stale", stale["alpha"].Offer(PriceBook{}, PriceBook{}, "").Price("long_context.output").Source)
+}
+
 func TestCatalogTariffs(t *testing.T) {
 	models := fixtures(t)
 	require.Len(t, models, 30)
@@ -197,13 +251,13 @@ func TestCatalogEndpointFallback(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"images/edits"}, rows["draw"].Protocols)
 	require.True(t, gjson.GetBytes(rows["draw"].Schemas["images/edits"], "properties.images").Exists())
-	text, err := MergeText([]byte(`[{"id":"vector-1","mode":"embedding"}]`), Catalog{}, time.Now())
+	text, err := MergeText([]byte(`[{"id":"vector-1","mode":"embedding"}]`), nil, Catalog{}, time.Now())
 	require.NoError(t, err)
 	require.True(t, text["vector-1"].Pending)
 }
 
 func TestTextRate(t *testing.T) {
-	models, err := MergeText([]byte(`{"data":[{"id":"test","pricing":{"unit":"1m_tokens","output":20,"input":5,"cache_read":1,"peak":{"input":7},"long_context":{"threshold":100,"input":8}}},{"id":"missing"},{"id":"new","supported_endpoints":["/custom"]}]}`), Catalog{}, time.Now())
+	models, err := MergeText([]byte(`{"data":[{"id":"test","pricing":{"unit":"1m_tokens","output":20,"input":5,"cache_read":1,"peak":{"input":7},"long_context":{"threshold":100,"input":8}}},{"id":"missing"},{"id":"new","supported_endpoints":["/custom"]}]}`), nil, Catalog{}, time.Now())
 	require.NoError(t, err)
 	o := models["test"].Offer(PriceBook{}, PriceBook{}, "v1")
 	cost, err := o.TextCost(TokensUsed{Input: 100, Output: 2}, true)

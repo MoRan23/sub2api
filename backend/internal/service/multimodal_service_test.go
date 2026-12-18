@@ -157,11 +157,146 @@ func mmAccount(id int64, p mm.Plan) *Account {
 		Credentials: map[string]interface{}{"api_key": "test-key", "base_url": "https://relay.example/v1"}, Extra: map[string]interface{}{"multimodal_plan": p}}
 }
 
+func TestMultimodalChannelCatalogAndBilling(t *testing.T) {
+	ctx := t.Context()
+	a := mmAccount(1, mm.Plan{AllowPaid: true})
+	require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"alias":"alpha","happywan":"happywan"}}`), &a.Credentials))
+	catalog, err := os.ReadFile("../pkg/multimodal/testdata/media_catalog.json")
+	require.NoError(t, err)
+	offline := false
+	channel := Channel{ID: 4, Status: StatusActive, GroupIDs: []int64{118}, ModelPricing: []ChannelModelPricing{
+		{ID: 5, Platform: PlatformMultimodal, Models: []string{"alias"}, BillingMode: BillingModeToken,
+			InputPrice: new(3e-6), FastMultiplier: new(1.4), TimePricing: &ChannelTimePricing{Timezone: "Asia/Shanghai", Periods: []ChannelTimePricingPeriod{
+				{StartTime: "09:00", EndTime: "12:00", Multiplier: 2},
+				{StartTime: "01:00", EndTime: "03:00", Multiplier: .25},
+			}}},
+		{ID: 6, Platform: PlatformMultimodal, Models: []string{"happywan"}, BillingMode: BillingModeVideo,
+			Intervals: []PricingInterval{{TierLabel: "720p", PerRequestPrice: new(0.0)}}},
+	}}
+	repo := &mockChannelRepository{
+		getByIDFn: func(context.Context, int64) (*Channel, error) { return &channel, nil },
+		listAllFn: func(context.Context) ([]Channel, error) { return []Channel{channel}, nil },
+		getGroupPlatformsFn: func(context.Context, []int64) (map[int64]string, error) {
+			return map[int64]string{118: PlatformMultimodal}, nil
+		},
+	}
+	require.NoError(t, validatePricingEntries(channel.ModelPricing))
+	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{a}}, channelService: NewChannelService(repo, nil, nil, nil, nil)}
+	gateway.httpUpstream = mmTransport{send: func(req *http.Request, _ int64) (int, string) {
+		switch req.URL.String() {
+		case textPublicPrices:
+			if offline {
+				return 503, ""
+			}
+			return 200, `{"data":[{"model":"alpha","pricing":{"currency":"USD","unit":"1m_tokens","input":2,"output":10,"cacheRead":0.2}},{"model":"blocked","pricing":{"currency":"USD","unit":"1m_tokens","input":1,"output":1}}]}`
+		case mediaPublicPrices:
+			return 200, string(catalog)
+		}
+		switch req.URL.Path {
+		case "/v1/models":
+			return 200, `{"data":[{"id":"alpha"},{"id":"blocked"},{"id":"alias","pricing":{"unit":"1m_tokens","input":22,"output":55}}]}`
+		case mediaPrefix + "models":
+			return 200, `{"data":[{"id":"happywan"},{"id":"magi-2"}]}`
+		}
+		return 404, ""
+	}}
+	store := &mmState{states: map[int64]MediaCatalogState{}}
+	svc := NewMultimodalService(gateway, store)
+	defer svc.Stop()
+	state, err := svc.Sync(ctx, a.ID)
+	require.NoError(t, err)
+	require.Empty(t, state.LastError)
+	require.Len(t, store.states[1].Catalog.Models, 5)
+	require.Len(t, state.Catalog.Models, 2)
+	require.Contains(t, state.Catalog.Models, "alpha")
+	for scope, id := range map[string]int64{"group": 118, "channel": 4} {
+		view, err := svc.Pricing(ctx, scope, id)
+		require.NoError(t, err)
+		require.Len(t, view.Models, 2)
+		require.Equal(t, "alias", view.Models[0].ID)
+		require.LessOrEqual(t, len(view.Models[0].Version), 50)
+		require.Equal(t, "alpha", view.Models[0].RuleID)
+		require.Equal(t, "happywan", view.Models[1].ID)
+		quote, err := view.Models[1].Quote(mm.Meter{Spec: mm.Spec{Resolution: "720p", Seconds: 7}})
+		require.NoError(t, err)
+		require.Zero(t, quote.Amount)
+	}
+	for _, name := range []string{"alpha", "blocked"} {
+		routes, err := svc.textRoutes(ctx, 118, name)
+		require.NoError(t, err)
+		require.Empty(t, routes)
+	}
+	routes, err := svc.textRoutes(ctx, 118, "alias")
+	require.NoError(t, err)
+	route := routes[a.ID]
+	require.NotNil(t, route)
+	tokens := UsageTokens{InputTokens: 1_000_000, OutputTokens: 100_000}
+	for hour, want := range map[int]float64{1: .5, 9: 4, 12: 2} {
+		at := time.Date(2026, 12, 18, hour, 0, 0, 0, time.FixedZone("CST", 8*3600))
+		cost, err := route.cost(CostInput{Tokens: tokens, RateMultiplier: .5, PricingAt: at}, false)
+		require.NoError(t, err)
+		require.InDelta(t, want, cost.ActualCost, 1e-10, hour)
+		require.InDelta(t, 3, *route.accountCost(tokens, false), 1e-10)
+	}
+	at := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	for tier, want := range map[string]float64{"priority": 5.6, "flex": 4, OpenAIFastTierUltrafast: 4} {
+		cost, err := route.cost(CostInput{Tokens: tokens, RateMultiplier: 1, ServiceTier: tier, PricingAt: at}, false)
+		require.NoError(t, err)
+		require.InDelta(t, want, cost.ActualCost, 1e-10, tier)
+	}
+	plaza := newPlazaService([]Channel{channel}, []Group{{ID: 118, Name: "sample", Platform: PlatformMultimodal, Status: StatusActive, RateMultiplier: .5}}, nil)
+	plaza.media = svc
+	groups, err := plaza.ListGroups(ctx)
+	require.NoError(t, err)
+	require.Len(t, groups, 1)
+	rows := plazaModelsByName(groups[0].Models)
+	require.Len(t, rows, 2)
+	require.Contains(t, rows, "happywan")
+	row := rows["alias"]
+	require.NotNil(t, row.TimePricing)
+	require.InDelta(t, 3e-6, *row.Pricing.InputPrice, 1e-12)
+	require.InDelta(t, 2e-6, *row.OfficialPricing.InputPrice, 1e-12)
+
+	g, err := svc.group(ctx, "group", 118, true)
+	require.NoError(t, err)
+	g.group.Rules = map[string]mm.Rule{"alpha": {Prices: map[string]float64{"input": 6}}}
+	g.channel.Rules = map[string]mm.Rule{"alpha": {Prices: map[string]float64{"input": 5, "output": 9}}}
+	g.cards = append([]ChannelModelPricing(nil), channel.ModelPricing...)
+	g.cards[0].Intervals = []PricingInterval{{MinTokens: 100, InputPrice: new(12e-6), OutputPrice: new(18e-6)}}
+	override := mediaTextRoute{offer: g.offer("alias"), card: g.textCard("alias")}
+	require.InDelta(t, 6e-6, override.pricing(100, false).InputPricePerToken, 1e-12)
+	require.InDelta(t, 9e-6, override.pricing(100, false).OutputPricePerToken, 1e-12)
+	require.InDelta(t, 6e-6, override.pricing(101, false).InputPricePerToken, 1e-12)
+	require.InDelta(t, 18e-6, override.pricing(101, false).OutputPricePerToken, 1e-12)
+	require.Equal(t, 5.0, g.channel.Rules["alpha"].Prices["input"])
+	peakCost, err := override.cost(CostInput{
+		Tokens: UsageTokens{InputTokens: 101, OutputTokens: 100}, RateMultiplier: .5,
+		PricingAt: time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC), // 09:00 Asia/Shanghai
+	}, false)
+	require.NoError(t, err)
+	require.InDelta(t, (101*6e-6+100*18e-6)*2*.5, peakCost.ActualCost, 1e-12)
+	g.cards[1].PerRequestPrice = new(.1)
+	for resolution, want := range map[string]float64{"720p": 0, "1080p": .7} {
+		q, err := g.offer("happywan").Quote(mm.Meter{Spec: mm.Spec{Resolution: resolution, Seconds: 7}})
+		require.NoError(t, err)
+		require.InDelta(t, want, q.Amount, 1e-10)
+	}
+
+	offline = true
+	state, err = svc.Sync(ctx, a.ID)
+	require.NoError(t, err)
+	require.Equal(t, "text_pricing", state.LastError)
+	view, err := svc.Pricing(ctx, "group", 118)
+	require.NoError(t, err)
+	require.Equal(t, []MediaSyncIssue{{AccountID: 1, Codes: []string{"text_pricing"}}}, view.Issues)
+	require.Equal(t, "stale", view.Models[0].TextRatesForContext(1, false)[1].Source)
+}
+
 func TestMultimodalAliasPriceDoesNotFollowScheduling(t *testing.T) {
 	a, b := mmAccount(1, mm.Plan{AllowPaid: true}), mmAccount(2, mm.Plan{AllowPaid: true})
 	require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"shared":"first"}}`), &a.Credentials))
 	require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"shared":"second"}}`), &b.Credentials))
-	models, err := mm.MergeText([]byte(`{"data":[{"id":"first","pricing":{"unit":"1m_tokens","input":5,"output":10}},{"id":"second","pricing":{"unit":"1m_tokens","input":9,"output":15}}]}`), mm.Catalog{}, time.Now())
+	models, err := mm.MergeText([]byte(`{"data":[{"id":"first","pricing":{"unit":"1m_tokens","input":5,"output":10}},{"id":"second","pricing":{"unit":"1m_tokens","input":9,"output":15}}]}`), nil, mm.Catalog{}, time.Now())
 	require.NoError(t, err)
 	state := MediaCatalogState{Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models}}
 	svc := NewMultimodalService(&OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{b, a}}}, &mmState{states: map[int64]MediaCatalogState{1: state, 2: state}})
@@ -172,7 +307,9 @@ func TestMultimodalAliasPriceDoesNotFollowScheduling(t *testing.T) {
 		require.NoError(t, e)
 		require.Contains(t, routes, b.ID)
 		require.Equal(t, active, routes[a.ID] != nil)
-		sale, base, e := routes[b.ID].cost(UsageTokens{InputTokens: 1_000_000}, false, 1)
+		tokens := UsageTokens{InputTokens: 1_000_000}
+		sale, e := routes[b.ID].cost(CostInput{Tokens: tokens, RateMultiplier: 1}, false)
+		base := routes[b.ID].accountCost(tokens, false)
 		require.NoError(t, e)
 		require.Equal(t, 5.0, sale.ActualCost)
 		require.Equal(t, 9.0, *base)
@@ -186,7 +323,7 @@ func TestMultimodalTextSelectionAndCost(t *testing.T) {
 	covered := mmAccount(2, mm.Plan{Models: map[string]mm.Entitlement{id: {}}, Concurrency: 1})
 	states := map[int64]MediaCatalogState{}
 	for _, a := range []*Account{paid, covered} {
-		models, err := mm.MergeText([]byte(`{"data":[{"id":"claude-test","supported_endpoints":["/v1/messages"],"pricing":{"unit":"1m_tokens","input":5,"output":10,"cache_read":1,"peak":{"input":8}}}]}`), mm.Catalog{}, time.Now())
+		models, err := mm.MergeText([]byte(`{"data":[{"id":"claude-test","supported_endpoints":["/v1/messages"],"pricing":{"unit":"1m_tokens","input":5,"output":10,"cache_read":1,"peak":{"input":8}}}]}`), nil, mm.Catalog{}, time.Now())
 		require.NoError(t, err)
 		states[a.ID] = MediaCatalogState{Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models, Version: "test"}}
 	}
@@ -218,7 +355,9 @@ func TestMultimodalTextSelectionAndCost(t *testing.T) {
 	peakAt := time.Date(2026, 12, 10, 12, 0, 0, 0, timezone.Location())
 	require.True(t, group.inPeakPeriod(peakAt))
 	tokens := UsageTokens{InputTokens: 100, OutputTokens: 100, CacheReadTokens: 50}
-	cost, base, err := chosen.Account.mediaText.cost(tokens, true, 1.5)
+	input := CostInput{Tokens: tokens, RateMultiplier: 1.5, PricingAt: peakAt}
+	cost, err := chosen.Account.mediaText.cost(input, true)
+	base := chosen.Account.mediaText.accountCost(tokens, true)
 	require.NoError(t, err)
 	require.Zero(t, *base)
 	require.InDelta(t, 0.00115*1.5, cost.ActualCost, 1e-10)
@@ -228,7 +367,8 @@ func TestMultimodalTextSelectionAndCost(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, calls)
 	require.Equal(t, paid.ID, fallback.Account.ID)
-	other, base, err := fallback.Account.mediaText.cost(tokens, true, 1.5)
+	other, err := fallback.Account.mediaText.cost(input, true)
+	base = fallback.Account.mediaText.accountCost(tokens, true)
 	require.NoError(t, err)
 	require.InDelta(t, 0.00185, *base, 1e-10)
 	require.Equal(t, cost, other)
@@ -252,8 +392,16 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	creates := 0
 	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{paid, covered}}}
 	gateway.httpUpstream = mmTransport{send: func(req *http.Request, account int64) (int, string) {
+		if req.URL.String() == textPublicPrices {
+			if req.Header.Get("Authorization") != "" {
+				t.Error("unexpected credentials on public text pricing request")
+			}
+			return 200, `{"data":[{"model":"not-entitled","pricing":{"unit":"1m_tokens","currency":"USD","input":2,"output":10}}]}`
+		}
 		if req.URL.String() == mediaPublicPrices {
-			require.Empty(t, req.Header.Get("Authorization"))
+			if req.Header.Get("Authorization") != "" {
+				t.Error("unexpected credentials on public media pricing request")
+			}
 			if offline {
 				return 503, ""
 			}

@@ -24,6 +24,7 @@ import (
 
 const mediaPrefix = "/api/v1/media/"
 const mediaPublicPrices = "https://amr-api.open-design.ai/api/v1/public/media/catalog"
+const textPublicPrices = "https://amr-api.open-design.ai/api/v1/public/model-prices"
 
 type MultimodalService struct {
 	gateway *OpenAIGatewayService
@@ -202,7 +203,12 @@ func (s *MultimodalService) Sync(ctx context.Context, id int64) (MediaCatalogSta
 	if a.Platform != PlatformMultimodal || a.Type != AccountTypeAPIKey {
 		return MediaCatalogState{}, ErrMediaDisabled
 	}
-	return s.syncAccount(ctx, a)
+	state, err := s.syncAccount(ctx, a)
+	if err != nil {
+		return state, err
+	}
+	state.Catalog.Models = (mediaAccount{account: a, catalog: state.Catalog}).allowedTargets()
+	return state, nil
 }
 
 func (s *MultimodalService) syncAccount(ctx context.Context, a *Account) (MediaCatalogState, error) {
@@ -216,16 +222,12 @@ func (s *MultimodalService) syncAccount(ctx context.Context, a *Account) (MediaC
 	return value.(MediaCatalogState), nil
 }
 
-func (s *MultimodalService) publicPrices(ctx context.Context) (map[string]mm.RemoteModel, error) {
-	req, err := http.NewRequestWithContext(WithHTTPUpstreamRedirectsDisabled(ctx), http.MethodGet, mediaPublicPrices, nil)
+func (s *MultimodalService) publicPrices(ctx context.Context, url string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(WithHTTPUpstreamRedirectsDisabled(ctx), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	data, err := mediaJSON(s.gateway.httpUpstream.Do(req, "", 0, 1))
-	if err != nil {
-		return nil, err
-	}
-	return mm.RateCatalog(data)
+	return mediaJSON(s.gateway.httpUpstream.Do(req, "", 0, 1))
 }
 
 func staleModels(old mm.Catalog, text bool) map[string]mm.Model {
@@ -260,22 +262,43 @@ func (s *MultimodalService) refreshCatalog(ctx context.Context, a *Account, revi
 		body, err := s.json(part, a, http.MethodGet, path, nil, "")
 		var status mediaHTTPError
 		if errors.As(err, &status) && (status == 401 || status == 403) {
-			failures = append(failures, "authorization")
+			if !slices.Contains(failures, "authorization") {
+				failures = append(failures, "authorization")
+			}
 			return []byte(`{"data":[]}`)
 		}
 		return body
 	}
-	text, err := mm.MergeText(fetch("/v1/models"), previous.Catalog, now)
-	if err != nil {
-		text = staleModels(previous.Catalog, true)
-		failures = append(failures, "text")
-	}
+	textAuth := fetch("/v1/models")
 	auth := fetch(mediaPrefix + "models?include_all=true&include_audio=true&expand=schema")
 	timed, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	prices, err := s.publicPrices(timed)
-	if err != nil {
+	var textRates mm.TextRates
+	var priceErr error
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		var data []byte
+		data, priceErr = s.publicPrices(timed, textPublicPrices)
+		if priceErr == nil {
+			textRates, priceErr = mm.TextRateCatalog(data)
+		}
+	})
+	data, mediaErr := s.publicPrices(timed, mediaPublicPrices)
+	var prices map[string]mm.RemoteModel
+	if mediaErr == nil {
+		prices, mediaErr = mm.RateCatalog(data)
+	}
+	wg.Wait()
+	if priceErr != nil {
+		failures = append(failures, "text_pricing")
+	}
+	if mediaErr != nil {
 		failures = append(failures, "pricing")
+	}
+	text, err := mm.MergeText(textAuth, textRates, previous.Catalog, now)
+	if err != nil {
+		text = staleModels(previous.Catalog, true)
+		failures = append(failures, "text")
 	}
 	media, err := mm.MergeMedia(auth, prices, previous.Catalog, now)
 	if err != nil {
@@ -298,10 +321,16 @@ func (s *MultimodalService) refreshCatalog(ctx context.Context, a *Account, revi
 }
 
 type MediaPricingView struct {
-	Book    mm.PriceBook `json:"book"`
-	Models  []mm.Offer   `json:"models"`
-	Updated time.Time    `json:"synced_at"`
-	Errors  int          `json:"sync_errors"`
+	Book    mm.PriceBook     `json:"book"`
+	Models  []mm.Offer       `json:"models"`
+	Updated time.Time        `json:"synced_at"`
+	Errors  int              `json:"sync_errors"`
+	Issues  []MediaSyncIssue `json:"sync_issues,omitempty"`
+}
+
+type MediaSyncIssue struct {
+	AccountID int64    `json:"account_id"`
+	Codes     []string `json:"codes"`
 }
 
 type mediaGroup struct {
@@ -310,9 +339,10 @@ type mediaGroup struct {
 	models         map[string]mm.Model
 	versions       map[string]string
 	group, channel mm.PriceBook
+	cards          []ChannelModelPricing
 	channelID      *int64
 	updated        time.Time
-	failures       int
+	issues         []MediaSyncIssue
 }
 
 type mediaAccount struct {
@@ -321,8 +351,37 @@ type mediaAccount struct {
 	catalog mm.Catalog
 }
 
-func (g *mediaGroup) offer(id string) mm.Offer {
-	return g.models[id].Offer(g.group, g.channel, g.versions[id])
+// Only allowed upstream targets can supply a tariff, even if an unrelated
+// model in the full catalog happens to have the same ID as a public alias.
+func (c mediaAccount) allowedTargets() map[string]mm.Model {
+	mapping := c.account.GetModelMapping()
+	if len(mapping) == 0 {
+		return c.catalog.Models
+	}
+	allowed := make(map[string]mm.Model, min(len(mapping), len(c.catalog.Models)))
+	for _, target := range mapping {
+		if model, ok := c.catalog.Models[target]; ok {
+			allowed[target] = model
+		}
+	}
+	return allowed
+}
+
+func (c mediaAccount) names() map[string]struct{} {
+	names := make(map[string]struct{})
+	for id := range c.catalog.Models {
+		if c.account.IsModelSupported(id) {
+			if _, ok := c.catalog.Models[c.account.GetMappedModel(id)]; ok {
+				names[id] = struct{}{}
+			}
+		}
+	}
+	for name, id := range c.account.GetModelMapping() {
+		if _, ok := c.catalog.Models[id]; ok && mm.ValidID(name) {
+			names[name] = struct{}{}
+		}
+	}
+	return names
 }
 
 // Choose a tariff independently of load, current plan coverage and account
@@ -362,6 +421,13 @@ func (s *MultimodalService) group(ctx context.Context, scope string, id int64, l
 	}
 	if scope == "channel" {
 		g.channelID = &id
+		if s.gateway.channelService != nil {
+			channel, e := s.gateway.channelService.GetByID(ctx, id)
+			if e != nil {
+				return nil, e
+			}
+			g.cards = channel.ModelPricing
+		}
 	}
 	if scope == "group" {
 		g.group, err = s.repo.Prices(ctx, "group", id)
@@ -375,6 +441,7 @@ func (s *MultimodalService) group(ctx context.Context, scope string, id int64, l
 			}
 			if channel != nil {
 				g.channelID = &channel.ID
+				g.cards = channel.ModelPricing
 			}
 		}
 	}
@@ -402,18 +469,26 @@ func (s *MultimodalService) group(ctx context.Context, scope string, id int64, l
 		}
 		state := states[a.ID]
 		if state.Revision != mediaRevision(a) {
-			g.failures++
+			if !live {
+				g.issues = append(g.issues, MediaSyncIssue{AccountID: a.ID, Codes: []string{"pending"}})
+			}
 			continue
-		}
-		if state.LastError != "" {
-			g.failures++
 		}
 		if state.Catalog.SyncedAt.After(g.updated) {
 			g.updated = state.Catalog.SyncedAt
 		}
 		plan, e := a.MultimodalPlan()
+		if !live && (state.LastError != "" || e != nil) {
+			var codes []string
+			if state.LastError != "" {
+				codes = strings.Split(state.LastError, ",")
+			}
+			if e != nil {
+				codes = append(codes, "plan")
+			}
+			g.issues = append(g.issues, MediaSyncIssue{AccountID: a.ID, Codes: codes})
+		}
 		if e != nil {
-			g.failures++
 			continue
 		}
 		source := mediaAccount{a, plan, state.Catalog}
@@ -421,7 +496,7 @@ func (s *MultimodalService) group(ctx context.Context, scope string, id int64, l
 		if !live || a.IsSchedulable() {
 			g.accounts = append(g.accounts, source)
 		}
-		for key, m := range state.Catalog.Models {
+		for key, m := range source.allowedTargets() {
 			existing, ok := g.models[key]
 			if !ok {
 				g.models[key] = m
@@ -460,12 +535,22 @@ func (s *MultimodalService) Pricing(ctx context.Context, scope string, id int64)
 	if err != nil {
 		return MediaPricingView{}, err
 	}
-	view := MediaPricingView{Book: g.group, Models: []mm.Offer{}, Updated: g.updated, Errors: g.failures}
+	view := MediaPricingView{Book: g.group, Models: []mm.Offer{}, Updated: g.updated, Errors: len(g.issues), Issues: g.issues}
 	if scope == "channel" {
 		view.Book = g.channel
 	}
-	for _, key := range slices.Sorted(maps.Keys(g.models)) {
-		view.Models = append(view.Models, g.offer(key))
+	names := make(map[string]struct{})
+	for _, c := range g.sources {
+		maps.Copy(names, c.names())
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		offer := g.offer(name)
+		if offer.ID != "" && offer.ID != name {
+			offer.RuleID, offer.ID = offer.ID, name
+		}
+		if offer.ID != "" {
+			view.Models = append(view.Models, offer)
+		}
 	}
 	return view, nil
 }

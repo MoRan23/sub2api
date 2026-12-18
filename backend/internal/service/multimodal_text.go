@@ -10,6 +10,7 @@ import (
 
 type mediaTextRoute struct {
 	offer       mm.Offer
+	card        *ChannelModelPricing
 	reference   mm.Offer
 	target      string
 	protocols   []string
@@ -26,10 +27,11 @@ func (s *MultimodalService) textRoutes(ctx context.Context, groupID int64, name 
 		return nil, err
 	}
 	routes := map[int64]*mediaTextRoute{}
-	offer := g.offer(g.saleModel(name))
+	offer := g.offer(name)
 	if offer.Status != "ready" || offer.Kind != mm.Text {
 		return routes, nil
 	}
+	card := g.textCard(name)
 	now := time.Now()
 	for _, candidate := range g.accounts {
 		a := candidate.account
@@ -45,7 +47,7 @@ func (s *MultimodalService) textRoutes(ctx context.Context, groupID int64, name 
 		if !covered && !candidate.plan.AllowPaid {
 			continue
 		}
-		route := &mediaTextRoute{offer: offer, target: model, protocols: m.Protocols, covered: covered, concurrency: candidate.plan.Concurrency, revision: mediaRevision(a)}
+		route := &mediaTextRoute{offer: offer, card: card, target: model, protocols: m.Protocols, covered: covered, concurrency: candidate.plan.Concurrency, revision: mediaRevision(a)}
 		if !covered {
 			route.reference = m.Offer(mm.PriceBook{}, mm.PriceBook{}, candidate.catalog.Version)
 		}
@@ -150,22 +152,40 @@ func mediaRoutes(ctx context.Context) map[int64]*mediaTextRoute {
 
 type mediaBillingKey struct{}
 
-func (r *mediaTextRoute) cost(tokens UsageTokens, peak bool, multiplier float64) (*CostBreakdown, *float64, error) {
-	u := mm.TokensUsed{Input: tokens.InputTokens, Output: tokens.OutputTokens, Read: tokens.CacheReadTokens, Write: tokens.CacheCreationTokens}
-	price, err := r.offer.TextCost(u, peak)
-	if err != nil {
-		return nil, nil, err
-	}
-	var base *float64
+func (r *mediaTextRoute) accountCost(tokens UsageTokens, peak bool) *float64 {
 	if r.covered {
-		base = new(float64)
+		return new(float64)
 	}
-	if !r.covered {
-		if cost, e := r.reference.TextCost(u, peak); e == nil {
-			base = cost.Reference
-		}
+	u := mm.TokensUsed{Input: tokens.InputTokens, Output: tokens.OutputTokens, Read: tokens.CacheReadTokens, Write: tokens.CacheCreationTokens}
+	cost, err := r.reference.TextCost(u, peak)
+	if err != nil {
+		return nil
 	}
-	return &CostBreakdown{InputCost: price.Input, OutputCost: price.Output, CacheReadCost: price.Read,
-		CacheCreationCost: price.Write, TotalCost: price.Total(), ActualCost: price.Total() * multiplier, BillingMode: string(BillingModeToken),
-		LongContextBillingApplied: r.offer.LongContext > 0 && int64(u.Input+u.Read+u.Write) > r.offer.LongContext}, base, nil
+	return cost.Reference
+}
+
+func (r *mediaTextRoute) cost(input CostInput, peak bool) (*CostBreakdown, error) {
+	contextTokens := input.Tokens.InputTokens + input.Tokens.CacheReadTokens + input.Tokens.CacheCreationTokens
+	pricing := r.pricing(contextTokens, peak)
+	if pricing == nil {
+		return nil, mm.ErrPrice
+	}
+	// Catalog prices have no built-in Fast/Flex surcharge or discount.
+	// Only apply service tiers for which the channel specifies a multiplier.
+	tier := normalizeBillingServiceTier(input.ServiceTier)
+	switch {
+	case (tier == "priority" || tier == "fast") && pricing.FastMultiplier == nil,
+		tier == "flex" && pricing.FlexMultiplier == nil,
+		tier == OpenAIFastTierUltrafast && pricing.UltrafastMultiplierOverride == nil:
+		tier = ""
+	}
+	var billing BillingService
+	cost := billing.computeTokenBreakdown(pricing, input.Tokens, input.RateMultiplier, tier, false)
+	cost.BillingMode = string(BillingModeToken)
+	cost.LongContextBillingApplied = r.offer.LongContext > 0 && int64(contextTokens) > r.offer.LongContext
+	if r.card != nil {
+		applyCostBreakdownMultiplier(cost, r.card.TimePricing.MultiplierAt(input.PricingAt))
+		applyCostBreakdownMultiplier(cost, reasoningEffortBillingMultiplier(input.ReasoningEffort, pricing.ReasoningEffortMultipliers))
+	}
+	return cost, nil
 }

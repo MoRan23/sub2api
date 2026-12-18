@@ -3,6 +3,8 @@ import { reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { expect, it, vi } from 'vitest'
 import MultimodalPrices from '../MultimodalPrices.vue'
+import MultimodalChannelPricing from '../channel/MultimodalChannelPricing.vue'
+import { formIntervalsToAPI, formTimePricingToAPI, mTokToPerToken, type PricingFormEntry } from '../channel/types'
 import MultimodalPlanEditor from '@/components/account/MultimodalPlanEditor.vue'
 import { accountPlan } from '@/components/account/multimodalPlan'
 import { multimodalZh } from '@/i18n/locales/multimodal'
@@ -15,8 +17,84 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn(), sho
 
 const i18n = createI18n({
   legacy: false,
+  missingWarn: false,
+  fallbackWarn: false,
   locale: 'zh',
   messages: { zh: { multimodal: multimodalZh, common: { save: '保存', cancel: '取消', loading: '加载中' } } }
+})
+
+const textOffer = (id: string): PriceView['models'][number] => ({
+  id, kind: 'text', unit: '1m_tokens', protocols: ['responses'], status: 'ready', version: 'v1',
+  prices: [{ key: 'input', source: 'catalog', updated_at: '', reference: 2, rate: 2 }]
+})
+
+function channelView(): PriceView {
+  return {
+    synced_at: '', sync_errors: 1, sync_issues: [{ account_id: 7, codes: ['text_pricing'] }],
+    book: { version: 0, updated_at: '', rules: {} },
+    models: [textOffer('alpha'), textOffer('beta'), textOffer('gamma'), {
+      id: 'wan', kind: 'video', unit: 'second', protocols: ['videos'], status: 'ready', version: 'v1',
+      prices: [{ key: '720p', source: 'catalog', updated_at: '', rate: .25, reference: .25 }]
+    }]
+  }
+}
+
+function mountChannel() {
+  return mount(MultimodalChannelPricing, {
+    props: { groupIds: [118], modelValue: [] as PricingFormEntry[] },
+    global: { plugins: [i18n], stubs: { Select: true, Icon: true, ModelTagInput: true } }
+  })
+}
+
+it('uses native token price cards and time periods, grouping only remaining text models', async () => {
+  vi.mocked(loadPrices).mockResolvedValue(channelView())
+  const wrapper = mountChannel()
+  await flushPromises()
+  expect(loadPrices).toHaveBeenCalledWith('group', 118)
+  expect(wrapper.get('[role="status"]').text()).toContain('#7 · 文本报价同步失败')
+  expect(wrapper.findAll('[aria-pressed]')).toHaveLength(4)
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  await wrapper.get('.pricing-default-grid input').setValue('3')
+  await wrapper.get('[data-testid="add-time-period"]').trigger('click')
+  await wrapper.get('section input[type="number"]').setValue('2')
+  await wrapper.get('button.btn-sm').trigger('click')
+  const entries = wrapper.emitted<[PricingFormEntry[]]>('update:modelValue')!.at(-1)![0]
+  expect(entries).toHaveLength(2)
+  expect(entries[0].models).toEqual(['alpha'])
+  expect(mTokToPerToken(entries[0].input_price)).toBe(3e-6)
+  expect(formTimePricingToAPI(entries[0].time_pricing)?.periods[0].multiplier).toBe(2)
+  expect(entries[1]).toMatchObject({ models: ['beta', 'gamma'], billing_mode: 'token', input_price: null })
+})
+
+it('keeps per-second rates in USD and removes a cleared tier even after setting it to zero', async () => {
+  vi.mocked(loadPrices).mockResolvedValue(channelView())
+  const wrapper = mountChannel()
+  await flushPromises()
+  await wrapper.get('[type="search"]').setValue('wan')
+  const field = wrapper.get('[aria-label="720p"]')
+  expect(field.attributes('placeholder')).toBe('0.25')
+  const latest = () => wrapper.emitted<[PricingFormEntry[]]>('update:modelValue')!.at(-1)![0][0]
+  await field.setValue('0.32')
+  expect(latest().billing_mode).toBe('video')
+  expect(formIntervalsToAPI(latest().intervals)[0]).toMatchObject({ tier_label: '720p', per_request_price: .32 })
+  await field.setValue('0')
+  expect(formIntervalsToAPI(latest().intervals)[0].per_request_price).toBe(0)
+  await field.setValue('')
+  expect(latest().intervals).toEqual([])
+})
+
+it('discards stale group responses after changing channel membership', async () => {
+  const previous = Promise.withResolvers<PriceView>()
+  vi.mocked(loadPrices).mockReturnValueOnce(previous.promise).mockResolvedValueOnce({
+    ...channelView(), models: [textOffer('new-model')]
+  })
+  const wrapper = mountChannel()
+  await wrapper.setProps({ groupIds: [119] })
+  await flushPromises()
+  previous.resolve(channelView())
+  await flushPromises()
+  expect(wrapper.get('[aria-pressed]').text()).toContain('new-model')
+  expect(wrapper.findAll('[aria-pressed]')).toHaveLength(1)
 })
 
 it('keeps existing limits when adding the synchronized models and does not enable paid usage', async () => {

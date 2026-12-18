@@ -53,10 +53,9 @@
 
     <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
     <div>
-      <PlazaMultimodalModels v-if="group.platform === 'multimodal' && group.models.length" :group="group" />
       <PlazaModelPricingTable
-        v-else-if="group.models.length > 0"
-        :models="group.models"
+        v-if="tableModels.length"
+        :models="tableModels"
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
         :user-rate-multiplier="group.user_rate_multiplier ?? null"
@@ -67,7 +66,8 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
+      <PlazaMultimodalModels v-if="group.platform === 'multimodal' && group.models.length" :group="group" />
+      <p v-if="!group.models.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.detail.noModels') }}
       </p>
     </div>
@@ -93,6 +93,9 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const tableModels = computed(() => props.group.platform === 'multimodal'
+  ? props.group.models.filter(row => row.multimodal?.kind === 'text' && row.pricing)
+  : props.group.models)
 
 /** 高峰窗口描述(含倍率与服务器时区标注);分组未启用高峰为空串。 */
 const peakWindow = computed(() => {
@@ -116,6 +119,7 @@ const peakNote = computed(() => {
  * 官方阶梯仅供参考。字段缺失(旧后端)不提示。
  */
 const longContextNote = computed(() => {
+  if (props.group.platform === 'multimodal') return ''
   if (props.group.long_context_pricing_enabled !== false) return ''
   const hasOfficialLadder = props.group.models.some(
     (m) => (m.official_pricing?.intervals?.length ?? 0) > 1

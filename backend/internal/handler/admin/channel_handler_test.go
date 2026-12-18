@@ -277,6 +277,20 @@ func TestChannelToResponse_MultipleEntries(t *testing.T) {
 // 2. pricingRequestToService
 // ---------------------------------------------------------------------------
 
+func TestMultimodalChannelVideoPricingRoundTrip(t *testing.T) {
+	var req channelModelPricingRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"platform":"multimodal","models":["happywan"],"billing_mode":"video","intervals":[{"tier_label":"720p","per_request_price":0},{"tier_label":"1080p","per_request_price":0.32}]}`), &req))
+	require.NoError(t, binding.Validator.ValidateStruct(&req))
+	cards := pricingRequestToService([]channelModelPricingRequest{req}, true)
+	require.Len(t, cards, 1)
+	resp := pricingToResponse(&cards[0])
+	require.Equal(t, "video", resp.BillingMode)
+	require.Len(t, resp.Intervals, 2)
+	require.Equal(t, new(0.0), resp.Intervals[0].PerRequestPrice)
+	require.Equal(t, "1080p", resp.Intervals[1].TierLabel)
+	require.Equal(t, new(0.32), resp.Intervals[1].PerRequestPrice)
+}
+
 func TestPricingRequestToService_Defaults(t *testing.T) {
 	tests := []struct {
 		name      string
