@@ -495,6 +495,7 @@ func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (
 				m.Modalities = append(m.Modalities, v.String())
 			}
 		}
+		m.Modalities = m.InputModalities()
 		prices := row.Get("pricing")
 		standard := listed[id]
 		old := previous.Models[id]
@@ -537,4 +538,19 @@ func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (
 }
 func (m Model) hasTier(key string) bool {
 	return slices.ContainsFunc(m.Tiers, func(t Tier) bool { return t.Key == key })
+}
+
+// InputModalities also normalizes cached directories created before Eco
+// advertised image inputs. Do not mutate shared catalog slices.
+func (m Model) InputModalities() []string {
+	if m.ID != "deepseek-v4.1-flash-eco" && m.ID != "deepseek-v4.1-flash-eco-1214" {
+		return m.Modalities
+	}
+	modes := slices.Clip(m.Modalities)
+	for _, mode := range []string{"text", "image"} {
+		if !slices.Contains(modes, mode) {
+			modes = append(modes, mode)
+		}
+	}
+	return modes
 }

@@ -141,7 +141,7 @@ func TestCatalogSubmissionMatrix(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, model.ID, gjson.GetBytes(out, "model").String())
 				receipt := []byte(`{"usage":{"image_count":1,"duration_seconds":12,"provider_credits":100,"video_tokens":8000,"pixels":2097152}}`)
-				quote, err := model.Offer(PriceBook{}, PriceBook{}, "v1").Quote(Metered(model.Unit, spec, receipt, false))
+				quote, err := model.Offer(PriceBook{}, PriceBook{}, "v1").Quote(Metered(model.Unit, spec, receipt))
 				require.NoError(t, err)
 				require.Positive(t, quote.Amount)
 			})
@@ -160,61 +160,53 @@ func TestMediaReceiptsAndUploadLimits(t *testing.T) {
 	require.False(t, m.AllowsFile("image/png", 11))
 	require.False(t, m.AllowsFile("text/html", 1))
 	r := []byte(`{"data":{"task":{"status":"succeeded","billed_unit":"per_provider_credit","billed_quantity":18,"audio_asset_id":"a1"}}}`)
-	require.Equal(t, 18.0, Metered(Credit, Spec{}, r, false).Credits)
-	require.Equal(t, 0.0, Metered(Minute, Spec{}, r, false).Seconds)
+	require.Equal(t, 18.0, Metered(Credit, Spec{}, r).Credits)
+	require.Equal(t, 0.0, Metered(Minute, Spec{}, r).Seconds)
 	r = []byte(`{"billed_unit":"per_audio_minute","billed_quantity":1.5}`)
-	require.Equal(t, 90.0, Metered(Minute, Spec{}, r, false).Seconds)
-	require.Zero(t, Metered(Second, Spec{Seconds: 45}, r, false).Seconds)
+	require.Equal(t, 90.0, Metered(Minute, Spec{}, r).Seconds)
+	require.Zero(t, Metered(Second, Spec{Seconds: 45}, r).Seconds)
 	r = []byte(`{"billed_unit":"1m_tokens","billed_quantity":0.030004}`)
-	require.EqualValues(t, 30004, Metered(Tokens, Spec{}, r, false).Tokens)
+	require.EqualValues(t, 30004, Metered(Tokens, Spec{}, r).Tokens)
 	r = []byte(`{"assets":[{"duration_seconds":9.5}],"result":{"format":"mp3"}}`)
-	require.Equal(t, 9.5, Metered(Minute, Spec{}, r, false).Seconds)
+	require.Equal(t, 9.5, Metered(Minute, Spec{}, r).Seconds)
 	r = []byte(`{"status":"succeeded","asset_ids":["a","b"],"width":1200,"height":1500}`)
-	measured := Metered(PerImage, Spec{Count: 3}, r, false)
+	measured := Metered(PerImage, Spec{Count: 3}, r)
 	require.EqualValues(t, 2, measured.Count)
 	require.EqualValues(t, 1800000, measured.Pixels)
 }
 
-func TestReserveIsNotMeasuredUsage(t *testing.T) {
-	const id = "video-token"
-	m := Model{ID: id, Kind: Video, Unit: Tokens, Tiers: []Tier{{Key: "720p / false", Price: new(8.0)}}}
-	book := PriceBook{Rules: map[string]Rule{id: {ReserveUnits: new(0.1)}}}
-	offer := m.Offer(book, PriceBook{}, "v")
-	reserve, err := offer.ReserveQuote(Spec{Resolution: "720p"}, nil)
-	require.NoError(t, err)
-	require.InDelta(t, 0.8, reserve.Amount, 1e-9)
-	_, err = offer.Quote(Meter{Spec: Spec{Resolution: "720p"}})
+func TestPriceAdmissionDoesNotEstimateUsage(t *testing.T) {
+	m := Model{ID: "video-token", Kind: Video, Unit: Tokens, Tiers: []Tier{{Key: "720p / false", Price: new(8.0)}}}
+	offer := m.Offer(PriceBook{}, PriceBook{}, "v")
+	require.NoError(t, offer.CheckPrice(Spec{Resolution: "720p"}))
+	require.ErrorIs(t, offer.CheckPrice(Spec{Resolution: "1080p"}), ErrPrice)
+	_, err := offer.Quote(Meter{Spec: Spec{Resolution: "720p"}})
 	require.ErrorIs(t, err, ErrMeter)
 	models := fixtures(t)
 	wan := models["happywan"].Offer(PriceBook{}, PriceBook{}, "v")
 	s := Spec{Seconds: -1, Resolution: "1080p"}
-	q, err := wan.ReserveQuote(s, json.RawMessage(`{"properties":{"duration":{"enum":[5,-1,45,20]}}}`))
-	require.NoError(t, err)
-	require.Equal(t, 45.0, q.Quantity)
-	measured := Metered(Second, s, []byte(`{"result":{"size":"1920x1080","duration":7}}`), false)
-	q, err = wan.Quote(measured)
+	require.NoError(t, wan.CheckPrice(s))
+	measured := Metered(Second, s, []byte(`{"result":{"size":"1920x1080","duration":7}}`))
+	q, err := wan.Quote(measured)
 	require.NoError(t, err)
 	require.Equal(t, 7.0, q.Quantity)
 	require.Equal(t, "1080p", q.Key)
 	estimated := []byte(`{"estimate":{"duration":45,"estimated_tokens":12000,"cost_usd":0.08,"credits":19}}`)
-	require.EqualValues(t, 12000, Metered(Tokens, s, estimated, true).Tokens)
-	require.Equal(t, Meter{Spec: s}, Metered(Tokens, s, estimated, false))
-	_, err = wan.Quote(Metered(Second, s, estimated, false))
+	require.Equal(t, Meter{Spec: Spec{Resolution: "1080p"}}, Metered(Tokens, s, estimated))
+	_, err = wan.Quote(Metered(Second, s, estimated))
 	require.ErrorIs(t, err, ErrMeter)
 
 	seed := models["seedream-5.5"].Offer(PriceBook{}, PriceBook{}, "v")
 	img := specification(gjson.Parse(`{"size":"2K","n":2}`))
-	q, err = seed.ReserveQuote(img, nil)
-	require.NoError(t, err)
-	require.Equal(t, .158, q.Amount)
-	_, err = seed.Quote(Metered(PerImage, img, nil, false))
+	require.NoError(t, seed.CheckPrice(img))
+	_, err = seed.Quote(Metered(PerImage, img, nil))
 	require.ErrorIs(t, err, ErrMeter)
-	q, err = seed.Quote(Metered(PerImage, img, []byte(`{"result":{"images":[{"width":1280,"height":2048}]}}`), false))
+	q, err = seed.Quote(Metered(PerImage, img, []byte(`{"result":{"images":[{"width":1280,"height":2048}]}}`)))
 	require.NoError(t, err)
 	require.Equal(t, .035, q.Amount)
-	require.EqualValues(t, 1, Metered(PerImage, img, []byte(`{"result":{"asset_id":"only-one"}}`), false).Count)
-	require.EqualValues(t, 0, Metered(PerImage, img, []byte(`{"status":"succeeded"}`), false).Count)
-	require.EqualValues(t, 2, Metered(PerImage, img, []byte(`{"usage":{"image_count":2},"result":{"images":[{}, {}, {}]}}`), false).Count)
+	require.EqualValues(t, 1, Metered(PerImage, img, []byte(`{"result":{"asset_id":"only-one"}}`)).Count)
+	require.EqualValues(t, 0, Metered(PerImage, img, []byte(`{"status":"succeeded"}`)).Count)
+	require.EqualValues(t, 2, Metered(PerImage, img, []byte(`{"usage":{"image_count":2},"result":{"images":[{}, {}, {}]}}`)).Count)
 }
 
 func TestAuthorizationAndPrices(t *testing.T) {
@@ -284,9 +276,54 @@ func TestSchemaEntitlementAndReceipt(t *testing.T) {
 	_, _, err = model.Prepare("videos/tasks", []byte(`{"seconds":"48"}`))
 	require.ErrorIs(t, err, ErrSpec)
 	o := model.Offer(PriceBook{}, PriceBook{}, "")
-	_, err = o.Quote(Metered(Second, s, []byte(`{}`), false))
+	_, err = o.Quote(Metered(Second, s, []byte(`{}`)))
 	require.ErrorIs(t, err, ErrMeter)
-	q, err := o.Quote(Metered(Second, s, []byte(`{"result":{"duration":10}}`), false))
+	q, err := o.Quote(Metered(Second, s, []byte(`{"result":{"duration":10}}`)))
 	require.NoError(t, err)
 	require.Equal(t, 10.0, q.Quantity)
+}
+
+func TestEcoInputsAndFixedSaleRates(t *testing.T) {
+	models, err := MergeText([]byte(`{"data":[
+		{"id":"deepseek-v4.1-flash-eco","input_modalities":["text"]},
+		{"id":"deepseek-v4.1-flash-eco-1214","input_modalities":["text","image"]},
+		{"id":"other","input_modalities":["text"]}
+	]}`), nil, Catalog{}, time.Now())
+	require.NoError(t, err)
+	require.Equal(t, []string{"text"}, models["other"].Modalities)
+	for _, id := range []string{"deepseek-v4.1-flash-eco", "deepseek-v4.1-flash-eco-1214"} {
+		require.Equal(t, []string{"text", "image"}, models[id].Modalities)
+		m := Model{ID: id, Kind: Text, Unit: Tokens, Modalities: []string{"text"},
+			Tiers: []Tier{{Key: "input", Price: new(.3)}, {Key: "output", Price: new(1.2)}, {Key: "cache_read", Price: new(.006)}, {Key: "cache_write"},
+				{Key: "peak.input", Price: new(.3)}, {Key: "off_peak.input", Price: new(.15)}}}
+		require.Equal(t, []string{"text", "image"}, m.InputModalities())
+		rules := PriceBook{Rules: map[string]Rule{id: {Prices: map[string]float64{"input": 12.24, "output": 48.96, "cache_read": .2448}}}}
+		offer := m.Offer(PriceBook{}, rules, "test")
+		for _, peak := range []bool{true, false} {
+			cost, err := offer.TextCost(TokensUsed{Input: 1e6, Output: 1e6, Read: 1e6, Write: 1e6}, peak)
+			require.NoError(t, err)
+			require.InDelta(t, 6.12, cost.Input*.5, 1e-10)
+			require.InDelta(t, 24.48, cost.Output*.5, 1e-10)
+			require.InDelta(t, .1224, cost.Read*.5, 1e-10)
+			require.Equal(t, cost.Input, cost.Write)
+			require.NotNil(t, cost.Reference)
+		}
+	}
+}
+
+func TestCompletedMediaUsesOutputDimensions(t *testing.T) {
+	img := Spec{Pixels: 9999999, Count: 5}
+	offer := fixtures(t)["seedream-5.5"].Offer(PriceBook{}, PriceBook{}, "test")
+	unknown := Metered(PerImage, img, []byte(`{"result":{"asset_ids":["one"]}}`))
+	_, err := offer.Quote(unknown)
+	require.ErrorIs(t, err, ErrMeter)
+	m := Metered(PerImage, img, []byte(`{"result":{"images":[{"size":"1024x1024"},{"width":4096,"height":4096}]}}`))
+	q, err := offer.Quote(m)
+	require.NoError(t, err)
+	require.Equal(t, "mixed", q.Key)
+	require.Equal(t, 2.0, q.Quantity)
+	require.InDelta(t, *offer.rateFor(Spec{Pixels: 1024 * 1024}).Rate+*offer.Price("above").Rate, q.Amount, 1e-10)
+	video := Metered(Second, Spec{Resolution: "720p", Seconds: 30}, []byte(`{"result":{"width":1080,"height":1920,"duration":4.24}}`))
+	require.Equal(t, "1080p", video.Resolution)
+	require.Equal(t, 4.24, video.Seconds)
 }

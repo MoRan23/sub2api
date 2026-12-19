@@ -7,7 +7,6 @@ export interface PriceRule {
   prices: Record<string, number>
   minimum_seconds?: number
   long_context?: number
-  reserve_units?: number
 }
 
 export interface PriceBook {
@@ -36,7 +35,6 @@ export interface PriceView {
     status: 'ready' | 'disabled' | 'unsupported' | 'unpriced'
     minimum_seconds?: number
     long_context?: number
-    reserve_units?: number
     version: string
   }[]
   synced_at: string

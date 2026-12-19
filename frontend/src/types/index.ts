@@ -1431,6 +1431,13 @@ export interface Account {
   concurrency: number
   load_factor?: number | null
   current_concurrency?: number // Real-time concurrency count from Redis
+  media_concurrency?: {
+    image?: number
+    video?: number
+    text_limit: number
+    image_limit: number
+    video_limit: number
+  }
   scheduler_score?: {
     base_score: number
     sticky_score?: number

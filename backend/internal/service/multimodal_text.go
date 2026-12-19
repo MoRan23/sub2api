@@ -107,11 +107,12 @@ func (s *MultimodalService) selectText(ctx context.Context, gid *int64, model, p
 			}
 			a := result.Account
 			route := routes[a.ID]
-			if route == nil || route.revision != mediaRevision(a) || a.Platform != PlatformMultimodal || a.GetMappedModel(model) != route.target {
+			_, disallowed := skip[a.ID]
+			if disallowed || route == nil || route.revision != mediaRevision(a) || a.Platform != PlatformMultimodal || a.GetMappedModel(model) != route.target {
 				if result.ReleaseFunc != nil {
 					result.ReleaseFunc()
 				}
-				if _, seen := skip[a.ID]; seen || previous != "" {
+				if disallowed || previous != "" {
 					return nil, d, ErrNoAvailableAccounts
 				}
 				skip[a.ID] = struct{}{}

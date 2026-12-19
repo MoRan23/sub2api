@@ -3,8 +3,12 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -60,7 +64,7 @@ func TestMultimodalMediaFiles(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(encoded), "storage.example")
 	require.NotContains(t, string(encoded), "secret")
-	used := mm.Metered(mm.PerImage, mm.Spec{Count: 4}, body, false)
+	used := mm.Metered(mm.PerImage, mm.Spec{Count: 4}, body)
 	require.Equal(t, int64(2), used.Count)
 	require.Equal(t, int64(2520000), used.Pixels)
 	artifacts := mediaFiles(mm.World, gjson.Parse(`{"result":{"artifacts":[{"name":"preview.png"},{"name":"world.glb"}]}}`))
@@ -122,7 +126,7 @@ func (r *mmState) FindTask(_ context.Context, owner MediaOwner, id string, clien
 	}
 	return nil, ErrMediaNotFound
 }
-func (r *mmState) Reserve(_ context.Context, j *MediaTask) (*MediaTask, error) {
+func (r *mmState) CreateTask(_ context.Context, j *MediaTask) (*MediaTask, error) {
 	r.job = j
 	return j, nil
 }
@@ -488,7 +492,7 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.Equal(t, 1, job.Snapshot.Concurrency)
 	require.Empty(t, job.UpstreamID)
 	require.Nil(t, job.SettledAmount)
-	require.InDelta(t, 20*.082513*2, job.Reserved, 1e-9)
+	require.Zero(t, job.Reserved)
 	again, err := svc.Submit(ctx, req)
 	require.NoError(t, err)
 	require.Equal(t, job.ID, again.ID)
@@ -513,4 +517,146 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.NoError(t, err)
 	resp.Body.Close()
 	require.Equal(t, 206, resp.StatusCode)
+}
+
+func TestMultimodalTextUsageAfterFailover(t *testing.T) {
+	const id = "muse-wonder"
+	models, err := mm.MergeText([]byte(`{"data":[{"id":"muse-wonder","supported_endpoints":["/v1/chat/completions"],"pricing":{"unit":"1m_tokens","input":4,"output":20,"cache_read":0.2}}]}`), nil, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	first := mmAccount(1, mm.Plan{Models: map[string]mm.Entitlement{id: {}}})
+	backup := mmAccount(2, mm.Plan{AllowPaid: true})
+	other := mmAccount(3, mm.Plan{AllowPaid: true})
+	other.Credentials["model_mapping"] = map[string]interface{}{"unrelated": "unrelated"}
+	accounts := []*Account{first, backup, other}
+	repo := &mmState{states: map[int64]MediaCatalogState{}}
+	for _, a := range accounts {
+		repo.states[a.ID] = MediaCatalogState{Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models}}
+	}
+	logs := &openAIRecordUsageLogRepoStub{inserted: true}
+	bills := &grokSafetyAtomicRepoStub{}
+	gateway := newOpenAIRecordUsageServiceWithBillingRepoForTest(logs, bills, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+	gateway.accountRepo = mmAccounts{entries: accounts}
+	svc := NewMultimodalService(gateway, repo)
+	defer svc.Stop()
+	group := &Group{ID: 118, Platform: PlatformMultimodal, Status: StatusActive, Hydrated: true, RateMultiplier: .5}
+	require.True(t, gateway.shouldFailoverOpenAIUpstreamResponse(first, 502, "The origin web server returned an invalid or incomplete response", nil))
+	next, _, err := svc.selectText(t.Context(), &group.ID, id, "", map[int64]struct{}{first.ID: {}}, func(ctx context.Context, skip map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+		require.Contains(t, skip, first.ID)
+		require.NotContains(t, mediaRoutes(ctx), other.ID)
+		require.NotContains(t, skip, backup.ID)
+		return &AccountSelectionResult{Account: backup, Acquired: true}, OpenAIAccountScheduleDecision{}, nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, backup.ID, next.Account.ID)
+	snapshot := SnapshotOpenAIRecordUsageInput(&OpenAIRecordUsageInput{
+		Result: &OpenAIForwardResult{RequestID: "mm-retry", Model: id, Duration: time.Second,
+			Usage: OpenAIUsage{InputTokens: 1000, CacheReadInputTokens: 200, CacheCreationInputTokens: 300, OutputTokens: 100}},
+		Account: next.Account, User: &User{ID: 123}, APIKey: &APIKey{ID: 456, GroupID: &group.ID, Group: group},
+	})
+	next.Account.mediaText = nil
+	require.NoError(t, gateway.RecordUsage(t.Context(), snapshot))
+	require.Len(t, bills.logs, 1)
+	require.Equal(t, backup.ID, bills.logs[0].AccountID)
+	// Of 1000 input tokens, 200 are cache hits. The 300 writes pay input once.
+	const expected = (800*4 + 200*.2 + 100*20) * .5 / 1e6
+	require.InDelta(t, expected, bills.logs[0].ActualCost, 1e-12)
+	require.Len(t, bills.commands, 1)
+	require.InDelta(t, expected, bills.commands[0].BalanceCost, 1e-12)
+}
+
+func TestMultimodalCompletedMetering(t *testing.T) {
+	ctx := t.Context()
+	catalog, err := os.ReadFile("../pkg/multimodal/testdata/media_catalog.json")
+	require.NoError(t, err)
+	prices, err := mm.RateCatalog(catalog)
+	require.NoError(t, err)
+	models, err := mm.MergeMedia(catalog, prices, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	a := mmAccount(1, mm.Plan{AllowPaid: true})
+	store := &mmState{states: map[int64]MediaCatalogState{
+		a.ID: {Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models, Version: "v"}},
+	}}
+	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{a}}}
+	var imageFile bytes.Buffer
+	require.NoError(t, png.Encode(&imageFile, image.NewGray(image.Rect(0, 0, 1024, 1024))))
+	videoFile := ""
+	creates, reads := 0, 0
+	gateway.httpUpstream = mmTransport{send: func(req *http.Request, account int64) (int, string) {
+		require.Equal(t, a.ID, account)
+		switch req.URL.Path {
+		case mediaPrefix + "videos/tasks":
+			creates++
+			return 202, `{"task_id":"remote","status":"queued"}`
+		case mediaPrefix + "videos/tasks/remote":
+			return 200, `{"task_id":"remote","status":"succeeded"}`
+		case mediaPrefix + "videos/tasks/remote/content", mediaPrefix + "assets/reference/content":
+			reads++
+			require.Equal(t, "bytes=0-65535", req.Header.Get("Range"))
+			return 200, videoFile
+		case mediaPrefix + "assets/img/content":
+			require.Equal(t, "bytes=0-262143", req.Header.Get("Range"))
+			return 200, imageFile.String()
+		}
+		t.Fatalf("unexpected request: %s", req.URL.Path)
+		return 500, ""
+	}}
+	svc := NewMultimodalService(gateway, store)
+	defer svc.Stop()
+	group := &Group{ID: 18, Platform: PlatformMultimodal, RateMultiplier: .5}
+	key := &APIKey{ID: 1, GroupID: &group.ID, UserID: 3, Group: group}
+	job, err := svc.Submit(ctx, MediaSubmitRequest{Key: key, Operation: "videos/tasks", Body: []byte(`{"model":"doubao-seedance-2-5-260628","prompt":"test","resolution":"720p","duration":8}`)})
+	require.NoError(t, err)
+	require.Zero(t, job.Reserved)
+	require.Equal(t, 1, creates)
+	svc.advance(ctx, a, job)
+	require.True(t, job.Result.Completed)
+	require.Equal(t, "reconciling", job.Status)
+	require.Nil(t, job.SettledAmount)
+	videoFile = testMediaMP4()
+	svc.advance(ctx, a, job)
+	require.Equal(t, 1, creates)
+	require.True(t, job.Result.Measured.Local)
+	require.Equal(t, "1080p", job.Result.Measured.Resolution)
+	require.Equal(t, int64(202500), job.Result.Measured.Tokens)
+	require.InDelta(t, .2025*11.7*.5, *job.SettledAmount, 1e-9)
+
+	refJob := &MediaTask{Snapshot: job.Snapshot}
+	refJob.Snapshot.Spec.Reference = true
+	refJob.Snapshot.VideoAssets = []string{"reference"}
+	svc.accept(ctx, a, refJob, []byte(`{"task_id":"remote","status":"succeeded"}`))
+	require.InDelta(t, .405*7*.5, *refJob.SettledAmount, 1e-9)
+	reported := &MediaTask{Snapshot: job.Snapshot}
+	svc.accept(ctx, a, reported, []byte(`{"task_id":"remote","status":"succeeded","usage":{"video_tokens":50000}}`))
+	require.InDelta(t, .05*10.7*.5, *reported.SettledAmount, 1e-9)
+	require.False(t, reported.Result.Measured.Local)
+	require.Equal(t, 4, reads)
+
+	img := &MediaTask{Snapshot: MediaSnapshot{Offer: models["seedream-5.5"].Offer(mm.PriceBook{}, mm.PriceBook{}, "v"), Spec: mm.Spec{Count: 3, Pixels: 5000000}, Rate: .5}}
+	svc.accept(ctx, a, img, []byte(`{"task_id":"image","status":"succeeded","result":{"asset_ids":["img"]}}`))
+	require.True(t, img.Result.Measured.Local)
+	require.Equal(t, int64(1024*1024), img.Result.Measured.Pixels)
+	require.InDelta(t, .02*.5, *img.SettledAmount, 1e-9)
+}
+
+func testMediaMP4() string {
+	box := func(name string, parts ...[]byte) []byte {
+		data := append(make([]byte, 4), name...)
+		for _, part := range parts {
+			data = append(data, part...)
+		}
+		binary.BigEndian.PutUint32(data, uint32(len(data)))
+		return data
+	}
+	header := make([]byte, 84)
+	binary.BigEndian.PutUint16(header[76:], 1920)
+	binary.BigEndian.PutUint16(header[80:], 1080)
+	mdhd := make([]byte, 24)
+	binary.BigEndian.PutUint32(mdhd[12:], 25)
+	binary.BigEndian.PutUint32(mdhd[16:], 100)
+	samples := make([]byte, 12)
+	binary.BigEndian.PutUint32(samples[4:], 128)
+	binary.BigEndian.PutUint32(samples[8:], 100)
+	return string(box("moov", box("trak", box("tkhd", header), box("mdia",
+		box("hdlr", make([]byte, 8), []byte("vide")), box("mdhd", mdhd),
+		box("minf", box("stbl", box("stsz", samples)))))))
 }

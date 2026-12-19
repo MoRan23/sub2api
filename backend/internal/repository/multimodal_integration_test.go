@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMultimodalReservation(t *testing.T) {
+func TestMultimodalPostpaid(t *testing.T) {
 	for _, kind := range []string{service.SubscriptionTypeStandard, service.SubscriptionTypeSubscription, service.SubscriptionTypeTotalQuota} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -75,26 +75,64 @@ func TestMultimodalReservation(t *testing.T) {
 					Snapshot: service.MediaSnapshot{Rate: 2, AccountRate: 1, Requested: "video-test", Model: "video-test", Offer: mm.Offer{Kind: mm.Video, Unit: mm.Second}, Concurrency: 1, Quota: true, Endpoint: "/v1/videos"},
 					Payload:  []byte("{}"), Reserved: 20}
 			}
-			j, err := repo.Reserve(ctx, job())
+			j, err := repo.CreateTask(ctx, job())
 			require.NoError(t, err)
 			retry := job()
 			retry.ClientKey = j.ClientKey
-			duplicate, err := repo.Reserve(ctx, retry)
+			duplicate, err := repo.CreateTask(ctx, retry)
 			require.NoError(t, err)
 			require.Equal(t, j.ID, duplicate.ID)
 			retry.Fingerprint = "different"
-			_, err = repo.Reserve(ctx, retry)
+			_, err = repo.CreateTask(ctx, retry)
 			require.ErrorIs(t, err, service.ErrMediaConflict)
-			_, err = repo.Reserve(ctx, job())
+			_, err = repo.CreateTask(ctx, job())
 			require.ErrorIs(t, err, service.ErrMediaBusy)
-			require.Equal(t, 20.0, spent())
+			require.Zero(t, spent())
+			require.Zero(t, duplicate.Reserved)
+			if kind == service.SubscriptionTypeStandard {
+				var workers sync.WaitGroup
+				admitted := make(chan *service.MediaTask, 9)
+				for range cap(admitted) {
+					workers.Go(func() {
+						image := job()
+						image.Snapshot.Offer = mm.Offer{Kind: mm.Image, Unit: mm.PerImage}
+						image.Snapshot.Concurrency = mm.Plan{}.GenerationLimit(mm.Image, 1)
+						task, e := repo.CreateTask(ctx, image)
+						if e == service.ErrMediaBusy {
+							return
+						}
+						if e != nil {
+							t.Error(e)
+							return
+						}
+						admitted <- task
+					})
+				}
+				workers.Wait()
+				close(admitted)
+				require.Len(t, admitted, 3)
+				counts, e := repo.ActiveGenerations(ctx, []int64{a.ID})
+				require.NoError(t, e)
+				require.Equal(t, service.MediaConcurrency{Image: 3, Video: 1}, counts[a.ID])
+				for task := range admitted {
+					task.Status = "cancelled"
+					_, e = repo.Settle(ctx, task)
+					require.NoError(t, e)
+				}
+				j.Status = "reconciling"
+				j.Result.Completed = true
+				require.NoError(t, repo.UpdateTask(ctx, j, time.Hour))
+				counts, e = repo.ActiveGenerations(ctx, []int64{a.ID})
+				require.NoError(t, e)
+				require.Zero(t, counts[a.ID])
+			}
 			j.Status = "cancelled"
 			ok, err := repo.Settle(ctx, j)
 			require.NoError(t, err)
 			require.True(t, ok)
 			require.Zero(t, spent())
 
-			j, err = repo.Reserve(ctx, job())
+			j, err = repo.CreateTask(ctx, job())
 			require.NoError(t, err)
 			j.UpstreamID = "remote"
 			j.Status = "queued"
@@ -116,7 +154,7 @@ func TestMultimodalReservation(t *testing.T) {
 			recovered.Status = "succeeded"
 			_, err = restarted.Settle(ctx, recovered)
 			require.ErrorIs(t, err, mm.ErrMeter)
-			require.Equal(t, 20.0, spent())
+			require.Zero(t, spent())
 			recovered.Result = service.MediaResult{Quote: &mm.Quote{Amount: 4, Unit: mm.Second, Price: mm.Price{Key: "1080p"}, Quantity: 8}, Measured: mm.Meter{Spec: mm.Spec{Seconds: 8, Resolution: "1080p"}}}
 			var wg sync.WaitGroup
 			results := make(chan bool, 8)
@@ -150,7 +188,7 @@ func TestMultimodalReservation(t *testing.T) {
 				sound.Snapshot.Offer = mm.Offer{Kind: mm.Effects, Unit: mm.Credit}
 				sound.Snapshot.Model = "sound"
 				sound.Snapshot.Requested = "sound"
-				_, err = repo.Reserve(ctx, sound)
+				_, err = repo.CreateTask(ctx, sound)
 				require.NoError(t, err)
 				sound.Status = "succeeded"
 				sound.Result = service.MediaResult{Quote: &mm.Quote{Amount: 1, Unit: mm.Credit, Price: mm.Price{Key: "default"}, Quantity: 100}, Measured: mm.Meter{Credits: 100}}
@@ -168,7 +206,7 @@ func TestMultimodalReservation(t *testing.T) {
 					image.Snapshot.Offer = mm.Offer{Kind: mm.Image, Unit: mm.PerImage}
 					image.Snapshot.Model = "image"
 					image.Snapshot.Requested = "image"
-					image, err = repo.Reserve(ctx, image)
+					image, err = repo.CreateTask(ctx, image)
 					require.NoError(t, err)
 					image.Status = "succeeded"
 					image.Result = service.MediaResult{Quote: &mm.Quote{Amount: 1, Unit: mm.PerImage, Price: mm.Price{Key: size}, Quantity: 1}, Measured: mm.Meter{Spec: mm.Spec{Resolution: size, Count: 1}}}
@@ -181,6 +219,40 @@ func TestMultimodalReservation(t *testing.T) {
 					require.Equal(t, image.Detail(), *log.MediaDetail)
 					require.Equal(t, 12+float64(2*i), spent())
 				}
+			}
+			if kind == service.SubscriptionTypeStandard {
+				// A legacy row may still own a balance hold when a new worker resumes it.
+				legacy, e := repo.CreateTask(ctx, job())
+				require.NoError(t, e)
+				legacy.Reserved = 20
+				_, e = (&usageBillingRepository{db: integrationDB}).ReserveBatchImageBalance(ctx, mediaHold(legacy))
+				require.NoError(t, e)
+				_, e = integrationDB.Exec("UPDATE multimodal_tasks SET reserved=20 WHERE id=$1", legacy.ID)
+				require.NoError(t, e)
+				require.Equal(t, 36.0, spent())
+				legacy.Reserved = 0
+				legacy.Result = recovered.Result
+				legacy.Status = "succeeded"
+				ok, e = restarted.Settle(ctx, legacy)
+				require.NoError(t, e)
+				require.True(t, ok)
+				ok, e = restarted.Settle(ctx, legacy)
+				require.NoError(t, e)
+				require.False(t, ok)
+				require.Equal(t, 24.0, spent())
+
+				_, e = integrationDB.Exec("UPDATE users SET balance=1 WHERE id=$1", u.ID)
+				require.NoError(t, e)
+				last, e := repo.CreateTask(ctx, job())
+				require.NoError(t, e)
+				require.Equal(t, 99.0, spent())
+				last.Status = "succeeded"
+				last.Result = recovered.Result
+				_, e = repo.Settle(ctx, last)
+				require.NoError(t, e)
+				require.Equal(t, 107.0, spent())
+				_, e = repo.CreateTask(ctx, job())
+				require.ErrorIs(t, e, service.ErrBatchImageInsufficientBalance)
 			}
 			for i := range 3 {
 				other := owner

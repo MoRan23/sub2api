@@ -158,43 +158,6 @@ func specification(root gjson.Result) Spec {
 	return s
 }
 
-// ReserveQuote uses a declared upper bound for automatic lengths and variable
-// image dimensions. Never copy this bound back into the settlement spec.
-func (o Offer) ReserveQuote(s Spec, schema json.RawMessage) (Quote, error) {
-	if (o.Unit == Second || o.Unit == Minute) && s.Seconds <= 0 {
-		attr := gjson.GetBytes(schema, "properties.duration")
-		s.Seconds = attr.Get("maximum").Float()
-		for _, v := range attr.Get("enum").Array() {
-			s.Seconds = max(s.Seconds, v.Float())
-		}
-		if s.Seconds <= 0 {
-			s.Seconds = gjson.GetBytes(schema, "properties.parameters.properties.music_length_ms.maximum").Float() / 1000
-		}
-	}
-	if o.pixelPrices() && s.Pixels == 0 {
-		var highest Quote
-		for _, p := range o.Prices {
-			if p.Rate == nil || o.Status != "ready" {
-				return Quote{}, ErrPrice
-			}
-			if highest.Rate == nil || *p.Rate > *highest.Rate {
-				qty := float64(s.Count)
-				highest = Quote{Price: p, Unit: o.Unit, Version: o.Version, Quantity: qty, Amount: *p.Rate * qty}
-			}
-		}
-		return highest, nil
-	}
-	q, err := o.Quote(Meter{Spec: s})
-	if err != ErrMeter || o.ReserveUnits <= 0 {
-		return q, err
-	}
-	p := o.rateFor(s)
-	if p.Rate == nil || !ValidPrice(*p.Rate*o.ReserveUnits) {
-		return Quote{}, ErrPrice
-	}
-	return Quote{Price: p, Version: o.Version, Unit: o.Unit, Quantity: o.ReserveUnits, Amount: *p.Rate * o.ReserveUnits}, nil
-}
-
 func TaskEnvelope(body []byte) gjson.Result {
 	root := gjson.ParseBytes(body)
 	if data := root.Get("data"); data.IsObject() {
@@ -206,9 +169,8 @@ func TaskEnvelope(body []byte) gjson.Result {
 	return root
 }
 
-// Metered never treats an estimate as observed usage. Fixed units can use
-// submitted values. Variable-duration and token/credit jobs require a receipt.
-func Metered(unit string, s Spec, body []byte, estimate bool) Meter {
+// Metered reads completed usage. A request or an estimate is not proof of output.
+func Metered(unit string, s Spec, body []byte) Meter {
 	root := TaskEnvelope(body)
 	result := root.Get("result")
 	if !result.IsObject() {
@@ -216,26 +178,16 @@ func Metered(unit string, s Spec, body []byte, estimate bool) Meter {
 	}
 	usage := first(root, "usage", "result.usage", "billing.usage", "metering", "billing")
 	cost := first(root, "cost_usd", "billing.cost_usd", "usage.cost_usd", "result.cost_usd")
-	if estimate {
-		usage = first(root, "estimate.usage", "estimate", "usage", "result.usage", "billing.usage", "metering", "billing")
-		if !usage.Exists() {
-			usage = root
-		}
-		if !cost.Exists() {
-			cost = first(root, "estimated_cost_usd", "estimate.cost_usd")
-		}
-	}
 	m := Meter{Spec: s}
+	m.Pixels = 0
+	m.Seconds = 0
 	if cost.Type == gjson.Number && ValidPrice(cost.Float()) {
 		m.Cost = new(cost.Float())
 	}
 	m.Tokens = first(usage, "video_tokens", "completion_tokens", "total_tokens", "output_tokens", "tokens").Int()
-	if estimate && m.Tokens == 0 {
-		m.Tokens = usage.Get("estimated_tokens").Int()
-	}
 	m.Credits = first(usage, "provider_credits", "credits", "credit_count").Float()
 	var billed float64
-	if !estimate && root.Get("billed_unit").String() == unit {
+	if root.Get("billed_unit").String() == unit {
 		quantity := root.Get("billed_quantity")
 		if quantity.Type == gjson.Number && ValidPrice(quantity.Float()) {
 			billed = quantity.Float()
@@ -268,8 +220,20 @@ func Metered(unit string, s Spec, body []byte, estimate bool) Meter {
 		if count <= 0 && first(result, "image_asset_id", "output_asset_id", "asset_id", "image.asset_id").String() != "" {
 			count = 1
 		}
-		if count > 0 || !estimate {
-			m.Count = count
+		m.Count = count
+		if images := results.Array(); count > 1 && int64(len(images)) == count {
+			for _, item := range images {
+				w, h := item.Get("width").Int(), item.Get("height").Int()
+				pixels, _ := sizePixels(item.Get("size").String())
+				if w > 0 && h > 0 && w <= 131072 && h <= 131072 {
+					pixels = w * h
+				}
+				if pixels <= 0 {
+					m.ImagePixels = nil
+					break
+				}
+				m.ImagePixels = append(m.ImagePixels, pixels)
+			}
 		}
 	}
 	// A rendered WxH is a pixel measurement, not a named tariff: a
@@ -291,6 +255,14 @@ func Metered(unit string, s Spec, body []byte, estimate bool) Meter {
 	}
 	if w > 0 && h > 0 && w <= 131072 && h <= 131072 {
 		m.Pixels = w * h
+	}
+	if unit == Second || unit == Tokens {
+		if w <= 0 || h <= 0 {
+			left, right, _ := strings.Cut(strings.ToLower(first(result, "size", "resolution").String()), "x")
+			w, _ = strconv.ParseInt(left, 10, 32)
+			h, _ = strconv.ParseInt(right, 10, 32)
+		}
+		m.VideoDimensions(int(w), int(h))
 	}
 	if v := first(usage, "pixels", "pixel_count").Int(); v > 0 {
 		m.Pixels = v
@@ -320,8 +292,19 @@ func Metered(unit string, s Spec, body []byte, estimate bool) Meter {
 	if seconds > 0 {
 		m.Seconds = seconds
 	}
-	if !estimate && seconds <= 0 && (unit == Minute || unit == Second) {
-		m.Seconds = 0
-	}
 	return m
+}
+
+// VideoDimensions recognizes named tariffs for landscape and portrait video.
+func (m *Meter) VideoDimensions(width, height int) {
+	if width <= 0 || height <= 0 || width > 131072 || height > 131072 {
+		return
+	}
+	m.Pixels = int64(width) * int64(height)
+	switch min(width, height) {
+	case 480, 720, 1080:
+		m.Resolution = strconv.Itoa(min(width, height)) + "p"
+	case 2160:
+		m.Resolution = "4K"
+	}
 }

@@ -25,6 +25,7 @@ type MediaAsset struct {
 }
 
 type MediaSnapshot struct {
+	VideoAssets  []string `json:",omitempty"`
 	Revision     string
 	Model        string
 	Requested    string
@@ -45,10 +46,16 @@ type MediaSnapshot struct {
 	Concurrency  int
 }
 
+type MediaConcurrency struct {
+	Image int `json:"image"`
+	Video int `json:"video"`
+}
+
 type MediaResult struct {
-	Files    []MediaFile `json:"files,omitempty"`
-	Quote    *mm.Quote   `json:"quote,omitempty"`
-	Measured mm.Meter    `json:"measured"`
+	Completed bool        `json:"completed,omitempty"`
+	Files     []MediaFile `json:"files,omitempty"`
+	Quote     *mm.Quote   `json:"quote,omitempty"`
+	Measured  mm.Meter    `json:"measured"`
 }
 
 type MediaFile struct {
@@ -78,6 +85,7 @@ type MediaTask struct {
 func (j *MediaTask) Terminal() bool { return j.SettledAmount != nil }
 
 type MediaUsageDetail struct {
+	Local      bool    `json:"local,omitempty"`
 	TaskID     string  `json:"task_id"`
 	Status     string  `json:"status"`
 	Kind       string  `json:"kind"`
@@ -91,7 +99,7 @@ type MediaUsageDetail struct {
 }
 
 func (j *MediaTask) Detail() MediaUsageDetail {
-	detail := MediaUsageDetail{TaskID: j.ID, Status: j.Status, Kind: j.Snapshot.Offer.Kind, Unit: j.Snapshot.Offer.Unit,
+	detail := MediaUsageDetail{Local: j.Result.Measured.Local, TaskID: j.ID, Status: j.Status, Kind: j.Snapshot.Offer.Kind, Unit: j.Snapshot.Offer.Unit,
 		Version: j.Snapshot.Offer.Version, Resolution: j.Result.Measured.Resolution, Seconds: j.Result.Measured.Seconds}
 	if detail.Kind == mm.Image {
 		detail.Count = j.Result.Measured.Count
@@ -118,8 +126,9 @@ type MultimodalRepository interface {
 	AccountIDs(context.Context, string, int64) ([]int64, error)
 	PutAsset(context.Context, MediaAsset) error
 	Asset(context.Context, MediaOwner, string) (MediaAsset, error)
-	Reserve(context.Context, *MediaTask) (*MediaTask, error)
+	CreateTask(context.Context, *MediaTask) (*MediaTask, error)
 	FindTask(context.Context, MediaOwner, string, bool) (*MediaTask, error)
+	ActiveGenerations(context.Context, []int64) (map[int64]MediaConcurrency, error)
 	ClaimTasks(context.Context, int) ([]*MediaTask, error)
 	UpdateTask(context.Context, *MediaTask, time.Duration) error
 	Settle(context.Context, *MediaTask) (bool, error)

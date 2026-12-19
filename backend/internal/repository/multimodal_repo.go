@@ -167,6 +167,34 @@ func (r *multimodalRepo) FindTask(ctx context.Context, owner service.MediaOwner,
  WHERE j.user_id=$1 AND j.api_key_id=$2 AND j.group_id=$3 AND j.`+col+`=$4`, owner.UserID, owner.APIKeyID, owner.GroupID, key))
 }
 
+// Completed work awaiting metering or settlement no longer occupies a slot.
+const activeMediaTask = `settled_at IS NULL AND NOT (result @> '{"completed":true}'::jsonb)`
+const mediaKindSQL = `snapshot->'Offer'->>'kind'`
+
+func (r *multimodalRepo) ActiveGenerations(ctx context.Context, ids []int64) (map[int64]service.MediaConcurrency, error) {
+	counts := make(map[int64]service.MediaConcurrency, len(ids))
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT account_id,
+		count(*) FILTER (WHERE `+mediaKindSQL+`='image'),
+		count(*) FILTER (WHERE `+mediaKindSQL+`='video')
+		FROM multimodal_tasks WHERE account_id=ANY($1) AND `+activeMediaTask+` GROUP BY account_id`, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var c service.MediaConcurrency
+		if err := rows.Scan(&id, &c.Image, &c.Video); err != nil {
+			return nil, err
+		}
+		counts[id] = c
+	}
+	return counts, rows.Err()
+}
+
 func (r *multimodalRepo) ClaimTasks(ctx context.Context, limit int) ([]*service.MediaTask, error) {
 	rows, err := r.db.QueryContext(ctx, `WITH due AS (
  SELECT id FROM multimodal_tasks WHERE settled_at IS NULL AND next_poll_at<=now()

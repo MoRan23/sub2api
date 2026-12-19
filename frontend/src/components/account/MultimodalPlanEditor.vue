@@ -18,6 +18,14 @@
         <input type="number" min="0" max="100000" step="1" class="input" :value="plan.concurrency"
           @input="plan.concurrency = Number(($event.target as HTMLInputElement).value)" />
       </label>
+      <label>
+        <span class="input-label">{{ t('multimodal.imageLimit') }}</span>
+        <input v-model.number="plan.image_concurrency" type="number" min="1" max="100000" step="1" required class="input" />
+      </label>
+      <label>
+        <span class="input-label">{{ t('multimodal.videoLimit') }}</span>
+        <input v-model.number="plan.video_concurrency" type="number" min="1" max="100000" step="1" required class="input" />
+      </label>
     </div>
     <div class="flex gap-2">
       <input v-model.trim="name" class="input min-w-0" list="multimodal-entitlements"

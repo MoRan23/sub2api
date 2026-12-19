@@ -164,7 +164,7 @@ func (s *MultimodalService) PublicModels(ctx context.Context, group *Group) ([]M
 				continue
 			}
 			item := MediaPublicModel{ID: name, Object: "model", OwnedBy: PlatformMultimodal, Kind: m.Kind, Unit: offer.Unit, Prices: map[string]float64{}, ContextWindow: m.ContextWindow, MinimumSeconds: offer.MinimumSeconds, LongContext: offer.LongContext, Parameters: map[string]json.RawMessage{}}
-			for _, mode := range m.Modalities {
+			for _, mode := range m.InputModalities() {
 				if publicMediaValue(mode) {
 					item.Modalities = append(item.Modalities, mode)
 				}

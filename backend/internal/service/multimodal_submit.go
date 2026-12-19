@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"slices"
 	"sort"
 	"strings"
@@ -189,14 +188,23 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 			continue
 		}
 
-		concurrency := a.Concurrency
-		if n := c.plan.Concurrency; n > 0 && (concurrency <= 0 || n < concurrency) {
-			concurrency = n
+		if e = offer.CheckPrice(spec); e != nil {
+			reject = e
+			continue
 		}
+		concurrency := c.plan.GenerationLimit(m.Kind, a.Concurrency)
 		snap := MediaSnapshot{Model: id, Requested: requested, Operation: req.Operation, Endpoint: req.Endpoint, Spec: spec, Offer: offer,
 			Reference: m.Offer(mm.PriceBook{}, mm.PriceBook{}, c.catalog.Version), Rate: rate, AccountRate: a.BillingRateMultiplier(),
 			Covered: covered, ChannelID: g.channelID, Quota: req.Key.Quota > 0, RateLimits: req.Key.HasRateLimits(),
 			AccountQuota: a.HasAnyQuotaLimit(), DailyQuota: a.GetQuotaDailyLimit() > 0, WeeklyQuota: a.GetQuotaWeeklyLimit() > 0, Concurrency: concurrency}
+		if m.Unit == mm.Tokens && spec.Reference {
+			for _, ref := range gjson.GetBytes(payload, "videos").Array() {
+				snap.VideoAssets = append(snap.VideoAssets, ref.String())
+			}
+			if id := gjson.GetBytes(payload, "reference_video_asset_id").String(); id != "" {
+				snap.VideoAssets = append(snap.VideoAssets, id)
+			}
+		}
 		snap.Revision = mediaRevision(a)
 		choices = append(choices, mediaCandidate{c, snap, payload})
 	}
@@ -210,21 +218,6 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 		return choices[i].account.Priority < choices[j].account.Priority
 	})
 	return choices, nil
-}
-
-func (s *MultimodalService) estimate(ctx context.Context, c mediaCandidate) (mm.Quote, error) {
-	o := c.snap.Offer
-	schema := c.catalog.Models[c.snap.Model].Schemas[c.snap.Operation]
-	q, err := o.ReserveQuote(c.snap.Spec, schema)
-	if !errors.Is(err, mm.ErrMeter) {
-		return q, err
-	}
-	body, e := s.json(ctx, c.account, http.MethodPost, mediaPrefix+"pricing/estimate", c.payload, "")
-	if e != nil {
-		return q, mm.ErrMeter
-	}
-	estimate := mm.Metered(o.Unit, c.snap.Spec, body, true)
-	return o.Quote(estimate)
 }
 
 func (s *MultimodalService) Submit(ctx context.Context, req MediaSubmitRequest) (*MediaTask, error) {
@@ -274,13 +267,9 @@ func (s *MultimodalService) Submit(ctx context.Context, req MediaSubmitRequest) 
 		subID = &req.Subscription.ID
 	}
 	for _, c := range candidates {
-		estimate, e := s.estimate(ctx, c)
-		if e != nil {
-			return nil, e
-		}
 		j := &MediaTask{MediaOwner: owner, ID: "mt_" + uuid.NewString(), ClientKey: clientKey, Fingerprint: fingerprint, AccountID: c.account.ID,
-			Payload: c.payload, Snapshot: c.snap, SubscriptionID: subID, Reserved: estimate.Amount * c.snap.Rate}
-		saved, e := s.repo.Reserve(ctx, j)
+			Payload: c.payload, Snapshot: c.snap, SubscriptionID: subID}
+		saved, e := s.repo.CreateTask(ctx, j)
 		if errors.Is(e, ErrMediaBusy) {
 			continue
 		}
@@ -290,7 +279,6 @@ func (s *MultimodalService) Submit(ctx context.Context, req MediaSubmitRequest) 
 		if saved.ID != j.ID {
 			return saved, nil
 		}
-		s.invalidate(ctx, j)
 		// The worker can resume the leased submission even if this connection dies.
 		s.advance(s.ctx, c.account, j)
 		return j, nil

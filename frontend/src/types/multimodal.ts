@@ -2,6 +2,8 @@ export interface MultimodalPlan {
   expires_at?: string
   models: Record<string, { resolution?: string; seconds?: number }>
   concurrency: number
+  image_concurrency: number
+  video_concurrency: number
   allow_paid: boolean
 }
 

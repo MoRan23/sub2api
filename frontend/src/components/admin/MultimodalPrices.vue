@@ -43,14 +43,6 @@
               :placeholder="String(current[threshold] ?? 0)" :value="rule?.[threshold]"
               @input="changeThreshold($event.target as HTMLInputElement)" />
           </label>
-          <label v-if="current.kind !== 'text' && ['1m_tokens', 'per_audio_minute', 'per_provider_credit'].includes(current.unit)" class="block text-sm">
-            {{ t('multimodal.reserveUnits') }}
-            <input class="input mx-2 w-32" type="number" min="0.000000001" step="any"
-              :placeholder="String(current.reserve_units ?? '')" :value="rule?.reserve_units"
-              @input="changeThreshold($event.target as HTMLInputElement, 'reserve_units')" />
-            {{ t('multimodal.unit.' + current.unit, current.unit) }}
-            <span class="input-hint block">{{ t('multimodal.reserveHint') }}</span>
-          </label>
           <div class="max-h-[47vh] overflow-auto">
             <table v-if="current.prices?.length" class="w-full text-left text-sm tabular-nums">
               <thead class="sticky top-0 bg-gray-50 text-xs text-gray-500 dark:bg-dark-800 dark:text-gray-400">
@@ -147,7 +139,7 @@ function valid(key: string, input: HTMLInputElement) {
   invalid.value.delete(field)
   return true
 }
-function changeThreshold(input: HTMLInputElement, key: 'long_context' | 'minimum_seconds' | 'reserve_units' = threshold.value) {
+function changeThreshold(input: HTMLInputElement, key: 'long_context' | 'minimum_seconds' = threshold.value) {
   if (!valid(key, input)) return
   edit()[key] = input.value === '' ? undefined : input.valueAsNumber
 }

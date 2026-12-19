@@ -37,6 +37,11 @@ func (s *MultimodalService) pollMedia() {
 		var wg sync.WaitGroup
 		for _, task := range tasks {
 			wg.Go(func() {
+				if task.Result.Completed && task.Result.Quote != nil {
+					task.Status = "succeeded"
+					s.finish(s.ctx, task)
+					return
+				}
 				a, e := s.gateway.accountRepo.GetByID(s.ctx, task.AccountID)
 				if e != nil || a.Platform != PlatformMultimodal || a.Type != AccountTypeAPIKey || task.Snapshot.Revision != mediaRevision(a) {
 					task.Status = "reconciling"
@@ -85,10 +90,10 @@ func (s *MultimodalService) advance(ctx context.Context, a *Account, j *MediaTas
 		s.deferTask(ctx, j, time.Duration(1<<min(j.Attempts+1, 6))*time.Second)
 		return
 	}
-	s.accept(ctx, j, body)
+	s.accept(timed, a, j, body)
 }
 
-func (s *MultimodalService) accept(ctx context.Context, j *MediaTask, body []byte) {
+func (s *MultimodalService) accept(ctx context.Context, a *Account, j *MediaTask, body []byte) {
 	v := mm.TaskEnvelope(body)
 	id := v.Get("task_id").String()
 	if id == "" {
@@ -111,16 +116,20 @@ func (s *MultimodalService) accept(ctx context.Context, j *MediaTask, body []byt
 		}
 		s.finish(ctx, j)
 	case "succeeded", "completed":
-		measured := mm.Metered(j.Snapshot.Offer.Unit, j.Snapshot.Spec, body, false)
-		q, err := j.Snapshot.Offer.Quote(measured)
-		files := mediaFiles(j.Snapshot.Offer.Kind, v)
-		if err != nil || len(files) == 0 {
+		j.Result.Completed = true
+		if len(j.Result.Files) == 0 {
+			j.Result.Files = mediaFiles(j.Snapshot.Offer.Kind, v)
+		}
+		measured := mm.Metered(j.Snapshot.Offer.Unit, j.Snapshot.Spec, body)
+		q, err := s.quoteCompleted(ctx, a, j, &measured)
+		j.Result.Measured = measured
+		if err != nil {
 			j.Status = "reconciling"
 			s.deferTask(ctx, j, 30*time.Second)
 			return
 		}
 		j.Status = "succeeded"
-		j.Result = MediaResult{Quote: &q, Measured: measured, Files: files}
+		j.Result.Quote = &q
 		s.finish(ctx, j)
 	case "running", "processing", "in_progress":
 		j.Status = "running"
@@ -153,7 +162,7 @@ func (s *MultimodalService) Cancel(ctx context.Context, j *MediaTask) (*MediaTas
 	if j.Terminal() {
 		return j, nil
 	}
-	if j.UpstreamID == "" || !slices.Contains([]string{mm.Image, mm.Video}, j.Snapshot.Offer.Kind) {
+	if j.Result.Completed || j.UpstreamID == "" || !slices.Contains([]string{mm.Image, mm.Video}, j.Snapshot.Offer.Kind) {
 		return nil, ErrMediaConflict
 	}
 	a, err := s.executionAccount(ctx, j.AccountID, j.Snapshot.Revision)
@@ -164,7 +173,7 @@ func (s *MultimodalService) Cancel(ctx context.Context, j *MediaTask) (*MediaTas
 	if err != nil {
 		return nil, ErrMediaUpstream
 	}
-	s.accept(ctx, j, body)
+	s.accept(ctx, a, j, body)
 	return s.Task(ctx, j.MediaOwner, j.ID)
 }
 

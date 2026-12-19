@@ -22,14 +22,10 @@ type Rule struct {
 	Prices         map[string]float64 `json:"prices"`
 	MinimumSeconds *float64           `json:"minimum_seconds,omitempty"`
 	LongContext    *int64             `json:"long_context,omitempty"`
-	ReserveUnits   *float64           `json:"reserve_units,omitempty"`
 }
 
 func (b PriceBook) Validate() error {
 	for id, r := range b.Rules {
-		if r.ReserveUnits != nil && (!ValidPrice(*r.ReserveUnits) || *r.ReserveUnits == 0) {
-			return ErrSpec
-		}
 		if !ValidID(id) || r.LongContext != nil && *r.LongContext < 0 || r.MinimumSeconds != nil && (!ValidPrice(*r.MinimumSeconds) || *r.MinimumSeconds > 86400) {
 			return ErrSpec
 		}
@@ -59,7 +55,6 @@ type Offer struct {
 	Prices         []Price  `json:"prices"`
 	MinimumSeconds float64  `json:"minimum_seconds,omitempty"`
 	LongContext    int64    `json:"long_context,omitempty"`
-	ReserveUnits   float64  `json:"reserve_units,omitempty"`
 	Version        string   `json:"version"`
 	Status         string   `json:"status"`
 }
@@ -69,9 +64,6 @@ func (m Model) Offer(group, channel PriceBook, version string) Offer {
 	o := Offer{ID: m.ID, Kind: m.Kind, Unit: m.Unit, Protocols: m.Protocols, MinimumSeconds: m.MinimumSeconds,
 		LongContext: m.LongContext, Version: fmt.Sprintf("%s:%d:%d", version, channel.Version, group.Version), Status: "unpriced"}
 	for _, rule := range []Rule{c, g} {
-		if rule.ReserveUnits != nil {
-			o.ReserveUnits = *rule.ReserveUnits
-		}
 		if rule.MinimumSeconds != nil {
 			o.MinimumSeconds = *rule.MinimumSeconds
 		}
@@ -107,6 +99,20 @@ func (m Model) Offer(group, channel PriceBook, version string) Offer {
 			p.Rate = &v
 			p.Source = "group"
 			p.UpdatedAt = group.UpdatedAt
+		}
+		// A fixed sale rate takes precedence over a period-specific catalog
+		// discount. Keep the reference for upstream cost accounting.
+		if m.Kind == Text && (p.Source == "catalog" || p.Source == "stale") {
+			prefix, field, _ := strings.Cut(t.Key, ".")
+			if prefix == "peak" || prefix == "off_peak" {
+				field = strings.TrimPrefix(field, "long_context.")
+				_, channelFixed := c.Prices[field]
+				_, groupFixed := g.Prices[field]
+				if channelFixed || groupFixed {
+					p.Rate = nil
+					p.Source = "missing"
+				}
+			}
 		}
 		o.Prices = append(o.Prices, p)
 		if p.Rate != nil {
@@ -210,10 +216,12 @@ func (o Offer) TextCost(u TokensUsed, peak bool) (TextCost, error) {
 
 // Plan is a cost and scheduling constraint, not the price charged to a user.
 type Plan struct {
-	ExpiresAt   *time.Time             `json:"expires_at,omitempty"`
-	Models      map[string]Entitlement `json:"models"`
-	Concurrency int                    `json:"concurrency"`
-	AllowPaid   bool                   `json:"allow_paid"`
+	ExpiresAt        *time.Time             `json:"expires_at,omitempty"`
+	Models           map[string]Entitlement `json:"models"`
+	Concurrency      int                    `json:"concurrency"`
+	ImageConcurrency int                    `json:"image_concurrency,omitempty"`
+	VideoConcurrency int                    `json:"video_concurrency,omitempty"`
+	AllowPaid        bool                   `json:"allow_paid"`
 }
 type Entitlement struct {
 	Resolution string  `json:"resolution,omitempty"`
@@ -221,8 +229,10 @@ type Entitlement struct {
 }
 
 func (p Plan) Validate() error {
-	if p.Concurrency < 0 || p.Concurrency > 100000 {
-		return ErrSpec
+	for _, limit := range []int{p.Concurrency, p.ImageConcurrency, p.VideoConcurrency} {
+		if limit < 0 || limit > 100000 {
+			return ErrSpec
+		}
 	}
 	for id, e := range p.Models {
 		if !ValidID(id) || !ValidPrice(e.Seconds) || e.Resolution != "" && resolutionRank(e.Resolution) == 0 {
@@ -230,6 +240,25 @@ func (p Plan) Validate() error {
 		}
 	}
 	return nil
+}
+
+func (p Plan) GenerationLimit(kind string, account int) int {
+	switch kind {
+	case Image:
+		if p.ImageConcurrency == 0 {
+			return 3
+		}
+		return p.ImageConcurrency
+	case Video:
+		if p.VideoConcurrency == 0 {
+			return 1
+		}
+		return p.VideoConcurrency
+	}
+	if p.Concurrency > 0 && (account <= 0 || p.Concurrency < account) {
+		return p.Concurrency
+	}
+	return account
 }
 
 func (p Plan) Includes(id string, now time.Time) bool {
@@ -274,9 +303,11 @@ type Spec struct {
 }
 type Meter struct {
 	Spec
-	Tokens  int64    `json:"tokens,omitempty"`
-	Credits float64  `json:"credits,omitempty"`
-	Cost    *float64 `json:"cost,omitempty"`
+	ImagePixels []int64  `json:"image_pixels,omitempty"`
+	Local       bool     `json:"local,omitempty"`
+	Tokens      int64    `json:"tokens,omitempty"`
+	Credits     float64  `json:"credits,omitempty"`
+	Cost        *float64 `json:"cost,omitempty"`
 }
 
 type Quote struct {
@@ -334,16 +365,61 @@ func (o Offer) caseRate(key string) Price {
 	return Price{}
 }
 
-func (o Offer) pixelPrices() bool {
+func (o Offer) UsesPixelPrices() bool {
 	return o.Unit == PerImage && slices.ContainsFunc(o.Prices, func(p Price) bool {
 		return strings.HasPrefix(p.Key, "up to ")
 	})
 }
 
-// Quote is used both before submission and at completion, with the same price
-// snapshot. The caller must acquire an estimate for non-deterministic units.
+// CheckPrice validates the tariff without predicting the final quantity.
+func (o Offer) CheckPrice(s Spec) error {
+	if o.Status != "ready" {
+		return ErrPrice
+	}
+	if o.UsesPixelPrices() && s.Pixels == 0 {
+		// The exact bracket is only known after the image has been rendered.
+		for _, p := range o.Prices {
+			if p.Rate == nil {
+				return ErrPrice
+			}
+		}
+		return nil
+	}
+	if o.rateFor(s).Rate == nil {
+		return ErrPrice
+	}
+	return nil
+}
+
+// Quote applies the price snapshot to completed work only.
 func (o Offer) Quote(m Meter) (Quote, error) {
-	if m.Pixels <= 0 && o.pixelPrices() {
+	if len(m.ImagePixels) > 0 && o.UsesPixelPrices() {
+		if int64(len(m.ImagePixels)) != m.Count {
+			return Quote{}, ErrMeter
+		}
+		combined := Quote{Version: o.Version, Unit: o.Unit, Quantity: float64(m.Count)}
+		for i, pixels := range m.ImagePixels {
+			if pixels <= 0 {
+				return Quote{}, ErrMeter
+			}
+			p := o.rateFor(Spec{Pixels: pixels})
+			if o.Status != "ready" || p.Rate == nil {
+				return Quote{}, ErrPrice
+			}
+			if i == 0 {
+				combined.Price = p
+			}
+			if combined.Key != p.Key {
+				combined.Price = Price{Key: "mixed"}
+			}
+			combined.Amount += *p.Rate
+		}
+		if !ValidPrice(combined.Amount) {
+			return Quote{}, ErrPrice
+		}
+		return combined, nil
+	}
+	if m.Pixels <= 0 && o.UsesPixelPrices() {
 		return Quote{}, ErrMeter
 	}
 	p := o.rateFor(m.Spec)

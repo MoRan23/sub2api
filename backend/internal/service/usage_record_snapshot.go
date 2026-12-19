@@ -200,6 +200,8 @@ func (b *usageSnapshotBuilder) account(out *Account, a *Account) *Account {
 	// Keep the physical request's provider plan, while shadow billing still reads
 	// current parent settings through resolveOpenAIUsageBillingAccount in the worker.
 	out.usageBillingValues = b.accountValues(a)
+	// The route is immutable and holds the selected offer, including its price version.
+	out.mediaText = a.mediaText
 	return out
 }
 

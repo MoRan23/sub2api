@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
-	"github.com/shopspring/decimal"
 )
 
 type mediaReceipt struct {
@@ -17,7 +16,7 @@ type mediaReceipt struct {
 	Snapshot         *service.TotalQuotaSpendSnapshot
 }
 
-func (r *multimodalRepo) Reserve(ctx context.Context, j *service.MediaTask) (*service.MediaTask, error) {
+func (r *multimodalRepo) CreateTask(ctx context.Context, j *service.MediaTask) (*service.MediaTask, error) {
 	snapshot, err := json.Marshal(j.Snapshot)
 	if err != nil {
 		return nil, err
@@ -27,12 +26,12 @@ func (r *multimodalRepo) Reserve(ctx context.Context, j *service.MediaTask) (*se
 		return nil, err
 	}
 	defer tx.Rollback()
-	j.Reserved = service.QuantizeUsageBillingAmount(j.Reserved)
+	j.Reserved = 0
 	err = tx.QueryRowContext(ctx, `INSERT INTO multimodal_tasks(id,user_id,api_key_id,group_id,account_id,subscription_id,client_key,
  fingerprint,status,payload,snapshot,reserved,next_poll_at,lease)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitting',$9,$10,$11,now()+interval '2 minutes',1)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,'submitting',$9,$10,0,now()+interval '2 minutes',1)
  ON CONFLICT(user_id,api_key_id,group_id,client_key) DO NOTHING RETURNING created_at,lease,status`,
-		j.ID, j.UserID, j.APIKeyID, j.GroupID, j.AccountID, j.SubscriptionID, j.ClientKey, j.Fingerprint, j.Payload, snapshot, j.Reserved).Scan(&j.CreatedAt, &j.Lease, &j.Status)
+		j.ID, j.UserID, j.APIKeyID, j.GroupID, j.AccountID, j.SubscriptionID, j.ClientKey, j.Fingerprint, j.Payload, snapshot).Scan(&j.CreatedAt, &j.Lease, &j.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		current, e := scanMediaTask(tx.QueryRowContext(ctx, `SELECT `+mmTaskColumns+` FROM multimodal_tasks j
   WHERE user_id=$1 AND api_key_id=$2 AND group_id=$3 AND client_key=$4`, j.UserID, j.APIKeyID, j.GroupID, j.ClientKey))
@@ -49,50 +48,36 @@ func (r *multimodalRepo) Reserve(ctx context.Context, j *service.MediaTask) (*se
 	}
 	if j.Snapshot.Concurrency > 0 {
 		// Serialize admission across nodes without locking an account during generation.
-		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('media:'||$1::text,0))`, j.AccountID); err != nil {
+		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('media:'||$1::bigint::text||':'||$2,0))`, j.AccountID, j.Snapshot.Offer.Kind); err != nil {
 			return nil, err
 		}
 		var count int
-		if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM multimodal_tasks WHERE account_id=$1 AND settled_at IS NULL`, j.AccountID).Scan(&count); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM multimodal_tasks WHERE account_id=$1 AND `+mediaKindSQL+`=$2 AND `+activeMediaTask, j.AccountID, j.Snapshot.Offer.Kind).Scan(&count); err != nil {
 			return nil, err
 		}
 		if count > j.Snapshot.Concurrency {
 			return nil, service.ErrMediaBusy
 		}
 	}
-	var quota, used float64
-	err = tx.QueryRowContext(ctx, `SELECT quota,quota_used FROM api_keys WHERE id=$1 AND user_id=$2 AND group_id=$3
- AND deleted_at IS NULL AND status='active' AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE`, j.APIKeyID, j.UserID, j.GroupID).Scan(&quota, &used)
+	var available, funded bool
+	err = tx.QueryRowContext(ctx, `SELECT k.quota<=0 OR k.quota_used<k.quota, u.balance+u.gift_balance>0
+ FROM api_keys k JOIN users u ON u.id=k.user_id
+ WHERE k.id=$1 AND k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL AND k.status='active'
+ AND u.deleted_at IS NULL AND u.status='active' AND (k.expires_at IS NULL OR k.expires_at>now())`,
+		j.APIKeyID, j.UserID, j.GroupID).Scan(&available, &funded)
 	if err != nil {
 		return nil, err
 	}
-	if quota > 0 {
-		var reserved float64
-		if err = tx.QueryRowContext(ctx, `SELECT COALESCE(sum(reserved),0) FROM multimodal_tasks WHERE api_key_id=$1 AND settled_at IS NULL`, j.APIKeyID).Scan(&reserved); err != nil {
-			return nil, err
-		}
-		if service.QuantizeUsageBillingAmount(reserved+used) > quota {
-			return nil, service.ErrBatchImageInsufficientBalance
-		}
+	if !available || (j.SubscriptionID == nil && !funded) {
+		return nil, service.ErrBatchImageInsufficientBalance
 	}
-
-	if j.Reserved > 0 && j.SubscriptionID == nil {
-		cmd := mediaHold(j)
-		claimed, e := r.claimUsageBillingRequest(ctx, tx, cmd.RequestID, j.APIKeyID, j.Fingerprint)
+	if j.SubscriptionID != nil {
+		receipt, e := checkMediaSubscription(ctx, tx, j)
 		if e != nil {
 			return nil, e
 		}
-		if !claimed {
-			return nil, service.ErrMediaConflict
-		}
-		if _, e = reserveUsageBillingBatchImageBalance(ctx, tx, cmd); e != nil {
-			return nil, e
-		}
-	}
-	if j.Reserved > 0 && j.SubscriptionID != nil {
-		receipt, e := reserveSubscription(ctx, tx, j)
-		if e != nil {
-			return nil, e
+		if receipt.Snapshot == nil {
+			return j, tx.Commit()
 		}
 		data, e := json.Marshal(receipt)
 		if e != nil {
@@ -110,18 +95,18 @@ func mediaHold(j *service.MediaTask) *service.BatchImageBalanceHoldCommand {
 		APIKeyID: j.APIKeyID, RequestFingerprint: j.Fingerprint, HoldAmount: j.Reserved}
 }
 
-func reserveSubscription(ctx context.Context, tx *sql.Tx, j *service.MediaTask) (mediaReceipt, error) {
+func checkMediaSubscription(ctx context.Context, tx *sql.Tx, j *service.MediaTask) (mediaReceipt, error) {
 	var receipt mediaReceipt
 	var kind string
 	var allowed bool
-	err := tx.QueryRowContext(ctx, `SELECT g.subscription_type,s.daily_window_start,s.weekly_window_start,s.monthly_window_start,
- (COALESCE(g.daily_limit_usd,0)<=0 OR s.daily_usage_usd+$4<=g.daily_limit_usd) AND
- (COALESCE(g.weekly_limit_usd,0)<=0 OR s.weekly_usage_usd+$4<=g.weekly_limit_usd) AND
- (COALESCE(g.monthly_limit_usd,0)<=0 OR s.monthly_usage_usd+$4<=g.monthly_limit_usd)
+	err := tx.QueryRowContext(ctx, `SELECT g.subscription_type,
+ (COALESCE(g.daily_limit_usd,0)<=0 OR s.daily_usage_usd<g.daily_limit_usd) AND
+ (COALESCE(g.weekly_limit_usd,0)<=0 OR s.weekly_usage_usd<g.weekly_limit_usd) AND
+ (COALESCE(g.monthly_limit_usd,0)<=0 OR s.monthly_usage_usd<g.monthly_limit_usd)
  FROM user_subscriptions s JOIN groups g ON g.id=s.group_id
  WHERE s.id=$1 AND s.user_id=$2 AND s.group_id=$3 AND s.status='active' AND s.deleted_at IS NULL AND g.deleted_at IS NULL
- AND (s.expires_at IS NULL OR s.expires_at>now() OR g.subscription_type=$5) FOR UPDATE OF s`,
-		*j.SubscriptionID, j.UserID, j.GroupID, j.Reserved, service.SubscriptionTypeTotalQuota).Scan(&kind, &receipt.Day, &receipt.Week, &receipt.Month, &allowed)
+ AND (s.expires_at IS NULL OR s.expires_at>now() OR g.subscription_type=$4)`,
+		*j.SubscriptionID, j.UserID, j.GroupID, service.SubscriptionTypeTotalQuota).Scan(&kind, &allowed)
 	if err != nil {
 		return receipt, err
 	}
@@ -129,28 +114,22 @@ func reserveSubscription(ctx context.Context, tx *sql.Tx, j *service.MediaTask) 
 		if !allowed {
 			return receipt, service.ErrTotalLimitExceeded
 		}
-		return receipt, incrementWindowedSubscriptionUsage(ctx, tx, *j.SubscriptionID, j.Reserved)
+		return receipt, nil
 	}
 	events, overflow, err := loadTotalQuotaSpendRows(ctx, tx, *j.SubscriptionID)
 	if err != nil {
 		return receipt, err
 	}
-	remaining := decimal.NewFromFloat(j.Reserved)
 	receipt.Snapshot = &service.TotalQuotaSpendSnapshot{SubscriptionID: *j.SubscriptionID, OverflowEventID: overflow, TakenAt: j.CreatedAt}
-	receipt.Events = make(map[int64]string)
+	hasQuota := false
 	for _, event := range events {
+		hasQuota = hasQuota || event.totalUSD.GreaterThan(event.usedUSD)
 		receipt.Snapshot.EventIDs = append(receipt.Snapshot.EventIDs, event.id)
-		allocation := decimal.Min(event.totalUSD.Sub(event.usedUSD), remaining)
-		if !allocation.IsPositive() {
-			continue
-		}
-		receipt.Events[event.id] = allocation.String()
-		remaining = remaining.Sub(allocation)
 	}
-	if remaining.IsPositive() {
+	if !hasQuota {
 		return receipt, service.ErrTotalLimitExceeded
 	}
-	return receipt, consumeTotalQuotaSubscriptionUsage(service.WithTotalQuotaSpendSnapshot(ctx, receipt.Snapshot), tx, *j.SubscriptionID, j.Reserved)
+	return receipt, nil
 }
 
 func reverseSubscriptionHold(ctx context.Context, tx *sql.Tx, j *service.MediaTask, receipt mediaReceipt) error {
@@ -192,9 +171,9 @@ func (r *multimodalRepo) Settle(ctx context.Context, j *service.MediaTask) (bool
 	var raw []byte
 	var settled bool
 	var lease int64
-	err = tx.QueryRowContext(ctx, `SELECT receipt,settled_at IS NOT NULL,lease FROM multimodal_tasks
+	err = tx.QueryRowContext(ctx, `SELECT receipt,settled_at IS NOT NULL,lease,reserved,subscription_id FROM multimodal_tasks
  WHERE id=$1 AND user_id=$2 AND api_key_id=$3 AND group_id=$4 AND account_id=$5 FOR UPDATE`,
-		j.ID, j.UserID, j.APIKeyID, j.GroupID, j.AccountID).Scan(&raw, &settled, &lease)
+		j.ID, j.UserID, j.APIKeyID, j.GroupID, j.AccountID).Scan(&raw, &settled, &lease, &j.Reserved, &j.SubscriptionID)
 	if err != nil || settled {
 		return false, err
 	}

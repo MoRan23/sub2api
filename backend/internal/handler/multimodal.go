@@ -346,8 +346,12 @@ func publicMediaJob(j *service.MediaTask) gin.H {
 			files = append(files, gin.H{"id": f.ID, "name": f.Name, "url": base + "/files/" + f.ID})
 		}
 	}
-	return gin.H{"id": j.ID, "task_id": j.ID, "object": "media.task", "model": j.Snapshot.Requested, "created_at": j.CreatedAt.Unix(),
-		"status": j.Status, "url": base, "files": files, "usage": j.Detail(), "reserved_amount": j.Reserved, "cost": j.SettledAmount}
+	job := gin.H{"id": j.ID, "task_id": j.ID, "object": "media.task", "model": j.Snapshot.Requested, "created_at": j.CreatedAt.Unix(),
+		"status": j.Status, "url": base, "files": files, "usage": j.Detail(), "cost": j.SettledAmount}
+	if j.Reserved > 0 {
+		job["reserved_amount"] = j.Reserved
+	}
+	return job
 }
 
 func (h *OpenAIGatewayHandler) mediaTask(c *gin.Context, key *service.APIKey, path string) {

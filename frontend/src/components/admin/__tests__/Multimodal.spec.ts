@@ -104,12 +104,16 @@ it('keeps existing limits when adding the synchronized models and does not enabl
   const wrapper = mount(MultimodalPlanEditor, {
     props: { accountId: 7, modelValue: plan }, global: { plugins: [i18n] }
   })
+  expect(plan).toMatchObject({ concurrency: 0, image_concurrency: 3, video_concurrency: 1 })
+  const limits = wrapper.findAll('input[type="number"][required]')
+  await limits[0].setValue('7')
+  await limits[1].setValue('2')
   await wrapper.get('.btn-sm').trigger('click')
   await flushPromises()
   expect(syncMultimodal).toHaveBeenCalledWith(7)
   await wrapper.findAll('button').find(b => b.text() === '添加全部')!.trigger('click')
   expect(plan.models).toEqual({ video: { resolution: '720p', seconds: 20 }, image: {} })
-  expect(plan.allow_paid).toBe(false)
+  expect(plan).toMatchObject({ concurrency: 0, image_concurrency: 7, video_concurrency: 2, allow_paid: false })
   await wrapper.get('[aria-label="分辨率上限"]').setValue('1080p')
   expect(source.multimodal_plan.models.video.resolution).toBe('720p')
 })

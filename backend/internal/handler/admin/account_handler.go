@@ -25,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/geminicli"
+	mm "github.com/Wei-Shaw/sub2api/internal/pkg/multimodal"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -63,6 +64,7 @@ type AccountHandler struct {
 	candyTestService        *service.AccountCandyTestService
 	attributionService      *service.ModelAttributionService
 	concurrencyService      *service.ConcurrencyService
+	mediaRepo               service.MultimodalRepository
 	crsSyncService          *service.CRSSyncService
 	sessionLimitCache       service.SessionLimitCache
 	rpmCache                service.RPMCache
@@ -215,6 +217,7 @@ type AccountWithConcurrency struct {
 	*dto.Account
 	simpleMode         bool                         `json:"-"`
 	CurrentConcurrency int                          `json:"current_concurrency"`
+	MediaConcurrency   *accountMediaConcurrency     `json:"media_concurrency,omitempty"`
 	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
 	SchedulerScores    []AccountSchedulerGroupScore `json:"scheduler_scores,omitempty"`
 	// 以下字段仅对 Anthropic OAuth/SetupToken 账号有效，且仅在启用相应功能时返回
@@ -231,6 +234,7 @@ type AccountListItemWithConcurrency struct {
 	CandyTest   *service.CandyTestSummary   `json:"candy_test,omitempty"`
 	*dto.AccountListItem
 	CurrentConcurrency int                          `json:"current_concurrency"`
+	MediaConcurrency   *accountMediaConcurrency     `json:"media_concurrency,omitempty"`
 	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
 	SchedulerScores    []AccountSchedulerGroupScore `json:"scheduler_scores,omitempty"`
 	CurrentWindowCost  *float64                     `json:"current_window_cost,omitempty"`
@@ -381,6 +385,48 @@ func (h *AccountHandler) isSimpleMode() bool {
 	return h != nil && h.cfg != nil && h.cfg.RunMode == config.RunModeSimple
 }
 
+type accountMediaConcurrency struct {
+	*service.MediaConcurrency
+	TextLimit  int `json:"text_limit"`
+	ImageLimit int `json:"image_limit"`
+	VideoLimit int `json:"video_limit"`
+}
+
+func (h *AccountHandler) mediaConcurrency(ctx context.Context, accounts []service.Account) map[int64]*accountMediaConcurrency {
+	var ids []int64
+	for i := range accounts {
+		if accounts[i].Platform == service.PlatformMultimodal {
+			ids = append(ids, accounts[i].ID)
+		}
+	}
+	if len(ids) == 0 || h.mediaRepo == nil {
+		return nil
+	}
+	counts, err := h.mediaRepo.ActiveGenerations(ctx, ids)
+	result := make(map[int64]*accountMediaConcurrency, len(ids))
+	for i := range accounts {
+		a := &accounts[i]
+		if a.Platform != service.PlatformMultimodal {
+			continue
+		}
+		plan, planErr := a.MultimodalPlan()
+		if planErr != nil {
+			continue
+		}
+		item := &accountMediaConcurrency{
+			TextLimit:  plan.GenerationLimit(mm.Text, a.Concurrency),
+			ImageLimit: plan.GenerationLimit(mm.Image, a.Concurrency),
+			VideoLimit: plan.GenerationLimit(mm.Video, a.Concurrency),
+		}
+		if err == nil {
+			count := counts[a.ID]
+			item.MediaConcurrency = &count
+		}
+		result[a.ID] = item
+	}
+	return result
+}
+
 func (h *AccountHandler) buildAccountResponseWithRuntime(ctx context.Context, account *service.Account) AccountWithConcurrency {
 	item := AccountWithConcurrency{
 		Account:            h.accountResponseFromService(account),
@@ -389,6 +435,9 @@ func (h *AccountHandler) buildAccountResponseWithRuntime(ctx context.Context, ac
 	}
 	if account == nil {
 		return item
+	}
+	if account.Platform == service.PlatformMultimodal {
+		item.MediaConcurrency = h.mediaConcurrency(ctx, []service.Account{*account})[account.ID]
 	}
 	if h.candyTestService != nil {
 		if summaries, err := h.candyTestService.Summaries(ctx, []int64{account.ID}); err == nil {
@@ -824,6 +873,7 @@ func (h *AccountHandler) List(c *gin.Context) {
 	}
 
 	// Build response with concurrency info
+	mediaCounts := h.mediaConcurrency(c.Request.Context(), accounts)
 	result := make([]AccountWithConcurrency, len(accounts))
 	for i := range accounts {
 		acc := &accounts[i]
@@ -838,6 +888,7 @@ func (h *AccountHandler) List(c *gin.Context) {
 			Account:            accountResponse,
 			simpleMode:         h.isSimpleMode(),
 			CurrentConcurrency: concurrencyCounts[acc.ID],
+			MediaConcurrency:   mediaCounts[acc.ID],
 			SchedulerScore:     schedulerScores[acc.ID],
 			SchedulerScores:    schedulerGroupScores[acc.ID],
 		}
@@ -899,6 +950,7 @@ func (h *AccountHandler) List(c *gin.Context) {
 				CandyTest:          item.CandyTest,
 				AccountListItem:    dto.AccountListItemFromAccount(item.Account),
 				CurrentConcurrency: item.CurrentConcurrency,
+				MediaConcurrency:   item.MediaConcurrency,
 				SchedulerScore:     item.SchedulerScore,
 				SchedulerScores:    item.SchedulerScores,
 				CurrentWindowCost:  item.CurrentWindowCost,

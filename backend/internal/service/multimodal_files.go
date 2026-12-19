@@ -130,6 +130,14 @@ func (s *MultimodalService) Download(ctx context.Context, j *MediaTask, fileID, 
 	if j.Status != "succeeded" || !j.Terminal() {
 		return nil, ErrMediaConflict
 	}
+	a, err := s.executionAccount(ctx, j.AccountID, j.Snapshot.Revision)
+	if err != nil {
+		return nil, err
+	}
+	return s.readMediaFile(ctx, a, j, fileID, byteRange)
+}
+
+func (s *MultimodalService) readMediaFile(ctx context.Context, a *Account, j *MediaTask, fileID, byteRange string) (*http.Response, error) {
 	var path string
 	var signedAsset *int
 	for i, file := range j.Result.Files {
@@ -157,10 +165,7 @@ func (s *MultimodalService) Download(ctx context.Context, j *MediaTask, fileID, 
 	if path == "" {
 		return nil, ErrMediaNotFound
 	}
-	a, err := s.executionAccount(ctx, j.AccountID, j.Snapshot.Revision)
-	if err != nil {
-		return nil, err
-	}
+	var err error
 	h := http.Header{"Accept": {"*/*"}}
 	if byteRange != "" {
 		h.Set("Range", byteRange)
