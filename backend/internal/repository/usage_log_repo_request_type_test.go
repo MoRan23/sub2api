@@ -345,9 +345,9 @@ func TestAppendUsageLogBillingModeWhereCondition(t *testing.T) {
 			wantCondition: "(billing_mode = $1 OR ((billing_mode IS NULL OR billing_mode = '') AND COALESCE(image_count, 0) > 0))",
 		},
 		{
-			name:          "video remains exact",
+			name:          "video includes all video usage records",
 			billingMode:   string(service.BillingModeVideo),
-			wantCondition: "billing_mode = $1",
+			wantCondition: "(billing_mode = $1 OR COALESCE(video_count, 0) > 0 OR media_detail->>'kind' = 'video')",
 		},
 		{
 			name:          "token includes legacy non-image rows",
@@ -375,6 +375,10 @@ func TestAppendUsageLogBillingModeWhereConditionWithAlias(t *testing.T) {
 
 	require.Equal(t, []string{"(ul.billing_mode = $1 OR ((ul.billing_mode IS NULL OR ul.billing_mode = '') AND COALESCE(ul.image_count, 0) > 0))"}, conditions)
 	require.Equal(t, []any{string(service.BillingModeImage)}, args)
+
+	conditions, args = appendUsageLogBillingModeWhereConditionWithAlias(nil, nil, string(service.BillingModeVideo), "ul")
+	require.Equal(t, []string{"(ul.billing_mode = $1 OR COALESCE(ul.video_count, 0) > 0 OR ul.media_detail->>'kind' = 'video')"}, conditions)
+	require.Equal(t, []any{string(service.BillingModeVideo)}, args)
 }
 
 func TestAppendUsageLogBillingModeQueryFilter(t *testing.T) {
