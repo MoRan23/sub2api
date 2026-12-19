@@ -291,6 +291,59 @@ describe("GroupsView gateway settings", () => {
     });
   });
 
+  it("saves independent image and video rates for a multimodal group", async () => {
+    const view = mountView();
+    await fireEvent.click(await view.findByRole("button", { name: "admin.groups.createGroup" }));
+    await fireEvent.update(view.container.querySelector('[data-tour="group-form-platform"]')!, "multimodal");
+    await fireEvent.update(view.container.querySelector('[data-tour="group-form-multiplier"]')!, "0.1");
+    await fireEvent.click(view.getByTestId("create-multimodal-image-independent"));
+    await fireEvent.update(view.getByTestId("create-multimodal-image-rate"), "0.3");
+    await fireEvent.click(view.getByTestId("create-multimodal-video-independent"));
+    await fireEvent.update(view.getByTestId("create-multimodal-video-rate"), "0.4");
+    await fireEvent.update(view.getByPlaceholderText("admin.groups.enterGroupName"), "Multimodal");
+    await fireEvent.submit(view.container.querySelector("#create-group-form")!);
+
+    await waitFor(() => expect(createGroup).toHaveBeenCalledWith(expect.objectContaining({
+      platform: "multimodal",
+      rate_multiplier: 0.1,
+      image_rate_independent: true,
+      image_rate_multiplier: 0.3,
+      video_rate_independent: true,
+      video_rate_multiplier: 0.4,
+    })));
+  });
+
+  it("loads and preserves separate multimodal rates when editing a group", async () => {
+    listGroups.mockResolvedValueOnce({
+      items: [{
+        ...sourceGroup,
+        platform: "multimodal",
+        rate_multiplier: 0.1,
+        image_rate_independent: true,
+        image_rate_multiplier: 0.3,
+        video_rate_independent: true,
+        video_rate_multiplier: 0.4,
+      }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    });
+    const view = mountView();
+    await fireEvent.click(await view.findByRole("button", { name: "common.edit" }));
+    expect((view.getByTestId("edit-multimodal-image-rate") as HTMLInputElement).value).toBe("0.3");
+    expect((view.getByTestId("edit-multimodal-video-rate") as HTMLInputElement).value).toBe("0.4");
+    await fireEvent.submit(view.container.querySelector("#edit-group-form")!);
+
+    await waitFor(() => expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      rate_multiplier: 0.1,
+      image_rate_independent: true,
+      image_rate_multiplier: 0.3,
+      video_rate_independent: true,
+      video_rate_multiplier: 0.4,
+    })));
+  });
+
   it('creates Grok safety fees disabled by default and preserves eight decimal places', async () => {
     const view = mountView();
     await fireEvent.click(await view.findByRole('button', { name: 'admin.groups.createGroup' }));

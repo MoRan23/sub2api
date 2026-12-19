@@ -911,6 +911,12 @@ export default {
       usageToday: 'Today',
       usageYesterday: 'Yesterday',
       usageTotal: 'Total',
+      multimodalRates: {
+        title: 'Independent multimodal rates',
+        hint: 'Text models use the group multiplier above. When enabled, images or videos use this multiplier instead of the group or user-specific multiplier.',
+        imageIndependent: 'Use an independent image multiplier',
+        videoIndependent: 'Use an independent video multiplier',
+      },
       accountsAvailable: 'Avail:',
       accountsRateLimited: 'Limited:',
       accountsTotal: 'Total:',

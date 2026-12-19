@@ -631,6 +631,60 @@
           />
           <p class="input-hint">{{ t("admin.groups.rateMultiplierHint") }}</p>
         </div>
+        <div
+          v-if="createForm.platform === 'multimodal'"
+          class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+          data-testid="create-multimodal-rates"
+        >
+          <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ t("admin.groups.multimodalRates.title") }}
+          </p>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t("admin.groups.multimodalRates.hint") }}
+          </p>
+          <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  v-model="createForm.image_rate_independent"
+                  type="checkbox"
+                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  data-testid="create-multimodal-image-independent"
+                />
+                {{ t("admin.groups.multimodalRates.imageIndependent") }}
+              </label>
+              <input
+                v-if="createForm.image_rate_independent"
+                v-model.number="createForm.image_rate_multiplier"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="input mt-2"
+                data-testid="create-multimodal-image-rate"
+              />
+            </div>
+            <div>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  v-model="createForm.video_rate_independent"
+                  type="checkbox"
+                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  data-testid="create-multimodal-video-independent"
+                />
+                {{ t("admin.groups.multimodalRates.videoIndependent") }}
+              </label>
+              <input
+                v-if="createForm.video_rate_independent"
+                v-model.number="createForm.video_rate_multiplier"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="input mt-2"
+                data-testid="create-multimodal-video-rate"
+              />
+            </div>
+          </div>
+        </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
           <input
@@ -2248,6 +2302,60 @@
             class="input"
             data-tour="group-form-multiplier"
           />
+        </div>
+        <div
+          v-if="editForm.platform === 'multimodal'"
+          class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+          data-testid="edit-multimodal-rates"
+        >
+          <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ t("admin.groups.multimodalRates.title") }}
+          </p>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t("admin.groups.multimodalRates.hint") }}
+          </p>
+          <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  v-model="editForm.image_rate_independent"
+                  type="checkbox"
+                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  data-testid="edit-multimodal-image-independent"
+                />
+                {{ t("admin.groups.multimodalRates.imageIndependent") }}
+              </label>
+              <input
+                v-if="editForm.image_rate_independent"
+                v-model.number="editForm.image_rate_multiplier"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="input mt-2"
+                data-testid="edit-multimodal-image-rate"
+              />
+            </div>
+            <div>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  v-model="editForm.video_rate_independent"
+                  type="checkbox"
+                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  data-testid="edit-multimodal-video-independent"
+                />
+                {{ t("admin.groups.multimodalRates.videoIndependent") }}
+              </label>
+              <input
+                v-if="editForm.video_rate_independent"
+                v-model.number="editForm.video_rate_multiplier"
+                type="number"
+                min="0"
+                step="0.0001"
+                class="input mt-2"
+                data-testid="edit-multimodal-video-rate"
+              />
+            </div>
+          </div>
         </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
@@ -6157,7 +6265,9 @@ const handleEdit = async (group: AdminGroup) => {
     group.allow_batch_image_generation ?? false;
   editForm.image_count_billing = group.image_count_billing ?? false;
   editForm.image_rate_independent = group.image_rate_independent ?? false;
-  editForm.image_rate_multiplier = group.image_rate_multiplier ?? 1;
+  editForm.image_rate_multiplier = group.image_rate_independent
+    ? group.image_rate_multiplier ?? group.rate_multiplier
+    : group.rate_multiplier;
   editForm.batch_image_discount_multiplier =
     group.batch_image_discount_multiplier ?? 0.5;
   editForm.batch_image_hold_multiplier = group.batch_image_hold_multiplier ?? 0.6;
@@ -6165,7 +6275,9 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.image_price_2k = group.image_price_2k;
   editForm.image_price_4k = group.image_price_4k;
   editForm.video_rate_independent = group.video_rate_independent ?? false;
-  editForm.video_rate_multiplier = group.video_rate_multiplier ?? 1;
+  editForm.video_rate_multiplier = group.video_rate_independent
+    ? group.video_rate_multiplier ?? group.rate_multiplier
+    : group.rate_multiplier;
   editForm.video_price_480p = group.video_price_480p;
   editForm.video_price_720p = group.video_price_720p;
   editForm.video_price_1080p = group.video_price_1080p;

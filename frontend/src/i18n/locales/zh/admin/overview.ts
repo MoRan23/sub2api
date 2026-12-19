@@ -904,6 +904,12 @@ export default {
       usageToday: '今日',
       usageYesterday: '昨日',
       usageTotal: '累计',
+      multimodalRates: {
+        title: '多模态独立倍率',
+        hint: '文本模型沿用上方分组倍率。勾选后，图片或视频将使用这里的倍率，并覆盖普通分组倍率及用户专属倍率。',
+        imageIndependent: '图片使用独立倍率',
+        videoIndependent: '视频使用独立倍率',
+      },
       accountsAvailable: '可用:',
       accountsRateLimited: '限流:',
       accountsTotal: '总量:',
