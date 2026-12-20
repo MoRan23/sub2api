@@ -159,6 +159,9 @@ func (s *MultimodalService) finish(ctx context.Context, j *MediaTask) {
 		return
 	}
 	if changed {
+		if j.Status == "succeeded" && s.gateway.deferredService != nil {
+			s.gateway.deferredService.ScheduleLastUsedUpdate(j.AccountID)
+		}
 		s.invalidate(ctx, j)
 		if j.Snapshot.Quota && s.gateway.engineBillingAPIKeys != nil {
 			s.gateway.engineBillingAPIKeys.InvalidateAuthCacheByUserID(ctx, j.UserID)

@@ -11,6 +11,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	mm "github.com/Wei-Shaw/sub2api/internal/pkg/multimodal"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/shopspring/decimal"
 )
@@ -356,6 +357,10 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		}
 	}
 
+	if p.AtomicUsageLog && p.Account.Platform == PlatformMultimodal && p.Account.mediaText != nil {
+		cmd.Platform = PlatformMultimodal
+		cmd.MediaType = mm.Text
+	}
 	if p.RecordOnly {
 		cmd.Normalize()
 		return cmd

@@ -876,6 +876,8 @@ const showUsageWindows = computed(() => {
   // Gemini: we can always compute local usage windows from DB logs (simulated quotas).
   // 第三方上游 API Key 没有模拟配额，按普通 Key 账号展示今日统计与额度进度条。
   if (props.account.platform === 'gemini') return !isGeminiThirdPartyApiKey.value
+  // 多模态账号按本站用量明细展示今日统计。
+  if (props.account.platform === 'multimodal') return false
   // Ollama Cloud（apikey）：不进本根分支——由下方 apikey 根分支渲染
   // OllamaCloudUsageCell（数据随账号 payload 下发 + 专用刷新端点，还带
   // today-stats 行）。eligibility 由后端下发的 ollama_cloud_usage.eligible 决定。

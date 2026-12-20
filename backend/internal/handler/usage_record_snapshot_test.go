@@ -105,6 +105,21 @@ func TestFrozenUsageRecordSettlementCounters(t *testing.T) {
 	}
 }
 
+func TestMultimodalTextUsageFullQueueUsesMandatoryFallback(t *testing.T) {
+	pool, _ := blockedGrokSafetyQueue(t, true)
+	h, input, _ := newGrokSafetyQueueFixture(t, pool)
+	input.Account.Platform = service.PlatformMultimodal
+	input.APIKey.Group.Platform = service.PlatformMultimodal
+	input.Result = &service.OpenAIForwardResult{
+		RequestID: "mm-text", Model: "deepseek-v4.1-flash-1214",
+		Usage: service.OpenAIUsage{InputTokens: 100, OutputTokens: 10},
+	}
+	h.submitFrozenOpenAIUsageRecord(t.Context(), input, usageRecordTaskOptions{})
+	stats := pool.Stats()
+	require.EqualValues(t, 1, stats.SyncFallbackTasks)
+	require.Zero(t, stats.DroppedQueueFull)
+}
+
 func TestFrozenUsageRecordSettlementCountersExcludeEngineNoop(t *testing.T) {
 	h := &OpenAIGatewayHandler{gatewayService: &service.OpenAIGatewayService{}}
 	before := runtimeobs.Default.SettlementSnapshot()

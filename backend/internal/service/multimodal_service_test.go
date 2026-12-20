@@ -528,6 +528,7 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.Equal(t, 1, uploads)
 	require.Equal(t, 1, creates)
 	store.book = mm.PriceBook{Rules: map[string]mm.Rule{"happywan": {Prices: map[string]float64{"720p": 0}}}}
+	gateway.deferredService = &DeferredService{}
 	restart := NewMultimodalService(gateway, store)
 	defer restart.Stop()
 	restart.advance(ctx, covered, job)
@@ -535,8 +536,12 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.Equal(t, "queued", job.Status)
 	require.Equal(t, "remote", job.UpstreamID)
 	require.Nil(t, job.Payload)
+	_, used := gateway.deferredService.lastUsedUpdates.Load(covered.ID)
+	require.False(t, used)
 	restart.advance(ctx, covered, job)
 	require.Equal(t, "succeeded", job.Status)
+	_, used = gateway.deferredService.lastUsedUpdates.Load(covered.ID)
+	require.True(t, used)
 	require.NotNil(t, job.SettledAmount)
 	require.InDelta(t, 18*.082513*2, *job.SettledAmount, 1e-9)
 	resp, err := restart.Download(ctx, job, job.Result.Files[0].ID, "bytes=3-6")
@@ -588,6 +593,10 @@ func TestMultimodalTextUsageAfterFailover(t *testing.T) {
 	require.InDelta(t, expected, bills.logs[0].ActualCost, 1e-12)
 	require.Len(t, bills.commands, 1)
 	require.InDelta(t, expected, bills.commands[0].BalanceCost, 1e-12)
+	require.Equal(t, PlatformMultimodal, bills.commands[0].Platform)
+	require.Equal(t, mm.Text, bills.commands[0].MediaType)
+	_, used := gateway.deferredService.lastUsedUpdates.Load(backup.ID)
+	require.True(t, used)
 }
 
 func TestMultimodalCompletedMetering(t *testing.T) {

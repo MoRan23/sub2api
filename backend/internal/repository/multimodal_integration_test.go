@@ -14,6 +14,73 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestMultimodalTextBilling(t *testing.T) {
+	ctx := t.Context()
+	client := testEntClient(t)
+	repo := NewUsageBillingRepository(client, integrationDB).(service.AtomicUsageBillingRepository)
+	u := mustCreateUser(t, client, &service.User{Email: uuid.NewString() + "@example.com", PasswordHash: "hash", Balance: 1})
+	g := mustCreateGroup(t, client, &service.Group{Name: uuid.NewString(), Platform: service.PlatformMultimodal, SubscriptionType: service.SubscriptionTypeStandard})
+	a := mustCreateAccount(t, client, &service.Account{Name: uuid.NewString(), Platform: service.PlatformMultimodal, Type: service.AccountTypeAPIKey})
+	k := mustCreateApiKey(t, client, &service.APIKey{UserID: u.ID, GroupID: &g.ID, Key: "sk-" + uuid.NewString(), Name: "text", Quota: 40})
+	quotas := NewUserPlatformQuotaRepository(client)
+	mustSeedQuotaRow(t, ctx, quotas, u.ID, service.PlatformMultimodal)
+	cmd, row := multimodalTextBill(u.ID, k.ID, a.ID, g.ID)
+	for _, first := range []bool{true, false} {
+		attempt, usage := *cmd, *row
+		result, err := repo.ApplyWithUsageLog(ctx, &attempt, &usage)
+		require.NoError(t, err)
+		require.Equal(t, first, result.Applied)
+	}
+	stats, err := NewUsageLogRepository(client, integrationDB).GetAccountWindowStats(ctx, a.ID, time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+	require.EqualValues(t, 1, stats.Requests)
+	require.EqualValues(t, 137967, stats.Tokens)
+	require.Zero(t, stats.Cost)
+	require.InDelta(t, row.ActualCost, stats.UserCost, 1e-8)
+
+	// Fail the usage insert after the debit; retry must still be able to claim the receipt.
+	broken, badRow := multimodalTextBill(u.ID, k.ID, -999999999, g.ID)
+	_, err = repo.ApplyWithUsageLog(ctx, broken, badRow)
+	require.Error(t, err)
+	var receipts int
+	require.NoError(t, integrationDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM usage_billing_dedup WHERE request_id=$1", broken.RequestID).Scan(&receipts))
+	require.Zero(t, receipts)
+
+	free, freeRow := multimodalTextBill(u.ID, k.ID, a.ID, g.ID)
+	free.BalanceCost, free.PlatformQuotaCost, free.APIKeyQuotaCost = 0, 0, 0
+	freeRow.RateMultiplier, freeRow.ActualCost = 0, 0
+	result, err := repo.ApplyWithUsageLog(ctx, free, freeRow)
+	require.NoError(t, err)
+	require.True(t, result.Applied)
+	require.NotZero(t, freeRow.ID)
+
+	sg := mustCreateGroup(t, client, &service.Group{Name: uuid.NewString(), Platform: service.PlatformMultimodal, SubscriptionType: service.SubscriptionTypeSubscription})
+	sub := mustCreateSubscription(t, client, &service.UserSubscription{UserID: u.ID, GroupID: sg.ID})
+	sk := mustCreateApiKey(t, client, &service.APIKey{UserID: u.ID, GroupID: &sg.ID, Key: "sk-" + uuid.NewString(), Name: "sub"})
+	sc, sr := multimodalTextBill(u.ID, sk.ID, a.ID, sg.ID)
+	sc.SubscriptionID, sr.SubscriptionID = &sub.ID, &sub.ID
+	sc.BillingType, sr.BillingType = service.BillingTypeSubscription, service.BillingTypeSubscription
+	sc.SubscriptionCost, sc.BalanceCost, sc.PlatformQuotaCost, sc.APIKeyQuotaCost = sr.ActualCost, 0, 0, 0
+	sr.WebToolDelegation = &service.WebToolDelegation{Operation: "main", ParentID: uuid.NewString(), Round: 1}
+	sc.RequestID = "web_turn:" + sr.WebToolDelegation.ParentID + ":1"
+	sr.RequestID = sc.RequestID
+	result, err = repo.ApplyWithUsageLog(ctx, sc, sr)
+	require.NoError(t, err)
+	require.True(t, result.Applied)
+	const debit = 0.00708606
+	var subUsage float64
+	require.NoError(t, integrationDB.QueryRowContext(ctx, "SELECT daily_usage_usd FROM user_subscriptions WHERE id=$1", sub.ID).Scan(&subUsage))
+	require.Equal(t, debit, subUsage)
+	var balance, used float64
+	require.NoError(t, integrationDB.QueryRowContext(ctx, "SELECT balance FROM users WHERE id=$1", u.ID).Scan(&balance))
+	require.NoError(t, integrationDB.QueryRowContext(ctx, "SELECT quota_used FROM api_keys WHERE id=$1", k.ID).Scan(&used))
+	require.InDelta(t, 1-debit, balance, 1e-10)
+	require.Equal(t, debit, used)
+	platform, err := quotas.GetByUserPlatform(ctx, u.ID, service.PlatformMultimodal)
+	require.NoError(t, err)
+	require.Equal(t, debit, platform.DailyUsageUSD)
+}
+
 func TestMultimodalPostpaid(t *testing.T) {
 	for _, kind := range []string{service.SubscriptionTypeStandard, service.SubscriptionTypeSubscription, service.SubscriptionTypeTotalQuota} {
 		t.Run(kind, func(t *testing.T) {

@@ -86,7 +86,8 @@ func (h *OpenAIGatewayHandler) submitFrozenOpenAIUsageRecord(parent context.Cont
 		return
 	}
 	options = options.snapshot()
-	if record.Result != nil && record.Result.GrokSafetyRejection != nil {
+	if record.Account != nil && record.Account.Platform == service.PlatformMultimodal ||
+		record.Result != nil && record.Result.GrokSafetyRejection != nil {
 		options.mandatory = true
 	}
 	task := func(ctx context.Context) {

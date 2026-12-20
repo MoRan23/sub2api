@@ -145,6 +145,21 @@ describe('AccountUsageCell', () => {
     wrapper.unmount()
   })
 
+  it('shows local daily usage for a multimodal key without querying upstream quotas', async () => {
+    const wrapper = mount(AccountUsageCell, {
+      props: {
+        account: makeAccount({ platform: 'multimodal', type: 'apikey' }),
+        todayStats: { requests: 12, tokens: 137967, cost: 0, user_cost: 1.23 }
+      }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('12 req')
+    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A $0.00')
+    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('U $1.23')
+    expect(getUsage).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('shows Antigravity local usage and separate account/user costs when the upstream query fails', async () => {
     getUsage.mockRejectedValue(new Error('upstream quota unavailable'))
     const wrapper = mount(AccountUsageCell, {
