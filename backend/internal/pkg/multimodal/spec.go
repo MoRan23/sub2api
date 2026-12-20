@@ -62,6 +62,39 @@ func defaultValue(schema []byte, prop string) string {
 	return ""
 }
 
+// TestSpec selects a single small generation. Catalog enums are not sorted
+// and can put an automatic duration (-1) ahead of fixed durations.
+func (m Model) TestSpec(op string) Spec {
+	schema := m.Schemas[op]
+	prop := "size"
+	if m.Kind == Video {
+		prop = "resolution"
+	}
+	spec := Spec{Count: 1, Resolution: defaultValue(schema, prop)}
+	for _, v := range gjson.GetBytes(schema, "properties."+prop+".enum").Array() {
+		rank := resolutionRank(v.String())
+		if rank > 0 && (resolutionRank(spec.Resolution) == 0 || rank < resolutionRank(spec.Resolution)) {
+			spec.Resolution = v.String()
+		}
+	}
+	if m.Kind == Video {
+		duration := gjson.GetBytes(schema, "properties.duration")
+		minimum := duration.Get("minimum").Float()
+		for _, v := range duration.Get("enum").Array() {
+			if v.Float() > 0 && v.Float() >= minimum && (spec.Seconds == 0 || v.Float() < spec.Seconds) {
+				spec.Seconds = v.Float()
+			}
+		}
+		if spec.Seconds == 0 && !duration.Get("enum").Exists() {
+			spec.Seconds = minimum
+		}
+		if spec.Seconds <= 0 {
+			spec.Seconds = duration.Get("default").Float()
+		}
+	}
+	return spec
+}
+
 // Prepare translates the public aliases once and pins every default that
 // affects the selected tariff. Provider defaults can change after a refresh.
 func (m Model) Prepare(op string, raw []byte) ([]byte, Spec, error) {

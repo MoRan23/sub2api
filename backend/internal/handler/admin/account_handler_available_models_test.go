@@ -81,6 +81,16 @@ func setupSyncUpstreamModelsRouter(adminSvc service.AdminService, upstream servi
 	return router
 }
 
+func TestAccountHandlerTestRejectsPartiallyBoundModelRequest(t *testing.T) {
+	router := gin.New()
+	handler := &AccountHandler{}
+	router.POST("/accounts/:id/test", handler.Test)
+	body := strings.NewReader(`{"mode":"model","model_id":"happywan","prompt":123}`)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/accounts/42/test", body))
+	require.Equal(t, http.StatusBadRequest, w.Code)
+}
+
 func TestAccountHandlerGetAvailableModels_GrokUsesXAIModels(t *testing.T) {
 	svc := &availableModelsAdminService{
 		stubAdminService: newStubAdminService(),

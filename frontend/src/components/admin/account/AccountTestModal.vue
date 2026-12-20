@@ -1,7 +1,7 @@
 <template>
   <BaseDialog
     :show="show"
-    :title="t('admin.accounts.testAccountConnection')"
+    :title="isMultimodalAccount ? t('multimodal.testTitle') : t('admin.accounts.testAccountConnection')"
     width="normal"
     @close="handleClose"
   >
@@ -57,9 +57,24 @@
         </p>
       </div>
 
-      <p v-if="isMultimodalAccount" class="text-sm text-gray-500 dark:text-gray-400">
-        {{ t('multimodal.testHint') }}
-      </p>
+      <div v-if="isMultimodalAccount" class="space-y-2">
+        <div class="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-900">
+          <button
+            v-for="mode in multimodalModes"
+            :key="mode"
+            type="button"
+            :aria-pressed="multimodalMode === mode"
+            :disabled="status === 'connecting'"
+            class="flex-1 rounded-md px-3 py-1.5 text-sm text-gray-500 aria-pressed:bg-white aria-pressed:text-primary-600 dark:text-gray-400 dark:aria-pressed:bg-dark-700 dark:aria-pressed:text-primary-400"
+            @click="multimodalMode = mode"
+          >
+            {{ mode === 'model' ? t('multimodal.modelTest') : t('multimodal.catalogTest') }}
+          </button>
+        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          {{ isCatalogTest ? t('multimodal.testHint') : t('multimodal.modelTestHint') }}
+        </p>
+      </div>
       <div v-if="showModelSelect" class="space-y-1.5">
         <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.selectTestModel') }}
@@ -72,6 +87,14 @@
           label-key="display_name"
           :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
         />
+        <p v-if="isModelTest && !loadingModels && !availableModels.length" class="text-sm text-amber-600 dark:text-amber-400">
+          {{ modelsLoadFailed ? t('multimodal.loadTestModelsFailed') : t('multimodal.noTestModels') }}
+        </p>
+      </div>
+
+      <div v-if="isModelTest && protocolOptions.length" class="space-y-1.5">
+        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('multimodal.testProtocol') }}</label>
+        <Select v-model="testProtocol" :options="protocolOptions" :disabled="status === 'connecting' || protocolOptions.length === 1" />
       </div>
 
       <div v-if="isOpenAIAccount" class="space-y-1.5">
@@ -187,7 +210,7 @@
           </div>
           <div v-else-if="status === 'connecting'" class="flex items-center gap-2 text-yellow-400">
             <Icon name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
-            <span>{{ t('admin.accounts.connectingToApi') }}</span>
+            <span>{{ runningMessage }}</span>
           </div>
 
           <!-- Output Lines -->
@@ -206,7 +229,7 @@
             class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-green-400"
           >
             <Icon name="check" size="sm" :stroke-width="2" />
-            <span>{{ t('admin.accounts.testCompleted') }}</span>
+            <span>{{ isCatalogTest ? t('multimodal.syncComplete') : t('admin.accounts.testCompleted') }}</span>
           </div>
           <div
             v-else-if="status === 'error'"
@@ -308,7 +331,7 @@
       </Teleport>
 
       <!-- Test Info -->
-      <div class="flex items-center justify-between px-1 text-xs text-gray-500 dark:text-gray-400">
+      <div v-if="!isMultimodalAccount" class="flex items-center justify-between px-1 text-xs text-gray-500 dark:text-gray-400">
         <div class="flex items-center gap-3">
           <span class="flex items-center gap-1">
             <Icon name="grid" size="sm" :stroke-width="2" />
@@ -433,6 +456,31 @@ const imageFileInput = ref<HTMLInputElement | null>(null)
 const audioFileInput = ref<HTMLInputElement | null>(null)
 const isOpenAIAccount = computed(() => props.account?.platform === 'openai')
 const isMultimodalAccount = computed(() => props.account?.platform === 'multimodal')
+const multimodalModes = ['model', 'catalog'] as const
+const multimodalMode = ref<typeof multimodalModes[number]>('model')
+const isCatalogTest = computed(() => isMultimodalAccount.value && multimodalMode.value === 'catalog')
+const isModelTest = computed(() => isMultimodalAccount.value && multimodalMode.value === 'model')
+const waitingForMedia = ref(false)
+const runningMessage = computed(() => {
+  if (isCatalogTest.value) return t('multimodal.syncing')
+  if (waitingForMedia.value) return t('multimodal.generating')
+  return t('admin.accounts.connectingToApi')
+})
+const modelsLoadFailed = ref(false)
+const selectedTestModel = computed(() => availableModels.value.find(model => model.id === selectedModelId.value))
+const testProtocol = ref('')
+const protocolLabels: Record<string, string> = {
+  responses: 'Responses · /v1/responses',
+  chat_completions: 'Chat Completions · /v1/chat/completions',
+  anthropic: 'Messages · /v1/messages'
+}
+const protocolOptions = computed(() => (selectedTestModel.value?.protocols ?? [])
+  .map(value => ({ value, label: protocolLabels[value] ?? value })))
+const defaultTestPrompt = computed(() => {
+  if (selectedTestModel.value?.type === 'video') return t('admin.accounts.videoPromptDefault')
+  if (selectedTestModel.value?.type === 'image') return t('admin.accounts.imagePromptDefault')
+  return 'hi'
+})
 const isGrokAccount = computed(() => props.account?.platform === 'grok')
 const openAITestModeOptions = computed(() => [
   { value: 'default', label: t('admin.accounts.openai.testModeDefault') },
@@ -488,12 +536,18 @@ const supportsImageTest = computed(
 
 // Model select only when the mode needs a model.
 const showModelSelect = computed(() => {
-  if (isMultimodalAccount.value) return false
+  if (isCatalogTest.value) return false
   if (!isGrokAccount.value) return true
   return grokTestMode.value === 'text' || grokTestMode.value === 'image' || grokTestMode.value === 'video'
 })
 
 const modelOptionsForMode = computed(() => {
+  if (isModelTest.value) {
+    return availableModels.value.map(model => ({
+      ...model,
+      display_name: `${t(`multimodal.kind.${model.type}`)} · ${model.display_name}`
+    }))
+  }
   if (!isGrokAccount.value) return availableModels.value
   if (grokTestMode.value === 'image') {
     return availableModels.value.filter((m) => isGrokImageModel(m.id))
@@ -508,6 +562,7 @@ const modelOptionsForMode = computed(() => {
 })
 
 const supportsPromptInput = computed(() => {
+  if (isMultimodalAccount.value) return isModelTest.value && !!selectedTestModel.value
   if (!isGrokAccount.value) {
     return supportsImageTest.value
   }
@@ -608,6 +663,7 @@ const clearMediaUploads = () => {
 }
 
 const promptInputLabel = computed(() => {
+  if (isModelTest.value) return t('multimodal.testPrompt')
   if (supportsGrokVideoTest.value || grokTestMode.value === 'video') {
     return t('admin.accounts.videoPromptLabel')
   }
@@ -624,6 +680,7 @@ const promptInputLabel = computed(() => {
 })
 
 const promptInputPlaceholder = computed(() => {
+  if (isModelTest.value) return defaultTestPrompt.value
   if (grokTestMode.value === 'video') {
     return t('admin.accounts.videoPromptPlaceholder')
   }
@@ -686,7 +743,8 @@ const testModeSummary = computed(() => {
 
 const canStartTest = computed(() => {
   if (status.value === 'connecting') return false
-  if (isMultimodalAccount.value) return true
+  if (isCatalogTest.value) return true
+  if (isModelTest.value) return !loadingModels.value && !!selectedTestModel.value
   if (isGrokAccount.value) {
     if (
       grokTestMode.value === 'search' ||
@@ -769,20 +827,21 @@ const loadAvailableModels = async () => {
   modelsController?.abort()
   const account = props.account
   if (!account) return
-  if (isMultimodalAccount.value) {
-    loadingModels.value = false
-    availableModels.value = []
-    selectedModelId.value = ''
-    return
-  }
   const controller = new AbortController()
   modelsController = controller
 
   loadingModels.value = true
+  modelsLoadFailed.value = false
+  availableModels.value = []
   selectedModelId.value = '' // Reset selection before loading
   try {
     const models = await adminAPI.accounts.getAvailableModels(account.id, usesOSIdentity.value ? selectedOS.value : undefined, { signal: controller.signal })
     if (controller.signal.aborted || version !== modelsLoadVersion) return
+    if (account.platform === 'multimodal') {
+      availableModels.value = models.filter(model => ['text', 'image', 'video'].includes(model.type))
+      selectedModelId.value = availableModels.value.find(model => model.type === 'text')?.id ?? availableModels.value[0]?.id ?? ''
+      return
+    }
     availableModels.value = account.platform === 'gemini' || account.platform === 'antigravity'
       ? sortTestModels(models)
       : models
@@ -799,6 +858,7 @@ const loadAvailableModels = async () => {
   } catch (error) {
     if (controller.signal.aborted || version !== modelsLoadVersion) return
     console.error('Failed to load available models:', error)
+    modelsLoadFailed.value = true
     // Fallback to empty list
     availableModels.value = []
     selectedModelId.value = ''
@@ -810,6 +870,7 @@ const loadAvailableModels = async () => {
 
 const resetState = () => {
   status.value = 'idle'
+  waitingForMedia.value = false
   outputLines.value = []
   streamingContent.value = ''
   errorMessage.value = ''
@@ -818,6 +879,22 @@ const resetState = () => {
   generatedVideos.value = []
   previewImageUrl.value = ''
 }
+
+watch(multimodalMode, () => {
+  if (!isMultimodalAccount.value) return
+  resetState()
+})
+
+watch(selectedModelId, () => {
+  if (!isMultimodalAccount.value) return
+  testProtocol.value = protocolOptions.value[0]?.value ?? ''
+  testPrompt.value = ''
+  if (isModelTest.value) resetState()
+})
+
+watch(testProtocol, () => {
+  if (isModelTest.value) resetState()
+})
 
 const handleClose = () => {
   abortStream()
@@ -876,19 +953,26 @@ const startTest = async () => {
 
   abortStream()
 
-  abortController = new AbortController()
+  const controller = new AbortController()
+  abortController = controller
 
   try {
     const requestBody: {
       model_id: string
       prompt: string
       mode?: string
+      protocol?: string
       os?: OpenAIOAuthOS
       image_data_url?: string
       audio_data_url?: string
     } = {
       model_id: showModelSelect.value ? selectedModelId.value : '',
       prompt: supportsPromptInput.value ? testPrompt.value.trim() : ''
+    }
+    if (isModelTest.value) {
+      requestBody.mode = 'model'
+      requestBody.prompt ||= defaultTestPrompt.value
+      if (testProtocol.value) requestBody.protocol = testProtocol.value
     }
     if (isOpenAIAccount.value) {
       requestBody.mode = testMode.value
@@ -926,7 +1010,7 @@ const startTest = async () => {
         [ADMIN_UI_REQUEST_HEADER]: '1'
       },
       body: JSON.stringify(requestBody),
-      signal: abortController.signal
+      signal: controller.signal
     })
 
     if (!response.ok) {
@@ -943,6 +1027,7 @@ const startTest = async () => {
 
     while (true) {
       const { done, value } = await reader.read()
+      if (controller.signal.aborted) return
       if (done) break
 
       buffer += decoder.decode(value, { stream: true })
@@ -963,7 +1048,11 @@ const startTest = async () => {
         }
       }
     }
+    if (isModelTest.value && status.value === 'connecting') {
+      throw new Error(t('multimodal.missingResult'))
+    }
   } catch (error: unknown) {
+    if (controller.signal.aborted) return
     if (error instanceof DOMException && error.name === 'AbortError') {
       status.value = 'idle'
       return
@@ -977,6 +1066,7 @@ const startTest = async () => {
 
 const handleEvent = (event: {
   type: string
+  code?: string
   text?: string
   model?: string
   success?: boolean
@@ -985,10 +1075,17 @@ const handleEvent = (event: {
   audio_url?: string
   video_url?: string
   mime_type?: string
-  data?: unknown
+  data?: Record<string, unknown>
 }) => {
   switch (event.type) {
     case 'test_start':
+      if (isCatalogTest.value) break
+      if (isModelTest.value) {
+        if (event.model !== selectedModelId.value) break
+        addLine(t('admin.accounts.usingModel', { model: event.model }), 'text-cyan-400')
+        if (event.code) addLine(protocolLabels[event.code] ?? event.code, 'text-gray-400')
+        break
+      }
       addLine(t('admin.accounts.connectedToApi'), 'text-green-400')
       if (event.model) {
         addLine(t('admin.accounts.usingModel', { model: event.model }), 'text-cyan-400')
@@ -1018,6 +1115,17 @@ const handleEvent = (event: {
       break
 
     case 'content':
+      if (
+        isCatalogTest.value &&
+        typeof event.data?.catalog_total === 'number' &&
+        typeof event.data.account_allowed === 'number'
+      ) {
+        addLine(t('multimodal.catalogCounts', {
+          total: event.data.catalog_total,
+          allowed: event.data.account_allowed
+        }), 'text-cyan-400')
+        break
+      }
       if (event.text) {
         streamingContent.value += event.text
         scrollToBottom()
@@ -1055,6 +1163,12 @@ const handleEvent = (event: {
       break
 
     case 'status':
+      if (isModelTest.value && event.code === 'generating') {
+        waitingForMedia.value = true
+      }
+      if (isModelTest.value && event.code === 'preview_too_large') {
+        addLine(t('multimodal.previewTooLarge'), 'text-cyan-300')
+      }
       if (event.text) {
         addLine(event.text, 'text-cyan-300')
       }
@@ -1065,6 +1179,12 @@ const handleEvent = (event: {
       break
 
     case 'test_complete':
+      if (isModelTest.value && event.success && (event.code !== 'model' || event.model !== selectedModelId.value)) {
+        status.value = 'error'
+        streamingContent.value = ''
+        errorMessage.value = t('multimodal.missingResult')
+        break
+      }
       // Move streaming content to output lines
       if (streamingContent.value) {
         addLine(streamingContent.value, 'text-green-300')
@@ -1072,6 +1192,7 @@ const handleEvent = (event: {
       }
       if (event.success) {
         status.value = 'success'
+        if (isCatalogTest.value) void loadAvailableModels()
       } else {
         status.value = 'error'
         errorMessage.value = event.error || t('admin.accounts.testFailed')
@@ -1101,6 +1222,7 @@ watch(
       selectedOS.value = defaultOpenAIOS(props.account)
       testPrompt.value = ''
       testMode.value = 'default'
+      multimodalMode.value = 'model'
       grokTestMode.value = 'text'
       resetState()
       await loadAvailableModels()

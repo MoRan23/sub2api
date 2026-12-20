@@ -187,6 +187,10 @@ func TestMultimodalChannelCatalogAndBilling(t *testing.T) {
 	require.NoError(t, validatePricingEntries(channel.ModelPricing))
 	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{a}}, channelService: NewChannelService(repo, nil, nil, nil, nil)}
 	gateway.httpUpstream = mmTransport{send: func(req *http.Request, _ int64) (int, string) {
+		if req.Method != http.MethodGet {
+			t.Errorf("unexpected catalog request: %s %s", req.Method, req.URL.Path)
+			return http.StatusMethodNotAllowed, ""
+		}
 		switch req.URL.String() {
 		case textPublicPrices:
 			if offline {
@@ -213,6 +217,20 @@ func TestMultimodalChannelCatalogAndBilling(t *testing.T) {
 	require.Len(t, store.states[1].Catalog.Models, 5)
 	require.Len(t, state.Catalog.Models, 2)
 	require.Contains(t, state.Catalog.Models, "alpha")
+	gateway.Multimodal = svc
+	probe := &AccountTestService{accountRepo: gateway.accountRepo, openAIGatewayService: gateway}
+	t.Run("connection test reports catalog and allowed targets", func(t *testing.T) {
+		c, recorder := newTestContext()
+		require.NoError(t, probe.TestAccountConnection(c, a.ID, "", "", AccountTestModeDefault))
+		body := recorder.Body.String()
+		require.NotContains(t, body, `"model":"multimodal"`)
+		require.Contains(t, body, `"catalog_total":5`)
+		require.Contains(t, body, `"account_allowed":2`)
+		require.Contains(t, body, `"type":"test_complete"`)
+		summary, message := parseTestSSEOutput(body)
+		require.Empty(t, message)
+		require.Equal(t, "Catalog: 5 models, 2 allowed by account", summary)
+	})
 	for scope, id := range map[string]int64{"group": 118, "channel": 4} {
 		view, err := svc.Pricing(ctx, scope, id)
 		require.NoError(t, err)
@@ -290,6 +308,14 @@ func TestMultimodalChannelCatalogAndBilling(t *testing.T) {
 	state, err = svc.Sync(ctx, a.ID)
 	require.NoError(t, err)
 	require.Equal(t, "text_pricing", state.LastError)
+	t.Run("failed sync does not report stale counts as a success", func(t *testing.T) {
+		c, recorder := newTestContext()
+		require.Error(t, probe.TestAccountConnection(c, a.ID, "", "", AccountTestModeDefault))
+		summary, message := parseTestSSEOutput(recorder.Body.String())
+		require.Empty(t, summary)
+		require.Contains(t, message, "text_pricing")
+		require.NotContains(t, recorder.Body.String(), `"catalog_total"`)
+	})
 	view, err := svc.Pricing(ctx, "group", 118)
 	require.NoError(t, err)
 	require.Equal(t, []MediaSyncIssue{{AccountID: 1, Codes: []string{"text_pricing"}}}, view.Issues)

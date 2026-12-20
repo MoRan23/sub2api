@@ -69,6 +69,7 @@ type TestEvent struct {
 // AccountTestOptions carries optional media for admin connectivity tests.
 // ImageDataURL / AudioDataURL are full data URLs (data:<mime>;base64,...).
 type AccountTestOptions struct {
+	Protocol     string
 	OSFamily     string
 	ImageDataURL string
 	AudioDataURL string
@@ -704,18 +705,31 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	// Route to platform-specific test method
 	if account.Platform == PlatformMultimodal {
 		c.Header("Content-Type", "text/event-stream")
-		s.sendEvent(c, TestEvent{Type: "test_start", Model: PlatformMultimodal})
+		c.Header("Cache-Control", "no-cache")
+		c.Header("X-Accel-Buffering", "no")
 		if s.openAIGatewayService == nil || s.openAIGatewayService.Multimodal == nil {
 			return s.sendErrorAndEnd(c, "Catalog service unavailable")
 		}
+		// Scheduled connectivity checks can carry a model ID. Only an explicit
+		// manual model test may submit a billable generation.
+		if mode == "model" {
+			return s.testMultimodalModel(c, account, modelID, prompt, testOpts.Protocol)
+		}
+		s.sendEvent(c, TestEvent{Type: "test_start"})
 		state, err := s.openAIGatewayService.Multimodal.syncAccount(ctx, account)
 		if err != nil {
 			return s.sendErrorAndEnd(c, "Could not synchronize model catalog")
 		}
-		s.sendEvent(c, TestEvent{Type: "content", Text: fmt.Sprintf("Catalog: %d models", len(state.Catalog.Models))})
 		if state.LastError != "" {
 			return s.sendErrorAndEnd(c, "Catalog sync failed: "+state.LastError)
 		}
+		total := len(state.Catalog.Models)
+		allowed := len((mediaAccount{account: account, catalog: state.Catalog}).allowedTargets())
+		s.sendEvent(c, TestEvent{
+			Type: "content",
+			Text: fmt.Sprintf("Catalog: %d models, %d allowed by account", total, allowed),
+			Data: map[string]int{"catalog_total": total, "account_allowed": allowed},
+		})
 		s.sendEvent(c, TestEvent{Type: "test_complete", Success: true})
 		return nil
 	}

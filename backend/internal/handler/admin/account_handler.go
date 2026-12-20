@@ -1435,10 +1435,11 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 
 // TestAccountRequest represents the request body for testing an account
 type TestAccountRequest struct {
-	OS      string `json:"os"`
-	ModelID string `json:"model_id"`
-	Prompt  string `json:"prompt"`
-	Mode    string `json:"mode"`
+	Protocol string `json:"protocol"`
+	OS       string `json:"os"`
+	ModelID  string `json:"model_id"`
+	Prompt   string `json:"prompt"`
+	Mode     string `json:"mode"`
 	// Optional media for Grok (and future) real generation tests.
 	// ImageDataURL / AudioDataURL are data:<mime>;base64,... payloads.
 	ImageDataURL string `json:"image_data_url"`
@@ -1469,10 +1470,14 @@ func (h *AccountHandler) Test(c *gin.Context) {
 	}
 
 	var req TestAccountRequest
-	// Allow empty body, model_id is optional
-	_ = c.ShouldBindJSON(&req)
+	// Never submit a paid test from a partially decoded request.
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		response.BadRequest(c, "Invalid account test request")
+		return
+	}
 
 	opts := service.AccountTestOptions{
+		Protocol:     req.Protocol,
 		OSFamily:     req.OS,
 		ImageDataURL: req.ImageDataURL,
 		AudioDataURL: req.AudioDataURL,
@@ -3065,6 +3070,19 @@ func (h *AccountHandler) GetAvailableModels(c *gin.Context) {
 }
 
 func (h *AccountHandler) respondAvailableModels(c *gin.Context, account *service.Account) {
+	if account.Platform == service.PlatformMultimodal {
+		if h.accountTestService == nil {
+			response.Error(c, http.StatusServiceUnavailable, "Catalog service unavailable")
+			return
+		}
+		models, err := h.accountTestService.FetchMultimodalTestModels(c.Request.Context(), account)
+		if err != nil {
+			response.Error(c, http.StatusServiceUnavailable, "Cannot load test models; synchronize the account catalog")
+			return
+		}
+		response.Success(c, models)
+		return
+	}
 	// Handle OpenAI accounts
 	if account.IsOpenAI() {
 		// Prefer the shared, account-keyed upstream catalog. If discovery fails,

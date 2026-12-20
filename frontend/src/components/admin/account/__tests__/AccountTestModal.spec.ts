@@ -23,7 +23,10 @@ vi.mock('@/composables/useClipboard', () => ({
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  const { multimodalZh } = await import('@/i18n/locales/multimodal')
   const messages: Record<string, string> = {
+    'multimodal.catalogCounts': multimodalZh.catalogCounts,
+    'multimodal.syncComplete': multimodalZh.syncComplete,
     'admin.accounts.imagePromptDefault': 'Generate a cute orange cat astronaut sticker on a clean pastel background.',
     'admin.accounts.testResponseInfo.model': '上游返回模型：{model}',
     'admin.accounts.testResponseInfo.notReturned': '未返回',
@@ -81,7 +84,15 @@ function mountModal(account: Record<string, unknown> = {
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
-        Select: { template: '<div class="select-stub"></div>' },
+        Select: {
+          props: ['modelValue', 'options', 'valueKey', 'labelKey'],
+          emits: ['update:modelValue'],
+          template: `<select class="select-stub" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+            <option v-for="option in options" :key="option[valueKey || 'value']" :value="option[valueKey || 'value']">
+              {{ option[labelKey || 'label'] }}
+            </option>
+          </select>`
+        },
         TextArea: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
@@ -138,6 +149,126 @@ describe('AccountTestModal', () => {
     resolve([{ id: 'stale-model', display_name: 'Stale' }])
     await flushPromises()
     expect((wrapper.vm as any).availableModels.some((model: { id: string }) => model.id === 'stale-model')).toBe(false)
+    wrapper.unmount()
+  })
+
+  const account = { id: 42, name: 'OD', platform: 'multimodal', type: 'apikey', status: 'active' }
+  const models = [
+    { id: 'draw', type: 'image', display_name: 'draw · 1K' },
+    { id: 'chat', type: 'text', display_name: 'chat', protocols: ['responses', 'chat_completions'] },
+    { id: 'movie', type: 'video', display_name: 'movie · 480p · 2s' }
+  ]
+
+  it('多模态默认测试文本，按所选协议和提示词发送请求，切换模型时清空结果', async () => {
+    getAvailableModels.mockResolvedValueOnce(models)
+    vi.mocked(global.fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"test_start","model":"chat","code":"chat_completions"}\n',
+      'data: {"type":"content","text":"hello there"}\n',
+      'data: {"type":"test_complete","model":"chat","code":"model","success":true}\n'
+    ]))
+    const wrapper = mountModal(account, true)
+    await flushPromises()
+    expect(global.fetch).not.toHaveBeenCalled()
+    const [model, protocol] = wrapper.findAll('select')
+    expect(model.element.value).toBe('chat')
+    await protocol.setValue('chat_completions')
+    await wrapper.get('textarea').setValue('测试 123')
+    await wrapper.findAll('button').find(b => b.text() === 'admin.accounts.startTest')!.trigger('click')
+    await flushPromises()
+    expect(JSON.parse(vi.mocked(global.fetch).mock.calls[0]![1]!.body as string)).toEqual({
+      model_id: 'chat', mode: 'model', protocol: 'chat_completions', prompt: '测试 123'
+    })
+    expect(wrapper.text()).toContain('hello there')
+    expect(wrapper.text()).toContain('admin.accounts.testCompleted')
+    await model.setValue('movie')
+    expect(wrapper.findAll('select')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('hello there')
+    expect(wrapper.get('textarea').element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['draw', 'image', 'img', 'image/png'],
+    ['movie', 'video', 'video', 'video/mp4']
+  ])('多模态 %s 生成后预览对应媒体', async (id, type, tag, mime) => {
+    getAvailableModels.mockResolvedValueOnce(models)
+    const url = `data:${mime};base64,QUJD`
+    vi.mocked(global.fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"status","code":"generating"}\n',
+      'data: ' + JSON.stringify({ type, [type + '_url']: url }) + '\n',
+      'data: ' + JSON.stringify({ type: 'test_complete', success: true, code: 'model', model: id }) + '\n'
+    ]))
+    const wrapper = mountModal(account, true)
+    await flushPromises()
+    await wrapper.get('select').setValue(id)
+    await wrapper.get('textarea').setValue('a small cat')
+    await wrapper.findAll('button').find(b => b.text() === 'admin.accounts.startTest')!.trigger('click')
+    await flushPromises()
+    expect(JSON.parse(vi.mocked(global.fetch).mock.calls[0]![1]!.body as string)).toEqual({
+      model_id: id, mode: 'model', prompt: 'a small cat'
+    })
+    expect(wrapper.get(tag).attributes('src')).toBe(url)
+    expect(wrapper.text()).toContain('admin.accounts.testCompleted')
+    wrapper.unmount()
+  })
+
+  it('生成任务已提交但连接提前结束时不能将模型标为通过', async () => {
+    getAvailableModels.mockResolvedValueOnce(models)
+    vi.mocked(global.fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"status","code":"generating"}\n'
+    ]))
+    const wrapper = mountModal(account, true)
+    await flushPromises()
+    await wrapper.get('select').setValue('movie')
+    await wrapper.findAll('button').find(b => b.text() === 'admin.accounts.startTest')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('multimodal.missingResult')
+    expect(wrapper.text()).not.toContain('admin.accounts.testCompleted')
+    wrapper.unmount()
+  })
+
+  it('服务端只完成目录同步时不能将模型标为通过', async () => {
+    getAvailableModels.mockResolvedValueOnce(models)
+    vi.mocked(global.fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"test_start","model":"multimodal"}\n',
+      'data: {"type":"content","text":"Catalog: 81 models"}\n',
+      'data: {"type":"test_complete","success":true}\n'
+    ]))
+    const wrapper = mountModal(account, true)
+    await flushPromises()
+    await wrapper.findAll('button').find(b => b.text() === 'admin.accounts.startTest')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('multimodal.missingResult')
+    expect(wrapper.text()).not.toContain('admin.accounts.testCompleted')
+    wrapper.unmount()
+  })
+
+  it('多模态目录同步不生成内容，完成后重新加载可测试模型', async () => {
+    getAvailableModels.mockResolvedValueOnce([]).mockResolvedValueOnce(models)
+    vi.mocked(global.fetch).mockResolvedValueOnce(createStreamResponse([
+      'data: {"type":"test_start","model":"multimodal"}\n',
+      'data: {"type":"content","text":"Catalog: 81 models","data":{"catalog_total":81,"account_allowed":41}}\n',
+      'data: {"type":"test_complete","success":true}\n'
+    ]))
+    const wrapper = mountModal(account, true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('multimodal.noTestModels')
+    await wrapper.findAll('button').find(button => button.text() === 'multimodal.catalogTest')!.trigger('click')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    await wrapper.findAll('button').find(button => button.text().includes('admin.accounts.startTest'))!.trigger('click')
+    await flushPromises()
+
+    expect(JSON.parse(vi.mocked(global.fetch).mock.calls[0]![1]!.body as string)).toEqual({ model_id: '', prompt: '' })
+    expect(wrapper.text()).toContain('目录共 81 个模型，账号允许 41 个。')
+    expect(wrapper.text()).toContain('模型和价格同步完成')
+    expect(wrapper.text()).not.toContain('Catalog: 81 models')
+    expect(wrapper.text()).not.toContain('admin.accounts.usingModel')
+    expect(wrapper.text()).not.toContain('admin.accounts.sendingTestMessage')
+    expect(wrapper.text()).not.toContain('admin.accounts.testModel')
+    expect(wrapper.text()).not.toContain('admin.accounts.testPrompt')
+    expect(getAvailableModels).toHaveBeenCalledTimes(2)
+    await wrapper.findAll('button').find(button => button.text() === 'multimodal.modelTest')!.trigger('click')
+    expect(wrapper.get('select').text()).toContain('movie · 480p · 2s')
     wrapper.unmount()
   })
 

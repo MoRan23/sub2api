@@ -93,19 +93,27 @@ func (s *MultimodalService) advance(ctx context.Context, a *Account, j *MediaTas
 	s.accept(timed, a, j, body)
 }
 
-func (s *MultimodalService) accept(ctx context.Context, a *Account, j *MediaTask, body []byte) {
-	v := mm.TaskEnvelope(body)
+func (j *MediaTask) bindRemoteID(v gjson.Result) bool {
 	id := v.Get("task_id").String()
 	if id == "" {
 		id = v.Get("id").String()
 	}
-	if (id != "" && (!mediaSegment.MatchString(id) || j.UpstreamID != "" && j.UpstreamID != id)) || id == "" && j.UpstreamID == "" {
+	if id == "" {
+		return j.UpstreamID != ""
+	}
+	if !mediaSegment.MatchString(id) || j.UpstreamID != "" && j.UpstreamID != id {
+		return false
+	}
+	j.UpstreamID = id
+	return true
+}
+
+func (s *MultimodalService) accept(ctx context.Context, a *Account, j *MediaTask, body []byte) {
+	v := mm.TaskEnvelope(body)
+	if !j.bindRemoteID(v) {
 		j.Status = "reconciling"
 		s.deferTask(ctx, j, time.Minute)
 		return
-	}
-	if id != "" {
-		j.UpstreamID = id
 	}
 	j.Payload = nil
 	switch v.Get("status").String() {

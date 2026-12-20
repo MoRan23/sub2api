@@ -1001,6 +1001,7 @@ export type ProxyProtocol = 'http' | 'https' | 'socks5' | 'socks5h' | 'ss'
 export interface ClaudeModel {
   id: string
   type: string
+  protocols?: string[]
   display_name: string
   created_at: string
 }
