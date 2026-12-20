@@ -360,6 +360,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	if p.AtomicUsageLog && p.Account.Platform == PlatformMultimodal && p.Account.mediaText != nil {
 		cmd.Platform = PlatformMultimodal
 		cmd.MediaType = mm.Text
+		cmd.MultimodalQuotaBase = p.accountQuotaBase
 	}
 	if p.RecordOnly {
 		cmd.Normalize()

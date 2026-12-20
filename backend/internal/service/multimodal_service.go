@@ -340,6 +340,7 @@ type mediaGroup struct {
 	versions       map[string]string
 	group, channel mm.PriceBook
 	cards          []ChannelModelPricing
+	statsChannel   *Channel
 	channelID      *int64
 	updated        time.Time
 	issues         []MediaSyncIssue
@@ -442,6 +443,7 @@ func (s *MultimodalService) group(ctx context.Context, scope string, id int64, l
 			if channel != nil {
 				g.channelID = &channel.ID
 				g.cards = channel.ModelPricing
+				g.statsChannel = channel
 			}
 		}
 	}

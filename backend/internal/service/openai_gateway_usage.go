@@ -759,9 +759,8 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	var accountQuotaBase *float64
 	if route := account.mediaText; route != nil {
-		reference := route.accountCost(tokens, apiKey.Group.inPeakPeriod(pricingAt))
-		accountQuotaBase = reference
-		usageLog.AccountStatsCost = reference
+		// 套餐权益只影响账号额度，统计价沿用上面的平台定价结果。
+		accountQuotaBase = route.accountCost(tokens, apiKey.Group.inPeakPeriod(pricingAt))
 		if len(route.offer.Version) <= 50 {
 			usageLog.BillingTier = &route.offer.Version
 		}

@@ -31,12 +31,19 @@ func TestMultimodalTextBilling(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, first, result.Applied)
 	}
-	stats, err := NewUsageLogRepository(client, integrationDB).GetAccountWindowStats(ctx, a.ID, time.Now().Add(-time.Hour))
+	logs := newUsageLogRepositoryWithSQL(client, integrationDB)
+	start := time.Now().Add(-time.Hour)
+	stats, err := logs.GetAccountWindowStats(ctx, a.ID, start)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, stats.Requests)
 	require.EqualValues(t, 137967, stats.Tokens)
-	require.Zero(t, stats.Cost)
+	require.InDelta(t, row.TotalCost/68*0.5, stats.Cost, 1e-8)
 	require.InDelta(t, row.ActualCost, stats.UserCost, 1e-8)
+	report, err := logs.GetAccountUsageStats(ctx, a.ID, start, time.Now().Add(time.Minute))
+	require.NoError(t, err)
+	require.InDelta(t, stats.Cost, report.Summary.TotalCost, 1e-8)
+	require.InDelta(t, stats.UserCost, report.Summary.TotalUserCost, 1e-8)
+	require.InDelta(t, row.TotalCost, report.Summary.TotalStandardCost, 1e-8)
 
 	// Fail the usage insert after the debit; retry must still be able to claim the receipt.
 	broken, badRow := multimodalTextBill(u.ID, k.ID, -999999999, g.ID)
@@ -199,7 +206,16 @@ func TestMultimodalPostpaid(t *testing.T) {
 			require.True(t, ok)
 			require.Zero(t, spent())
 
-			j, err = repo.CreateTask(ctx, job())
+			video := job()
+			video.Snapshot.Covered = true
+			video.Snapshot.AccountRate = .5
+			video.Snapshot.StatsUseSale = true
+			video.Snapshot.StatsCustom = &service.ChannelModelPricing{
+				BillingMode: service.BillingModeVideo,
+				Intervals:   []service.PricingInterval{{TierLabel: "1080p", PerRequestPrice: new(.25)}},
+			}
+			video.Snapshot.Reference = mm.Offer{Kind: mm.Video, Unit: mm.Second, Status: "ready", Prices: []mm.Price{{Key: "1080p", Rate: new(.01)}}}
+			j, err = repo.CreateTask(ctx, video)
 			require.NoError(t, err)
 			j.UpstreamID = "remote"
 			j.Status = "queued"
@@ -245,6 +261,10 @@ func TestMultimodalPostpaid(t *testing.T) {
 			}
 			require.Equal(t, 1, n)
 			require.Equal(t, 8.0, spent())
+			stats, err := NewUsageLogRepository(client, integrationDB).GetAccountWindowStats(ctx, a.ID, time.Now().Add(-time.Hour))
+			require.NoError(t, err)
+			require.Equal(t, 8*.25*.5, stats.Cost)
+			require.Equal(t, 8.0, stats.UserCost)
 			var quota float64
 			var tier string
 			require.NoError(t, integrationDB.QueryRow(`SELECT k.quota_used,l.media_detail->>'tier' FROM usage_logs l JOIN api_keys k ON k.id=l.api_key_id WHERE request_id=$1`, j.ID).Scan(&quota, &tier))

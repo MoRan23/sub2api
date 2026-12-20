@@ -33,10 +33,11 @@ func validateMultimodalTextBilling(cmd *service.UsageBillingCommand, log *servic
 		}
 	}
 	accountBase := log.TotalCost
-	if log.AccountStatsCost != nil {
-		accountBase = *log.AccountStatsCost
+	if cmd.MultimodalQuotaBase != nil {
+		accountBase = *cmd.MultimodalQuotaBase
 	}
 	if !mm.ValidPrice(log.TotalCost) || !mm.ValidPrice(log.ActualCost) || !mm.ValidPrice(log.RateMultiplier) ||
+		(log.AccountStatsCost != nil && !mm.ValidPrice(*log.AccountStatsCost)) ||
 		!mm.ValidPrice(accountBase) || log.AccountRateMultiplier == nil || !mm.ValidPrice(*log.AccountRateMultiplier) {
 		return errors.New("invalid multimodal text price")
 	}

@@ -500,11 +500,22 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, state.LastError, "pricing")
 	}
+	channel := &Channel{ID: 4, Status: StatusActive, ApplyPricingToAccountStats: true,
+		AccountStatsPricingRules: []AccountStatsPricingRule{{
+			AccountIDs: []int64{covered.ID}, Pricing: []ChannelModelPricing{{
+				Platform: PlatformMultimodal, Models: []string{"happy*"}, BillingMode: BillingModeVideo,
+				Intervals: []PricingInterval{{TierLabel: "720P", PerRequestPrice: new(.25)}},
+			}},
+		}},
+	}
+	gateway.channelService = newTestChannelServiceForStats(t, channel, group.ID, group.Platform)
 	req := MediaSubmitRequest{Key: &APIKey{ID: 1, GroupID: &group.ID, UserID: 3, Group: group}, ClientKey: "request1", Operation: "videos/tasks", Body: []byte(`{"model":"happywan","prompt":"test","resolution":"720p","seconds":"21"}`)}
 	candidates, err := svc.candidates(ctx, req)
 	require.NoError(t, err)
 	require.Len(t, candidates, 1)
 	require.Equal(t, paid.ID, candidates[0].account.ID)
+	require.Nil(t, candidates[0].snap.StatsCustom)
+	require.True(t, candidates[0].snap.StatsUseSale)
 	require.Equal(t, "stale", candidates[0].snap.Offer.Price("720p").Source)
 	req.Body = []byte(`{"model":"happywan","prompt":"test","resolution":"720p","seconds":"20"}`)
 	uploads := 0
@@ -544,10 +555,117 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.True(t, used)
 	require.NotNil(t, job.SettledAmount)
 	require.InDelta(t, 18*.082513*2, *job.SettledAmount, 1e-9)
+	cmd, log, _, err := job.BillingEvidence()
+	require.NoError(t, err)
+	require.Equal(t, 18*.25, *log.AccountStatsCost)
+	require.Zero(t, cmd.AccountQuotaCost)
+	require.Equal(t, *job.SettledAmount, cmd.BalanceCost)
 	resp, err := restart.Download(ctx, job, job.Result.Files[0].ID, "bytes=3-6")
 	require.NoError(t, err)
 	resp.Body.Close()
 	require.Equal(t, 206, resp.StatusCode)
+}
+
+func TestMultimodalImageAccountStats(t *testing.T) {
+	job := MediaTask{
+		Status: "succeeded",
+		Snapshot: MediaSnapshot{
+			Rate: .3, AccountRate: .5, Covered: true, AccountQuota: true,
+			Offer: mm.Offer{Kind: mm.Image, Unit: mm.PerImage},
+			Reference: mm.Offer{Kind: mm.Image, Unit: mm.PerImage, Status: "ready", Prices: []mm.Price{
+				{Key: "up to 100", Rate: new(.1)}, {Key: "above", Rate: new(.2)},
+			}},
+		},
+		Result: MediaResult{
+			Quote:    &mm.Quote{Amount: 10, Unit: mm.PerImage, Quantity: 2},
+			Measured: mm.Meter{Spec: mm.Spec{Count: 2}, ImagePixels: []int64{90, 110}},
+		},
+	}
+	check := func(stats, quota float64) {
+		t.Helper()
+		cmd, row, _, err := job.BillingEvidence()
+		require.NoError(t, err)
+		require.InDelta(t, stats, *row.AccountStatsCost, 1e-12)
+		require.Equal(t, .5, *row.AccountRateMultiplier)
+		require.Equal(t, quota, cmd.AccountQuotaCost)
+		require.Equal(t, 3.0, cmd.BalanceCost)
+	}
+	check(.3, 0)
+	job.Snapshot.Covered = false
+	check(.3, .15)
+	job.Result.Measured.Cost = new(.19)
+	job.Snapshot.StatsUseSale = true
+	check(10, .19)
+	job.Snapshot.StatsCustom = &ChannelModelPricing{
+		BillingMode: BillingModeImage, PerRequestPrice: new(.75),
+		Intervals: []PricingInterval{{TierLabel: "above", PerRequestPrice: new(.5)}},
+	}
+	check(1.25, .19)
+	job.Snapshot.StatsCustom = nil
+	job.Snapshot.StatsUseSale = false
+	check(.3, .19)
+}
+
+func TestMultimodalTextAccountStats(t *testing.T) {
+	const model = "deepseek-v4.1-flash-1214"
+	const sale = (79*20.4 + 137728*.408 + 160*81.6) / 1e6
+	pricingAt := time.Date(2026, 12, 21, 1, 20, 0, 0, time.FixedZone("UTC+8", 8*3600))
+	models, err := mm.MergeText([]byte(`{"data":[{"id":"deepseek-v4.1-flash-1214","pricing":{"unit":"1m_tokens","input":0.3,"output":1.2,"cache_read":0.006}}]}`), nil, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	group := &Group{ID: 118, Platform: PlatformMultimodal, Status: StatusActive, Hydrated: true, RateMultiplier: .1}
+	channel := &Channel{ID: 4, Status: StatusActive, ModelPricing: []ChannelModelPricing{{
+		Platform: PlatformMultimodal, Models: []string{model}, BillingMode: BillingModeToken,
+		InputPrice: new(20.4e-6), OutputPrice: new(81.6e-6), CacheReadPrice: new(.408e-6),
+	}}}
+	a := mmAccount(2024, mm.Plan{Models: map[string]mm.Entitlement{model: {}}})
+	a.RateMultiplier = new(.5)
+	a.Extra["quota_limit"] = 100.0
+	bills := &grokSafetyAtomicRepoStub{}
+	gateway := newOpenAIRecordUsageServiceWithBillingRepoForTest(&openAIRecordUsageLogRepoStub{}, bills, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+	gateway.accountRepo = mmAccounts{entries: []*Account{a}}
+	gateway.channelService = newTestChannelServiceForStats(t, channel, group.ID, group.Platform)
+	store := &mmState{states: map[int64]MediaCatalogState{}}
+	svc := NewMultimodalService(gateway, store)
+	defer svc.Stop()
+	record := func(id string, expectedStats, expectedQuota float64) {
+		t.Helper()
+		store.states[a.ID] = MediaCatalogState{Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models}}
+		routes, err := svc.textRoutes(t.Context(), group.ID, model)
+		require.NoError(t, err)
+		a.mediaText = routes[a.ID]
+		require.NotNil(t, a.mediaText)
+		require.NoError(t, gateway.RecordUsage(t.Context(), &OpenAIRecordUsageInput{
+			Result: &OpenAIForwardResult{RequestID: id, Model: model, Usage: OpenAIUsage{
+				InputTokens: 137807, CacheReadInputTokens: 137728, OutputTokens: 160}},
+			PricingAt: pricingAt, Account: a, User: &User{ID: 2}, APIKey: &APIKey{ID: 1, GroupID: &group.ID, Group: group},
+		}))
+		row := bills.logs[len(bills.logs)-1]
+		cmd := bills.commands[len(bills.commands)-1]
+		require.NotNil(t, row.AccountStatsCost)
+		require.InDelta(t, expectedStats, *row.AccountStatsCost, 1e-12)
+		require.Equal(t, .5, *row.AccountRateMultiplier)
+		require.InDelta(t, sale, row.TotalCost, 1e-12)
+		require.Equal(t, QuantizeUsageBillingAmount(sale*.1), cmd.BalanceCost)
+		require.Equal(t, QuantizeUsageBillingAmount(expectedQuota), cmd.AccountQuotaCost)
+		require.InDelta(t, expectedQuota, *cmd.MultimodalQuotaBase*.5, 1e-12)
+	}
+	usage := UsageTokens{InputTokens: 79, CacheReadTokens: 137728, OutputTokens: 160}
+	standard := tryModelFilePricing(gateway.billingService, model, usage, "", pricingAt, true)
+	require.NotNil(t, standard)
+	require.Positive(t, *standard)
+	record("standard", *standard, 0)
+	channel.ApplyPricingToAccountStats = true
+	record("channel", sale, 0)
+	channel.AccountStatsPricingRules = []AccountStatsPricingRule{{
+		AccountIDs: []int64{a.ID}, Pricing: []ChannelModelPricing{{
+			Platform: PlatformMultimodal, Models: []string{"deepseek-*"}, BillingMode: BillingModeToken,
+			InputPrice: new(1e-6), OutputPrice: new(2e-6), CacheReadPrice: new(.1e-6),
+		}},
+	}}
+	const custom = (79 + 160*2 + 137728*.1) / 1e6
+	record("custom", custom, 0)
+	a.Extra["multimodal_plan"] = mm.Plan{AllowPaid: true}
+	record("paid", custom, sale/68*.5)
 }
 
 func TestMultimodalTextUsageAfterFailover(t *testing.T) {

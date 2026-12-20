@@ -127,6 +127,15 @@ func tryCustomRules(
 	if len(reasoningEfforts) > 0 {
 		reasoningEffort = reasoningEfforts[0]
 	}
+	pricing := matchAccountStatsPricing(channel, accountID, groupID, platform, model, requestCount)
+	cost := calculateStatsCost(pricing, tokens, requestCount)
+	if cost != nil {
+		*cost *= reasoningEffortBillingMultiplier(reasoningEffort, pricing.ReasoningEffortMultipliers)
+	}
+	return cost
+}
+
+func matchAccountStatsPricing(channel *Channel, accountID, groupID int64, platform, model string, requestCount int) *ChannelModelPricing {
 	modelLower := strings.ToLower(model)
 	for _, rule := range channel.AccountStatsPricingRules {
 		if !matchAccountStatsRule(&rule, accountID, groupID) {
@@ -139,11 +148,7 @@ func tryCustomRules(
 		if requestCount == 0 && pricing.BillingMode != "" && pricing.BillingMode != BillingModeToken {
 			continue // A refusal has no successful per-request/media units.
 		}
-		cost := calculateStatsCost(pricing, tokens, requestCount)
-		if cost != nil {
-			*cost *= reasoningEffortBillingMultiplier(reasoningEffort, pricing.ReasoningEffortMultipliers)
-		}
-		return cost
+		return pricing
 	}
 	return nil
 }
@@ -386,15 +391,7 @@ func applyAccountStatsCostWithTurns(
 	}
 	platform := cs.GetGroupPlatform(ctx, groupID)
 
-	modelLower := strings.ToLower(model)
-	for _, rule := range channel.AccountStatsPricingRules {
-		if !matchAccountStatsRule(&rule, accountID, groupID) {
-			continue
-		}
-		pricing := findPricingForModel(rule.Pricing, platform, modelLower)
-		if pricing == nil {
-			continue
-		}
+	if pricing := matchAccountStatsPricing(channel, accountID, groupID, platform, model, requestCount); pricing != nil {
 		effortMult := reasoningEffortBillingMultiplier(reasoningEffort, pricing.ReasoningEffortMultipliers)
 		switch pricing.BillingMode {
 		case BillingModePerRequest, BillingModeImage, BillingModeVideo:
@@ -418,7 +415,6 @@ func applyAccountStatsCostWithTurns(
 				return
 			}
 		}
-		break
 	}
 
 	if channel.ApplyPricingToAccountStats {

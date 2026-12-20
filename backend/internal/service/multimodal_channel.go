@@ -113,6 +113,13 @@ func (r *mediaTextRoute) pricing(contextTokens int, peak bool) *ModelPricing {
 	return pricing
 }
 
+func (card *ChannelModelPricing) mediaRate(key string) *float64 {
+	if iv := card.GetTierByLabel(key); iv != nil && iv.PerRequestPrice != nil {
+		return iv.PerRequestPrice
+	}
+	return card.PerRequestPrice
+}
+
 // A channel card overrides only explicitly filled fields. Keep the catalog
 // rates on the model for account cost and the group overrides above the card.
 func (g *mediaGroup) offer(name string) mm.Offer {
@@ -138,11 +145,7 @@ func (g *mediaGroup) offer(name string) mm.Offer {
 			m.Kind == mm.Image && card.BillingMode == BillingModeImage ||
 			m.Kind == mm.Video && card.BillingMode == BillingModeVideo) {
 			for _, tier := range m.Tiers {
-				rate := card.PerRequestPrice
-				if iv := card.GetTierByLabel(tier.Key); iv != nil && iv.PerRequestPrice != nil {
-					rate = iv.PerRequestPrice
-				}
-				if rate != nil {
+				if rate := card.mediaRate(tier.Key); rate != nil {
 					prices[tier.Key] = *rate
 				}
 			}

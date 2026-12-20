@@ -47,6 +47,9 @@ type UsageBillingCommand struct {
 	APIKeyQuotaCost     float64
 	APIKeyRateLimitCost float64
 	AccountQuotaCost    float64
+	// MultimodalQuotaBase is the pre-multiplier account debit basis, independent
+	// of reporting prices. Only the resulting debit participates in deduplication.
+	MultimodalQuotaBase *float64
 	// Platform quota is committed with atomic usage records. Ordinary usage
 	// retains its existing Redis/flusher path when these fields are empty.
 	PlatformQuotaCost float64

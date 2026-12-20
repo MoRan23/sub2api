@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	mm "github.com/Wei-Shaw/sub2api/internal/pkg/multimodal"
+	"slices"
 	"time"
+
+	mm "github.com/Wei-Shaw/sub2api/internal/pkg/multimodal"
 )
 
 var (
@@ -44,6 +46,8 @@ type MediaSnapshot struct {
 	DailyQuota   bool
 	WeeklyQuota  bool
 	Concurrency  int
+	StatsCustom  *ChannelModelPricing `json:",omitempty"`
+	StatsUseSale bool                 `json:",omitempty"`
 }
 
 type MediaConcurrency struct {
@@ -134,6 +138,35 @@ type MultimodalRepository interface {
 	Settle(context.Context, *MediaTask) (bool, error)
 }
 
+// 媒体规则在提交时匹配，在结算时按成品计量。视频统计卡按秒，与上游按 Token 计量无关。
+func (s *MediaSnapshot) customStatsCost(meter mm.Meter) *float64 {
+	card := s.StatsCustom
+	if card == nil {
+		return nil
+	}
+	offer := s.Reference
+	switch {
+	case card.BillingMode == BillingModePerRequest:
+		return calculatePerRequestStatsCost(card, max(1, int(meter.Count)))
+	case card.BillingMode == BillingModeVideo && offer.Kind == mm.Video:
+		offer.Unit = mm.Second
+		offer.Prices = []mm.Price{{Key: meter.Resolution}}
+	case card.BillingMode == BillingModeImage && offer.Kind == mm.Image:
+		offer.Prices = slices.Clone(offer.Prices)
+	default:
+		return nil
+	}
+	offer.Status = "ready"
+	for i, price := range offer.Prices {
+		offer.Prices[i].Rate = card.mediaRate(price.Key)
+	}
+	quote, err := offer.Quote(meter)
+	if err != nil {
+		return nil
+	}
+	return &quote.Amount
+}
+
 // Encode only normalized, public fields in the existing usage read model.
 func (j *MediaTask) BillingEvidence() (*UsageBillingCommand, *UsageLog, json.RawMessage, error) {
 	q := j.Result.Quote
@@ -161,29 +194,30 @@ func (j *MediaTask) BillingEvidence() (*UsageBillingCommand, *UsageLog, json.Raw
 	if snap.RateLimits {
 		cmd.APIKeyRateLimitCost = actual
 	}
-	accountRate := snap.AccountRate
-	var cost *float64
-	if j.Result.Measured.Cost != nil {
-		cost = j.Result.Measured.Cost
-		accountRate = 1 // An explicit receipt already includes account discounts.
+	var reference *float64
+	if quote, err := snap.Reference.Quote(j.Result.Measured); err == nil {
+		reference = &quote.Amount
 	}
-	if cost == nil && snap.Covered {
-		cost = new(float64)
-	}
-	if cost == nil {
-		if reference, err := snap.Reference.Quote(j.Result.Measured); err == nil {
-			cost = &reference.Amount
+	if snap.AccountQuota {
+		switch {
+		case j.Result.Measured.Cost != nil:
+			cmd.AccountQuotaCost = *j.Result.Measured.Cost // Receipt already includes discounts.
+		case !snap.Covered && reference != nil:
+			cmd.AccountQuotaCost = *reference * snap.AccountRate
 		}
-	}
-	if snap.AccountQuota && cost != nil {
-		cmd.AccountQuotaCost = *cost * accountRate
 	}
 	cmd.Normalize()
 	log := &UsageLog{UserID: j.UserID, APIKeyID: j.APIKeyID, AccountID: j.AccountID, GroupID: &j.GroupID, ChannelID: snap.ChannelID,
 		RequestID: j.ID, Model: snap.Requested, RequestedModel: snap.Requested, UpstreamModel: &snap.Model, MediaType: &snap.Offer.Kind,
 		InboundEndpoint: &snap.Endpoint, UpstreamEndpoint: &snap.Endpoint, SubscriptionID: j.SubscriptionID, RequestType: RequestTypeSync,
 		BillingType: cmd.BillingType, RateMultiplier: snap.Rate, ActualCost: actual, TotalCost: q.Amount, BillingTier: &q.Key, BillingMode: &q.Unit,
-		AccountRateMultiplier: &accountRate, AccountStatsCost: cost, CreatedAt: time.Now(), DurationMs: new(int(time.Since(j.CreatedAt).Milliseconds()))}
+		AccountRateMultiplier: &snap.AccountRate, AccountStatsCost: reference, CreatedAt: time.Now(), DurationMs: new(int(time.Since(j.CreatedAt).Milliseconds()))}
+	if snap.StatsUseSale {
+		log.AccountStatsCost = &q.Amount
+	}
+	if cost := snap.customStatsCost(j.Result.Measured); cost != nil {
+		log.AccountStatsCost = cost
+	}
 	if len(q.Key) > 50 {
 		// The complete tier is retained in media_detail.
 		log.BillingTier = nil

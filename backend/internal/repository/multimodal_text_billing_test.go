@@ -17,7 +17,7 @@ func multimodalTextBill(userID, keyID, accountID, groupID int64) (*service.Usage
 		UserID: userID, APIKeyID: keyID, AccountID: accountID, GroupID: &groupID,
 		RequestID: uuid.NewString(), Model: "deepseek-v4.1-flash-1214", CreatedAt: time.Now(),
 		BillingMode: new(string(service.BillingModeToken)), RateMultiplier: 0.1,
-		AccountRateMultiplier: new(1.0), AccountStatsCost: new(float64),
+		AccountRateMultiplier: new(0.5), AccountStatsCost: new(total / 68.0),
 		InputTokens: 79, CacheReadTokens: 137728, OutputTokens: 160,
 		TotalCost: total, ActualCost: total * 0.1,
 	}
@@ -25,10 +25,27 @@ func multimodalTextBill(userID, keyID, accountID, groupID int64) (*service.Usage
 		UserID: userID, APIKeyID: keyID, AccountID: accountID,
 		RequestID: row.RequestID, Model: row.Model, Platform: service.PlatformMultimodal,
 		AccountType: service.AccountTypeAPIKey, MediaType: mm.Text,
-		InputTokens: row.InputTokens, CacheReadTokens: row.CacheReadTokens, OutputTokens: row.OutputTokens,
+		MultimodalQuotaBase: new(float64),
+		InputTokens:         row.InputTokens, CacheReadTokens: row.CacheReadTokens, OutputTokens: row.OutputTokens,
 		BalanceCost: row.ActualCost, PlatformQuotaCost: row.ActualCost, APIKeyQuotaCost: row.ActualCost,
 	}
 	return cmd, row
+}
+
+func TestMultimodalTextQuotaIndependentOfStats(t *testing.T) {
+	cmd, row := multimodalTextBill(1, 2, 3, 4)
+	cmd.MultimodalQuotaBase = new(0.25)
+	cmd.AccountQuotaCost = 0.125
+	cmd.Normalize()
+	require.NoError(t, validateAtomicUsageEvidence(cmd, row))
+	cmd.AccountQuotaCost = service.QuantizeUsageBillingAmount(*row.AccountStatsCost * *row.AccountRateMultiplier)
+	require.Error(t, validateAtomicUsageEvidence(cmd, row))
+	cmd.AccountQuotaCost = 0
+	row.AccountStatsCost = new(math.NaN())
+	require.Error(t, validateAtomicUsageEvidence(cmd, row))
+	row.AccountStatsCost = nil
+	cmd.MultimodalQuotaBase = new(-1.0)
+	require.Error(t, validateAtomicUsageEvidence(cmd, row))
 }
 
 func TestMultimodalTextAtomicEvidence(t *testing.T) {

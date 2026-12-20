@@ -197,6 +197,10 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 			Reference: m.Offer(mm.PriceBook{}, mm.PriceBook{}, c.catalog.Version), Rate: rate, AccountRate: a.BillingRateMultiplier(),
 			Covered: covered, ChannelID: g.channelID, Quota: req.Key.Quota > 0, RateLimits: req.Key.HasRateLimits(),
 			AccountQuota: a.HasAnyQuotaLimit(), DailyQuota: a.GetQuotaDailyLimit() > 0, WeeklyQuota: a.GetQuotaWeeklyLimit() > 0, Concurrency: concurrency}
+		if ch := g.statsChannel; ch != nil {
+			snap.StatsCustom = matchAccountStatsPricing(ch, a.ID, gid, PlatformMultimodal, id, 1)
+			snap.StatsUseSale = ch.ApplyPricingToAccountStats
+		}
 		if m.Unit == mm.Tokens && spec.Reference {
 			for _, ref := range gjson.GetBytes(payload, "videos").Array() {
 				snap.VideoAssets = append(snap.VideoAssets, ref.String())
