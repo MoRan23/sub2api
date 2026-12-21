@@ -32,6 +32,7 @@ func prepareAPIKeyAuthBillingSnapshot(snapshot *APIKeyAuthSnapshot) {
 		RateMultiplier: g.RateMultiplier, PeakRateEnabled: g.PeakRateEnabled, PeakStart: strings.Clone(g.PeakStart), PeakEnd: strings.Clone(g.PeakEnd), PeakRateMultiplier: g.PeakRateMultiplier,
 		ImageCountBilling: g.ImageCountBilling, ImageRateIndependent: g.ImageRateIndependent, ImageRateMultiplier: g.ImageRateMultiplier,
 		ImagePrice1K: cloneUsageBillingScalar(g.ImagePrice1K), ImagePrice2K: cloneUsageBillingScalar(g.ImagePrice2K), ImagePrice4K: cloneUsageBillingScalar(g.ImagePrice4K),
+		ImagePrice8K:         cloneUsageBillingScalar(g.ImagePrice8K),
 		VideoRateIndependent: g.VideoRateIndependent, VideoRateMultiplier: g.VideoRateMultiplier,
 		VideoPrice480P: cloneUsageBillingScalar(g.VideoPrice480P), VideoPrice720P: cloneUsageBillingScalar(g.VideoPrice720P), VideoPrice1080P: cloneUsageBillingScalar(g.VideoPrice1080P),
 		WebSearchPricePerCall: cloneUsageBillingScalar(g.WebSearchPricePerCall), SearchPricePer1k: cloneUsageBillingScalar(g.SearchPricePer1k),

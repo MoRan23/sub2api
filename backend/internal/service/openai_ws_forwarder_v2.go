@@ -914,6 +914,9 @@ readLoop:
 				return result, nil
 			}
 		}
+		if eventType == "error" || eventType == "response.failed" || eventType == "response.incomplete" {
+			MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
+		}
 
 		if eventType == "error" {
 			s.handleOpenAIWSErrorEventTransientFailure(ctx, account, mappedModel, lease.HandshakeHeaders(), message)

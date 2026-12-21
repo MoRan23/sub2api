@@ -59,7 +59,8 @@ func TestOpenAIAuxRequestsRespectFrozenResidencyPolicy(t *testing.T) {
 			require.Equal(t, "2030-01-01T00:00:00Z", fetchChatGPTSubscriptionExpiresAt(ctx, factory, "test-token", "", "org-test"))
 
 			account := &Account{
-				ID: 100, Platform: PlatformOpenAI, Type: AccountTypeOAuth,
+				ID: 100, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true,
+				Extra:       map[string]any{OpenAIAutoResetCreditEnabledExtraKey: true},
 				Credentials: map[string]any{"chatgpt_account_id": "org-test"},
 			}
 			repo := &stubQuotaAccountRepo{accounts: map[int64]*Account{account.ID: account}}

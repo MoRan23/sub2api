@@ -1595,8 +1595,8 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		service.OpenAIDaybreakBlueEnabledKey,
 		service.OpenAIDaybreakRedEnabledKey,
 		"openai_oauth_passthrough",
-		// OpenAI OAuth video_read 账号级桥接开关必须进投影：候选过滤按
-		// CodexVideoReadBridgeOverride 判断该账号是否显式启用/禁用 video_read。
+		// OpenAI video_read 账号级桥接开关必须进投影：候选过滤按
+		// CodexVideoReadBridgeOverride 判断 OAuth 与 API Key 账号是否显式启用/禁用 video_read。
 		service.CodexVideoReadBridgeExtraKey,
 		service.CodexVideoReadBridgeLegacyExtraKey,
 		// 生图尺寸档位在候选过滤阶段按本投影判定，裁掉后受限账号会接到不允许的档位。

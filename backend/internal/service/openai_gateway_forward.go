@@ -428,6 +428,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 
 	bodyModified := false
 	clientPromptCacheKey := promptCacheKey
+	var headerPromptCacheKey string
 	var reqBody map[string]any
 	// Each patched body supersedes the previous one, so this attempt holds only
 	// the live output's budget, returned when Forward ends rather than retained
@@ -702,6 +703,14 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			// ensureReqBody has flushed prior patches, so decoded matches body here.
 			markDecodedModified()
 		}
+		// Native Responses captures the original body before transformation.
+		// Keep the header fallback separate until the final identity projection.
+		if !compatMessagesBridge && account.IsOpenAIOAuth() {
+			headerPromptCacheKey = responsesHeaderPromptCacheKey(c, apiKeyID)
+		}
+		if currentClientPromptCacheKey, ok := decoded["prompt_cache_key"].(string); ok {
+			clientPromptCacheKey = currentClientPromptCacheKey
+		}
 		if codexResult.NormalizedModel != "" {
 			upstreamModel = codexResult.NormalizedModel
 		}
@@ -724,6 +733,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 
 	if !isCodexCLI {
 		maxOutputTokens := requestView.MaxOutputTokens
+		hasEffectiveMaxOutputTokens := maxOutputTokens.Exists() && maxOutputTokens.Type != gjson.Null
 		if maxOutputTokens.Exists() {
 			switch account.Platform {
 			case PlatformOpenAI, PlatformDeepseek, PlatformOllamaCloud, PlatformMultimodal:
@@ -736,14 +746,18 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					return nil, decodeErr
 				}
 				delete(decoded, "max_output_tokens")
-				if _, hasMaxTokens := decoded["max_tokens"]; !hasMaxTokens {
-					decoded["max_tokens"] = maxOutputTokens.Value()
+				if hasEffectiveMaxOutputTokens {
+					if _, hasMaxTokens := decoded["max_tokens"]; !hasMaxTokens {
+						decoded["max_tokens"] = maxOutputTokens.Value()
+					}
 				}
 				markDecodedModified()
 			case PlatformGemini:
 				markPatchDelete("max_output_tokens")
 			default:
-				markPatchDelete("max_output_tokens")
+				if !account.UsesOpenAICodexProtocol() {
+					markPatchDelete("max_output_tokens")
+				}
 			}
 		}
 		// /v1/responses 的规范输出上限字段是 max_output_tokens；部分客户端仍按
@@ -752,7 +766,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		// 反向转换已在上方 switch 中处理。
 		if account.Platform == PlatformOpenAI {
 			if maxTokens := requestView.MaxTokens; maxTokens.Exists() {
-				if !maxOutputTokens.Exists() {
+				if !hasEffectiveMaxOutputTokens && !isCompactRequest && maxTokens.Type != gjson.Null {
 					markPatchSet("max_output_tokens", maxTokens.Value())
 				}
 				markPatchDelete("max_tokens")
@@ -1212,7 +1226,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 
 		upstreamReq, err := s.buildUpstreamRequestWithOptions(upstreamCtx, c, account, body, token, reqStream, promptCacheKey, isCodexCLI,
-			openAIUpstreamRequestBuildOptions{cacheableDefaultHandled: cacheableDefault})
+			openAIUpstreamRequestBuildOptions{cacheableDefaultHandled: cacheableDefault, headerPromptCacheKey: headerPromptCacheKey})
 		if headerGuard == nil {
 			releaseUpstreamCtx()
 		}
@@ -1379,7 +1393,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				)
 				continue
 			}
-			if s.shouldFailoverOpenAIUpstreamResponse(account, resp.StatusCode, upstreamMsg, respBody) {
+			if !isClaudeSafeguardForAccount(account, resp.StatusCode, respBody, originalModel, billingModel, upstreamModel) &&
+				s.shouldFailoverOpenAIUpstreamResponse(account, resp.StatusCode, upstreamMsg, respBody) {
 				upstreamDetail := ""
 				if s.cfg != nil && s.cfg.Gateway.LogUpstreamErrorBody {
 					maxBytes := s.cfg.Gateway.LogUpstreamErrorBodyMaxBytes
@@ -1620,6 +1635,7 @@ func readOpenAIUpstreamRequestBodySnapshot(req *http.Request) ([]byte, error) {
 }
 
 type openAIUpstreamRequestBuildOptions struct {
+	headerPromptCacheKey         string
 	deferOAuthIdentityProjection bool
 	disableResponsesLite         bool
 	cacheableDefaultHandled      bool
@@ -1868,6 +1884,21 @@ func (s *OpenAIGatewayService) buildUpstreamRequestWithOptions(
 				return nil, fmt.Errorf("resolve synchronous OpenAI prompt cache key: %w", planErr)
 			}
 		}
+		if options.headerPromptCacheKey != "" && capture.PromptCacheKey.Applicable {
+			switch capture.PromptCacheKey.Kind {
+			case OpenAICodexPromptCacheKeyMissing:
+				scoped := identityPlan
+				scoped.Capture.PromptCacheKey.Value = generateSessionUUID(options.headerPromptCacheKey + ":" + account.GetChatGPTAccountID())
+				identityPlan.PromptCacheKey, planErr = s.resolveOpenAICodexPromptCacheOverride(scoped, OpenAICodexPromptCacheKeyPlan{
+					Action: OpenAICodexPromptCacheKeySet, Kind: OpenAICodexPromptCacheKeyOverride, Enabled: true,
+				})
+				if planErr != nil {
+					return nil, planErr
+				}
+			case OpenAICodexPromptCacheKeyInvalid:
+				identityPlan.PromptCacheKey.Action = OpenAICodexPromptCacheKeyOmit
+			}
+		}
 		compatMessagesBridge = isOpenAICompatMessagesBridgeContext(c) || isOpenAICompatMessagesBridgeBody(body)
 		// 清除客户端透传的 session 头，后续用隔离后的值重新设置，防止跨用户会话碰撞。
 		clientConversationID := strings.TrimSpace(req.Header.Get("conversation_id"))
@@ -2084,4 +2115,18 @@ func (s *OpenAIGatewayService) codexIdentityOverrideUA(ctx context.Context, acco
 		return "", nil
 	}
 	return resolveOpenAIAccountUserAgent(ctx, s.accountRepo, account)
+}
+
+// Header-only clients can have sticky scheduling without an upstream cache
+// identity. Only use explicit session headers, never a content or request ID.
+func responsesHeaderPromptCacheKey(c *gin.Context, apiKeyID int64) string {
+	if apiKeyID <= 0 || GetOpenAIClientTransport(c) != OpenAIClientTransportHTTP || c.Request == nil || c.Request.URL == nil ||
+		!strings.HasSuffix(strings.TrimRight(c.Request.URL.Path, "/"), "/responses") {
+		return ""
+	}
+	session := sanitizeSessionID(explicitOpenAIHeaderSessionID(c))
+	if session == "" {
+		return ""
+	}
+	return generateSessionUUID(fmt.Sprintf("sub2api:responses-cache:v1:%d:%s", apiKeyID, session))
 }

@@ -1171,8 +1171,8 @@
         </div>
       </div>
 
-      <!-- Codex 视频读取桥接（仅 OpenAI OAuth） -->
-      <div v-if="allOpenAIOAuthOnly" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <!-- Codex 视频读取桥接（OpenAI OAuth / API Key） -->
+      <div v-if="allOpenAIVideoReadCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <div class="mb-3 flex items-center justify-between">
           <label
             id="bulk-edit-codex-video-read-bridge-label"
@@ -1190,7 +1190,11 @@
         </div>
         <div :class="!enableCodexVideoReadBridge && 'pointer-events-none opacity-50'">
           <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.codexVideoReadBridgeDesc') }}
+            {{
+              allOpenAIAPIKey
+                ? t('admin.accounts.openai.codexVideoReadBridgeApiKeyDesc')
+                : t('admin.accounts.openai.codexVideoReadBridgeDesc')
+            }}
           </p>
           <Select
             v-model="codexVideoReadBridgeMode"
@@ -1819,6 +1823,7 @@ const allOpenAIAttributionCapable = computed(() => (
   targetSelectedTypes.value.length > 0 &&
   targetSelectedTypes.value.every(type => type === 'oauth' || type === 'apikey')
 ))
+const allOpenAIVideoReadCapable = allOpenAIAttributionCapable
 
 // 上游倍率自动探测已放宽到全部 API-key 平台：只要求所选类型全为 apikey，
 // 平台不限（sub2api 上游即可应答 /v1/sub2api/billing）。
@@ -1956,11 +1961,28 @@ const codexCLIOnlyAppServerEnabled = ref(false)
 type CodexVideoReadBridgeMode = 'inherit' | 'enabled' | 'disabled'
 const enableCodexVideoReadBridge = ref(false)
 const codexVideoReadBridgeMode = ref<CodexVideoReadBridgeMode>('inherit')
-const codexVideoReadBridgeModeOptions = computed(() => [
-  { value: 'inherit' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeInherit') },
-  { value: 'enabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeEnabled') },
-  { value: 'disabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeDisabled') },
-])
+const codexVideoReadBridgeModeOptions = computed(() => {
+  if (allOpenAIAPIKey.value) {
+    return [
+      { value: 'disabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeDisabled') },
+      { value: 'enabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeEnabled') },
+    ]
+  }
+  return [
+    { value: 'inherit' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeInherit') },
+    { value: 'enabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeEnabled') },
+    { value: 'disabled' as CodexVideoReadBridgeMode, label: t('admin.accounts.openai.codexVideoReadBridgeDisabled') },
+  ]
+})
+watch(
+  allOpenAIAPIKey,
+  (isAPIKeyOnly) => {
+    if (isAPIKeyOnly && codexVideoReadBridgeMode.value === 'inherit') {
+      codexVideoReadBridgeMode.value = 'disabled'
+    }
+  },
+  { immediate: true }
+)
 const openAICompactMode = ref<OpenAICompactMode>('auto')
 const openAICompactModelMappings = ref<ModelMapping[]>([])
 const rpmLimitEnabled = ref(false)
@@ -2314,7 +2336,7 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
       credentials.model_mapping = modelMapping ?? {}
       credentialsChanged = true
     }
-    if (props.selectedPlatforms.includes('ollama_cloud')) {
+    if (props.selectedPlatforms.includes('ollama_cloud') || props.selectedPlatforms.includes('typesafe')) {
       ensureExtra().allowed_models = null
     }
   }
@@ -2375,13 +2397,13 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
     extra.codex_cli_only_allow_app_server = codexCLIOnlyAppServerEnabled.value
   }
 
-  if (enableCodexVideoReadBridge.value && allOpenAIOAuthOnly.value) {
+  if (enableCodexVideoReadBridge.value && allOpenAIVideoReadCapable.value) {
     const extra = ensureExtra()
-    // Bulk updates merge JSONB. Clear both override keys when inheriting.
     extra.codex_video_read_bridge_enabled = null
-    extra.codex_video_read_bridge = codexVideoReadBridgeMode.value === 'inherit'
+    const mode = codexVideoReadBridgeMode.value
+    extra.codex_video_read_bridge = mode === 'inherit' || (allOpenAIAPIKey.value && mode === 'disabled')
       ? null
-      : codexVideoReadBridgeMode.value === 'enabled'
+      : mode === 'enabled'
   }
 
   if (enableOpenAICompactMode.value) {
@@ -2503,7 +2525,7 @@ const handleSubmit = async () => {
     enableUpstreamBillingAutoProbe.value ||
     enableCodexCLIOnly.value ||
     enableCodexCLIOnlyAppServer.value ||
-    (enableCodexVideoReadBridge.value && allOpenAIOAuthOnly.value) ||
+    (enableCodexVideoReadBridge.value && allOpenAIVideoReadCapable.value) ||
     enableOpenAICompactMode.value ||
     enableOpenAICompactModelMapping.value ||
     enableRpmLimit.value ||
@@ -2670,7 +2692,7 @@ watch(
       enableCodexCLIOnly.value = false
       enableCodexCLIOnlyAppServer.value = false
       enableCodexVideoReadBridge.value = false
-      codexVideoReadBridgeMode.value = 'inherit'
+      codexVideoReadBridgeMode.value = allOpenAIAPIKey.value ? 'disabled' : 'inherit'
       enableOpenAICompactMode.value = false
       enableOpenAICompactModelMapping.value = false
       enableRpmLimit.value = false

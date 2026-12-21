@@ -798,5 +798,5 @@ func recordGrokMediaUsage(
 		QuotaPlatform:      quotaPlatform,
 		SessionID:          sessionID,
 		ChannelUsageFields: channelUsageFields,
-	}, usageRecordTaskOptions{component: "handler.openai_gateway.grok_media", failureEvent: "grok_media.record_usage_failed", model: requestModel, videoClaimID: videoTaskID})
+	}, usageRecordTaskOptions{mandatory: true, component: "handler.openai_gateway.grok_media", failureEvent: "grok_media.record_usage_failed", model: requestModel, videoClaimID: videoTaskID})
 }

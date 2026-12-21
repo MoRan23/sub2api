@@ -515,6 +515,7 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 		case mediaPrefix + "models":
 			return 200, `{"data":[{"id":"happywan"},{"id":"magi-2","available":false}]}`
 		case mediaPrefix + "videos/tasks":
+			require.NoError(t, req.Context().Err())
 			require.Equal(t, int64(2), account)
 			require.Equal(t, store.job.ID, req.Header.Get("Idempotency-Key"))
 			b, err := io.ReadAll(req.Body)
@@ -592,6 +593,8 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	req.FileDigest = []byte("reference-A")
 	req.AttachFiles = func(body []byte) ([]byte, error) {
 		uploads++
+		// The old worker starts draining while an admitted request attaches its files.
+		svc.StopPolling()
 		return body, nil
 	}
 	job, err := svc.Submit(ctx, req)
@@ -608,6 +611,7 @@ func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {
 	require.ErrorIs(t, err, ErrMediaConflict)
 	require.Equal(t, 1, uploads)
 	require.Equal(t, 1, creates)
+	svc.Stop()
 	store.book = mm.PriceBook{Rules: map[string]mm.Rule{"happywan": {Prices: map[string]float64{"720p": 0}}}}
 	gateway.deferredService = &DeferredService{}
 	restart := NewMultimodalService(gateway, store)

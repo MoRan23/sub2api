@@ -57,7 +57,7 @@ func ensureDeepSeekAnthropicThinkingBlocks(body []byte) []byte {
 	if !messages.IsArray() {
 		return body
 	}
-	var positions []int
+	var edits []jsonSpanEdit
 	messages.ForEach(func(_, msg gjson.Result) bool {
 		if strings.TrimSpace(msg.Get("role").String()) != "assistant" {
 			return true
@@ -80,22 +80,24 @@ func ensureDeepSeekAnthropicThinkingBlocks(body []byte) []byte {
 		if !hasToolUse || hasThinking {
 			return true
 		}
-		positions = append(positions, content.Index+1)
+		if content.Index <= 0 || len(content.Raw) < 2 || content.Raw[0] != '[' {
+			return true
+		}
+		edits = append(edits, jsonSpanEdit{
+			start:       content.Index,
+			end:         content.Index + 1,
+			originalRaw: "[",
+			replacement: "[" + deepSeekAnthropicThinkingPlaceholderBlock + ",",
+		})
 		return true
 	})
-	if len(positions) == 0 {
+	if len(edits) == 0 {
 		return body
 	}
-	updated := make([]byte, 0, len(body)+len(positions)*(len(deepSeekAnthropicThinkingPlaceholderBlock)+1))
-	start := 0
-	for _, position := range positions {
-		updated = append(updated, body[start:position]...)
-		updated = append(updated, deepSeekAnthropicThinkingPlaceholderBlock...)
-		updated = append(updated, ',')
-		start = position
+	if out, ok := applyJSONSpanEdits(body, edits); ok {
+		return out
 	}
-	updated = append(updated, body[start:]...)
-	return updated
+	return body
 }
 
 // shouldRepairDeepSeekAnthropicThinking 报告该请求是否需要做 DeepSeek Anthropic

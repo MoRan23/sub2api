@@ -52,7 +52,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 	opsSystemLogSinkSvc := service.NewOpsSystemLogSink(nil)
 	candyTestSvc := service.NewAccountCandyTestService(nil, nil)
 
-	cleanup := provideCleanup(
+	lifecycle := provideAppLifecycle(
 		nil, // entClient
 		nil, // redis
 		&service.OpsMetricsCollector{},
@@ -123,6 +123,9 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 	)
 
 	require.NotPanics(t, func() {
+		lifecycle.StopBackground()
+		cleanup := provideCleanupFromLifecycle(lifecycle)
 		cleanup()
+		cleanup() // idempotent across drain + final cleanup
 	})
 }

@@ -27,13 +27,15 @@ const mediaPublicPrices = "https://amr-api.open-design.ai/api/v1/public/media/ca
 const textPublicPrices = "https://amr-api.open-design.ai/api/v1/public/model-prices"
 
 type MultimodalService struct {
-	gateway *OpenAIGatewayService
-	repo    MultimodalRepository
-	ctx     context.Context
-	cancel  context.CancelFunc
-	workers sync.WaitGroup
-	flights singleflight.Group
-	cache   sync.Map
+	gateway     *OpenAIGatewayService
+	repo        MultimodalRepository
+	ctx         context.Context
+	cancel      context.CancelFunc
+	pollCtx     context.Context
+	stopPolling context.CancelFunc
+	workers     sync.WaitGroup
+	flights     singleflight.Group
+	cache       sync.Map
 }
 
 type cachedMediaState struct {
@@ -43,7 +45,8 @@ type cachedMediaState struct {
 
 func NewMultimodalService(g *OpenAIGatewayService, repo MultimodalRepository) *MultimodalService {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &MultimodalService{gateway: g, repo: repo, ctx: ctx, cancel: cancel}
+	pollCtx, stopPolling := context.WithCancel(ctx)
+	return &MultimodalService{gateway: g, repo: repo, ctx: ctx, cancel: cancel, pollCtx: pollCtx, stopPolling: stopPolling}
 }
 
 func (s *MultimodalService) Start() {
@@ -53,13 +56,19 @@ func (s *MultimodalService) Start() {
 		for {
 			s.refreshAccounts()
 			select {
-			case <-s.ctx.Done():
+			case <-s.pollCtx.Done():
 				return
 			case <-tick.C:
 			}
 		}
 	})
 	s.workers.Go(s.pollMedia)
+}
+
+// StopPolling retires the consumers without cancelling leased submissions
+// being made by HTTP handlers. Final cleanup joins all workers in Stop.
+func (s *MultimodalService) StopPolling() {
+	s.stopPolling()
 }
 
 func (s *MultimodalService) Stop() {
@@ -167,7 +176,7 @@ func (s *MultimodalService) load(ctx context.Context, ids []int64) (map[int64]Me
 }
 
 func (s *MultimodalService) refreshAccounts() {
-	accounts, err := s.gateway.accountRepo.ListByPlatform(s.ctx, PlatformMultimodal)
+	accounts, err := s.gateway.accountRepo.ListByPlatform(s.pollCtx, PlatformMultimodal)
 	if err != nil {
 		return
 	}
@@ -175,13 +184,13 @@ func (s *MultimodalService) refreshAccounts() {
 	for i := range accounts {
 		ids = append(ids, accounts[i].ID)
 	}
-	states, err := s.load(s.ctx, ids)
+	states, err := s.load(s.pollCtx, ids)
 	if err != nil {
 		return
 	}
 	for i := range accounts {
 		a := &accounts[i]
-		if s.ctx.Err() != nil {
+		if s.pollCtx.Err() != nil {
 			return
 		}
 		if a.Type != AccountTypeAPIKey || a.Status != StatusActive {
@@ -191,7 +200,7 @@ func (s *MultimodalService) refreshAccounts() {
 		if state.NextSync.After(time.Now()) && state.Revision == mediaRevision(a) {
 			continue
 		}
-		_, _ = s.syncAccount(s.ctx, a)
+		_, _ = s.syncAccount(s.pollCtx, a)
 	}
 }
 

@@ -24,13 +24,13 @@ func (s *MultimodalService) pollMedia() {
 	defer ticker.Stop()
 	for {
 		select {
-		case <-s.ctx.Done():
+		case <-s.pollCtx.Done():
 			return
 		case <-ticker.C:
 		}
-		tasks, err := s.repo.ClaimTasks(s.ctx, 12)
+		tasks, err := s.repo.ClaimTasks(s.pollCtx, 12)
 		if err != nil {
-			if s.ctx.Err() == nil {
+			if s.pollCtx.Err() == nil {
 				slog.Warn("media worker: failed to claim tasks")
 			}
 			continue

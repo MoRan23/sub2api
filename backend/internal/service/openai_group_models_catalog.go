@@ -181,7 +181,7 @@ func officialCatalogRefreshDeadline(ctx context.Context) time.Time {
 	return deadline
 }
 
-func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch string, codex bool, selected *Account, automatic ...pinnedOpenAIModelsResult) (*OpenAIModelsResponse, *Account, error) {
+func buildFilteredOpenAIGroupModelsCatalog(filter ChannelModelFilter, group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch string, codex bool, selected *Account, automatic ...pinnedOpenAIModelsResult) (*OpenAIModelsResponse, *Account, error) {
 	envelope, officialEntries, err := modelCatalogEntries(official.Body, "models")
 	if err != nil {
 		return nil, nil, err
@@ -334,6 +334,7 @@ func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fi
 		ids = group.ModelAllowlist.FilterForListing(ids)
 	}
 	ids = filterRetiredOpenAIModelIDs(accounts, ids)
+	ids = filter.FilterIDs(ids)
 	// Hidden auto modes are retained only for the opted-in Codex representation.
 	// Other auto modes still require an explicit model selection.
 	filteredIDs := make([]string, 0, len(ids))

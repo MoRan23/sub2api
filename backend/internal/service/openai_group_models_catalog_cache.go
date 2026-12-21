@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 )
 
 type catalogSourceReadOnlyContextKey struct{}
@@ -94,13 +95,17 @@ func (s *OpenAIGatewayService) cachedOpenAIGroupModelsCatalog(ctx context.Contex
 	if selected != nil {
 		credentialIdentity = []any{selected.ID, selected.OpenAIOAuthCredentialOwnerID, selected.OpenAIOAuthCredentialOS, selected.OpenAIOAuthAuthorizationGeneration, selected.OpenAIOAuthCredentialRevision, selected.OpenAIOAuthCredentialStateGeneration, selected.OpenAIOAuthCredentialEpoch, selected.ProxyID, selected.UpdatedAt}
 	}
+	filter, channelVersion := s.channelService.versionedModelListingFilter(ctx, group.ID)
 	keyBody, err := json.Marshal([]any{credentialIdentity, group.ID, group.Platform, group.ModelAllowlist, group.ModelRoutingEnabled, group.ModelRouting, group.CodexModelsManifestConfig, group.DeepSeekCyberCatalogOverride, projectionVersion, visibleIDs, OpenAIRequestOSFromContext(ctx).Family, clientVersion, codex, sources})
 	if err != nil {
 		return nil, nil, err
 	}
+	if filter != nil {
+		keyBody = strconv.AppendInt(append(keyBody, ':'), channelVersion, 10)
+	}
 	key := fmt.Sprintf("representation:%s", codexModelsManifestBodyETag(keyBody))
 	value, err := store.Load(ctx, key, func(ctx context.Context) (any, int64, error) {
-		response, _, err := buildOpenAIGroupModelsCatalog(group, visible, accounts, fixed, official, public, "", codex, selected, automatic...)
+		response, _, err := buildFilteredOpenAIGroupModelsCatalog(filter, group, visible, accounts, fixed, official, public, "", codex, selected, automatic...)
 		if err != nil {
 			return nil, 0, err
 		}

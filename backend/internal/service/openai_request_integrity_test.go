@@ -329,7 +329,7 @@ func TestOpenAIRequestIntegrityConcurrentModelMappingDoesNotMutateAccount(t *tes
 	for result := range results {
 		require.Equal(t, "expected_transform", result.Status)
 	}
-	require.False(t, account.modelMappingCacheReady, "the observer must not populate shared mutable account caches")
+	require.Nil(t, account.modelMappingCache, "the observer must not populate shared mutable account caches")
 }
 
 func TestOpenAIRequestIntegrityTimezoneRequiresFrozenExactRewrite(t *testing.T) {

@@ -12,6 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func buildOpenAIGroupModelsCatalog(group *Group, visible, accounts []Account, fixed []pinnedOpenAIModelsResult, official, public *OpenAIModelsResponse, ifNoneMatch string, codex bool, selected *Account, automatic ...pinnedOpenAIModelsResult) (*OpenAIModelsResponse, *Account, error) {
+	return buildFilteredOpenAIGroupModelsCatalog(nil, group, visible, accounts, fixed, official, public, ifNoneMatch, codex, selected, automatic...)
+}
+
 func groupCatalogAccount(id int64, mapping map[string]any) Account {
 	return Account{ID: id, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true,
 		Credentials: map[string]any{"model_mapping": mapping}}

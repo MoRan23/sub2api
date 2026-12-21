@@ -45,6 +45,15 @@ func legacyCPUExtractContentModerationInputWithReminders(protocol string, body [
 		collector.legacyCPUCollectLastResponsesInput(gjson.GetBytes(body, "input"), &parts, &images)
 	case ContentModerationProtocolGemini:
 		collector.legacyCPUCollectLastGeminiContent(gjson.GetBytes(body, "contents"), &parts, &images)
+		input := gjson.GetBytes(body, "input")
+		switch {
+		case input.IsArray() && input.Get("#(role)").Exists():
+			collector.legacyCPUCollectLastRoleMessage(input, "user", &parts, &images)
+			collector.legacyCPUCollectLastGeminiContent(input, &parts, &images)
+		case input.Get("role").String() == "" || input.Get("role").String() == "user":
+			collector.legacyCPUCollectContentValue(input, &parts, &images)
+		}
+		collector.legacyCPUAddModerationText(&parts, gjson.GetBytes(body, "prompt").String())
 	case ContentModerationProtocolOpenAIImages:
 		collector.legacyCPUAddModerationText(&parts, gjson.GetBytes(body, "prompt").String())
 		collector.legacyCPUCollectContentValue(gjson.GetBytes(body, "images"), &parts, &images)

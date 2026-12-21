@@ -1132,169 +1132,169 @@ func init() {
 	// group.DefaultImageRateMultiplier holds the default value on creation for the image_rate_multiplier field.
 	group.DefaultImageRateMultiplier = groupDescImageRateMultiplier.Default.(float64)
 	// groupDescBatchImageDiscountMultiplier is the schema descriptor for batch_image_discount_multiplier field.
-	groupDescBatchImageDiscountMultiplier := groupFields[27].Descriptor()
+	groupDescBatchImageDiscountMultiplier := groupFields[28].Descriptor()
 	// group.DefaultBatchImageDiscountMultiplier holds the default value on creation for the batch_image_discount_multiplier field.
 	group.DefaultBatchImageDiscountMultiplier = groupDescBatchImageDiscountMultiplier.Default.(float64)
 	// groupDescBatchImageHoldMultiplier is the schema descriptor for batch_image_hold_multiplier field.
-	groupDescBatchImageHoldMultiplier := groupFields[28].Descriptor()
+	groupDescBatchImageHoldMultiplier := groupFields[29].Descriptor()
 	// group.DefaultBatchImageHoldMultiplier holds the default value on creation for the batch_image_hold_multiplier field.
 	group.DefaultBatchImageHoldMultiplier = groupDescBatchImageHoldMultiplier.Default.(float64)
 	// groupDescVideoRateIndependent is the schema descriptor for video_rate_independent field.
-	groupDescVideoRateIndependent := groupFields[29].Descriptor()
+	groupDescVideoRateIndependent := groupFields[30].Descriptor()
 	// group.DefaultVideoRateIndependent holds the default value on creation for the video_rate_independent field.
 	group.DefaultVideoRateIndependent = groupDescVideoRateIndependent.Default.(bool)
 	// groupDescVideoRateMultiplier is the schema descriptor for video_rate_multiplier field.
-	groupDescVideoRateMultiplier := groupFields[30].Descriptor()
+	groupDescVideoRateMultiplier := groupFields[31].Descriptor()
 	// group.DefaultVideoRateMultiplier holds the default value on creation for the video_rate_multiplier field.
 	group.DefaultVideoRateMultiplier = groupDescVideoRateMultiplier.Default.(float64)
 	// groupDescSearchPricePer1k is the schema descriptor for search_price_per_1k field.
-	groupDescSearchPricePer1k := groupFields[36].Descriptor()
+	groupDescSearchPricePer1k := groupFields[37].Descriptor()
 	// group.SearchPricePer1kValidator is a validator for the "search_price_per_1k" field. It is called by the builders before save.
 	group.SearchPricePer1kValidator = groupDescSearchPricePer1k.Validators[0].(func(float64) error)
 	// groupDescDeepseekSearchPricePer1k is the schema descriptor for deepseek_search_price_per_1k field.
-	groupDescDeepseekSearchPricePer1k := groupFields[37].Descriptor()
+	groupDescDeepseekSearchPricePer1k := groupFields[38].Descriptor()
 	// group.DeepseekSearchPricePer1kValidator is a validator for the "deepseek_search_price_per_1k" field. It is called by the builders before save.
 	group.DeepseekSearchPricePer1kValidator = groupDescDeepseekSearchPricePer1k.Validators[0].(func(float64) error)
 	// groupDescDeepseekFetchPricePer1k is the schema descriptor for deepseek_fetch_price_per_1k field.
-	groupDescDeepseekFetchPricePer1k := groupFields[38].Descriptor()
+	groupDescDeepseekFetchPricePer1k := groupFields[39].Descriptor()
 	// group.DeepseekFetchPricePer1kValidator is a validator for the "deepseek_fetch_price_per_1k" field. It is called by the builders before save.
 	group.DeepseekFetchPricePer1kValidator = groupDescDeepseekFetchPricePer1k.Validators[0].(func(float64) error)
 	// groupDescDeepseekCyberCatalogOverride is the schema descriptor for deepseek_cyber_catalog_override field.
-	groupDescDeepseekCyberCatalogOverride := groupFields[39].Descriptor()
+	groupDescDeepseekCyberCatalogOverride := groupFields[40].Descriptor()
 	// group.DefaultDeepseekCyberCatalogOverride holds the default value on creation for the deepseek_cyber_catalog_override field.
 	group.DefaultDeepseekCyberCatalogOverride = groupDescDeepseekCyberCatalogOverride.Default.(bool)
 	// groupDescGrokSafetyFeeEnabled is the schema descriptor for grok_safety_fee_enabled field.
-	groupDescGrokSafetyFeeEnabled := groupFields[40].Descriptor()
+	groupDescGrokSafetyFeeEnabled := groupFields[41].Descriptor()
 	// group.DefaultGrokSafetyFeeEnabled holds the default value on creation for the grok_safety_fee_enabled field.
 	group.DefaultGrokSafetyFeeEnabled = groupDescGrokSafetyFeeEnabled.Default.(bool)
 	// groupDescGrokSafetyFee is the schema descriptor for grok_safety_fee field.
-	groupDescGrokSafetyFee := groupFields[41].Descriptor()
+	groupDescGrokSafetyFee := groupFields[42].Descriptor()
 	// group.GrokSafetyFeeValidator is a validator for the "grok_safety_fee" field. It is called by the builders before save.
 	group.GrokSafetyFeeValidator = groupDescGrokSafetyFee.Validators[0].(func(float64) error)
 	// groupDescAudioRealtimePricePerMin is the schema descriptor for audio_realtime_price_per_min field.
-	groupDescAudioRealtimePricePerMin := groupFields[42].Descriptor()
+	groupDescAudioRealtimePricePerMin := groupFields[43].Descriptor()
 	// group.AudioRealtimePricePerMinValidator is a validator for the "audio_realtime_price_per_min" field. It is called by the builders before save.
 	group.AudioRealtimePricePerMinValidator = groupDescAudioRealtimePricePerMin.Validators[0].(func(float64) error)
 	// groupDescAudioTtsPricePerMillionChars is the schema descriptor for audio_tts_price_per_million_chars field.
-	groupDescAudioTtsPricePerMillionChars := groupFields[43].Descriptor()
+	groupDescAudioTtsPricePerMillionChars := groupFields[44].Descriptor()
 	// group.AudioTtsPricePerMillionCharsValidator is a validator for the "audio_tts_price_per_million_chars" field. It is called by the builders before save.
 	group.AudioTtsPricePerMillionCharsValidator = groupDescAudioTtsPricePerMillionChars.Validators[0].(func(float64) error)
 	// groupDescAudioSttPricePerHour is the schema descriptor for audio_stt_price_per_hour field.
-	groupDescAudioSttPricePerHour := groupFields[44].Descriptor()
+	groupDescAudioSttPricePerHour := groupFields[45].Descriptor()
 	// group.AudioSttPricePerHourValidator is a validator for the "audio_stt_price_per_hour" field. It is called by the builders before save.
 	group.AudioSttPricePerHourValidator = groupDescAudioSttPricePerHour.Validators[0].(func(float64) error)
 	// groupDescLongContextPricingEnabled is the schema descriptor for long_context_pricing_enabled field.
-	groupDescLongContextPricingEnabled := groupFields[45].Descriptor()
+	groupDescLongContextPricingEnabled := groupFields[46].Descriptor()
 	// group.DefaultLongContextPricingEnabled holds the default value on creation for the long_context_pricing_enabled field.
 	group.DefaultLongContextPricingEnabled = groupDescLongContextPricingEnabled.Default.(bool)
 	// groupDescClaudeCodeOnly is the schema descriptor for claude_code_only field.
-	groupDescClaudeCodeOnly := groupFields[47].Descriptor()
+	groupDescClaudeCodeOnly := groupFields[48].Descriptor()
 	// group.DefaultClaudeCodeOnly holds the default value on creation for the claude_code_only field.
 	group.DefaultClaudeCodeOnly = groupDescClaudeCodeOnly.Default.(bool)
 	// groupDescModelRoutingEnabled is the schema descriptor for model_routing_enabled field.
-	groupDescModelRoutingEnabled := groupFields[51].Descriptor()
+	groupDescModelRoutingEnabled := groupFields[52].Descriptor()
 	// group.DefaultModelRoutingEnabled holds the default value on creation for the model_routing_enabled field.
 	group.DefaultModelRoutingEnabled = groupDescModelRoutingEnabled.Default.(bool)
 	// groupDescMcpXMLInject is the schema descriptor for mcp_xml_inject field.
-	groupDescMcpXMLInject := groupFields[52].Descriptor()
+	groupDescMcpXMLInject := groupFields[53].Descriptor()
 	// group.DefaultMcpXMLInject holds the default value on creation for the mcp_xml_inject field.
 	group.DefaultMcpXMLInject = groupDescMcpXMLInject.Default.(bool)
 	// groupDescSupportedModelScopes is the schema descriptor for supported_model_scopes field.
-	groupDescSupportedModelScopes := groupFields[53].Descriptor()
+	groupDescSupportedModelScopes := groupFields[54].Descriptor()
 	// group.DefaultSupportedModelScopes holds the default value on creation for the supported_model_scopes field.
 	group.DefaultSupportedModelScopes = groupDescSupportedModelScopes.Default.([]string)
 	// groupDescSortOrder is the schema descriptor for sort_order field.
-	groupDescSortOrder := groupFields[54].Descriptor()
+	groupDescSortOrder := groupFields[55].Descriptor()
 	// group.DefaultSortOrder holds the default value on creation for the sort_order field.
 	group.DefaultSortOrder = groupDescSortOrder.Default.(int)
 	// groupDescAllowMessagesDispatch is the schema descriptor for allow_messages_dispatch field.
-	groupDescAllowMessagesDispatch := groupFields[55].Descriptor()
+	groupDescAllowMessagesDispatch := groupFields[56].Descriptor()
 	// group.DefaultAllowMessagesDispatch holds the default value on creation for the allow_messages_dispatch field.
 	group.DefaultAllowMessagesDispatch = groupDescAllowMessagesDispatch.Default.(bool)
 	// groupDescAllowLive is the schema descriptor for allow_live field.
-	groupDescAllowLive := groupFields[56].Descriptor()
+	groupDescAllowLive := groupFields[57].Descriptor()
 	// group.DefaultAllowLive holds the default value on creation for the allow_live field.
 	group.DefaultAllowLive = groupDescAllowLive.Default.(bool)
 	// groupDescForceOpenaiFast is the schema descriptor for force_openai_fast field.
-	groupDescForceOpenaiFast := groupFields[57].Descriptor()
+	groupDescForceOpenaiFast := groupFields[58].Descriptor()
 	// group.DefaultForceOpenaiFast holds the default value on creation for the force_openai_fast field.
 	group.DefaultForceOpenaiFast = groupDescForceOpenaiFast.Default.(bool)
 	// groupDescForceOpenaiUltrafast is the schema descriptor for force_openai_ultrafast field.
-	groupDescForceOpenaiUltrafast := groupFields[58].Descriptor()
+	groupDescForceOpenaiUltrafast := groupFields[59].Descriptor()
 	// group.DefaultForceOpenaiUltrafast holds the default value on creation for the force_openai_ultrafast field.
 	group.DefaultForceOpenaiUltrafast = groupDescForceOpenaiUltrafast.Default.(bool)
 	// groupDescFreeOpenaiFast is the schema descriptor for free_openai_fast field.
-	groupDescFreeOpenaiFast := groupFields[59].Descriptor()
+	groupDescFreeOpenaiFast := groupFields[60].Descriptor()
 	// group.DefaultFreeOpenaiFast holds the default value on creation for the free_openai_fast field.
 	group.DefaultFreeOpenaiFast = groupDescFreeOpenaiFast.Default.(bool)
 	// groupDescFreeOpenaiUltrafast is the schema descriptor for free_openai_ultrafast field.
-	groupDescFreeOpenaiUltrafast := groupFields[60].Descriptor()
+	groupDescFreeOpenaiUltrafast := groupFields[61].Descriptor()
 	// group.DefaultFreeOpenaiUltrafast holds the default value on creation for the free_openai_ultrafast field.
 	group.DefaultFreeOpenaiUltrafast = groupDescFreeOpenaiUltrafast.Default.(bool)
 	// groupDescOpenaiDaybreakBlueEnabled is the schema descriptor for openai_daybreak_blue_enabled field.
-	groupDescOpenaiDaybreakBlueEnabled := groupFields[61].Descriptor()
+	groupDescOpenaiDaybreakBlueEnabled := groupFields[62].Descriptor()
 	// group.DefaultOpenaiDaybreakBlueEnabled holds the default value on creation for the openai_daybreak_blue_enabled field.
 	group.DefaultOpenaiDaybreakBlueEnabled = groupDescOpenaiDaybreakBlueEnabled.Default.(bool)
 	// groupDescOpenaiDaybreakRedEnabled is the schema descriptor for openai_daybreak_red_enabled field.
-	groupDescOpenaiDaybreakRedEnabled := groupFields[62].Descriptor()
+	groupDescOpenaiDaybreakRedEnabled := groupFields[63].Descriptor()
 	// group.DefaultOpenaiDaybreakRedEnabled holds the default value on creation for the openai_daybreak_red_enabled field.
 	group.DefaultOpenaiDaybreakRedEnabled = groupDescOpenaiDaybreakRedEnabled.Default.(bool)
 	// groupDescRequireOauthOnly is the schema descriptor for require_oauth_only field.
-	groupDescRequireOauthOnly := groupFields[63].Descriptor()
+	groupDescRequireOauthOnly := groupFields[64].Descriptor()
 	// group.DefaultRequireOauthOnly holds the default value on creation for the require_oauth_only field.
 	group.DefaultRequireOauthOnly = groupDescRequireOauthOnly.Default.(bool)
 	// groupDescRequirePrivacySet is the schema descriptor for require_privacy_set field.
-	groupDescRequirePrivacySet := groupFields[64].Descriptor()
+	groupDescRequirePrivacySet := groupFields[65].Descriptor()
 	// group.DefaultRequirePrivacySet holds the default value on creation for the require_privacy_set field.
 	group.DefaultRequirePrivacySet = groupDescRequirePrivacySet.Default.(bool)
 	// groupDescDefaultMappedModel is the schema descriptor for default_mapped_model field.
-	groupDescDefaultMappedModel := groupFields[65].Descriptor()
+	groupDescDefaultMappedModel := groupFields[66].Descriptor()
 	// group.DefaultDefaultMappedModel holds the default value on creation for the default_mapped_model field.
 	group.DefaultDefaultMappedModel = groupDescDefaultMappedModel.Default.(string)
 	// group.DefaultMappedModelValidator is a validator for the "default_mapped_model" field. It is called by the builders before save.
 	group.DefaultMappedModelValidator = groupDescDefaultMappedModel.Validators[0].(func(string) error)
 	// groupDescMessagesDispatchModelConfig is the schema descriptor for messages_dispatch_model_config field.
-	groupDescMessagesDispatchModelConfig := groupFields[66].Descriptor()
+	groupDescMessagesDispatchModelConfig := groupFields[67].Descriptor()
 	// group.DefaultMessagesDispatchModelConfig holds the default value on creation for the messages_dispatch_model_config field.
 	group.DefaultMessagesDispatchModelConfig = groupDescMessagesDispatchModelConfig.Default.(domain.OpenAIMessagesDispatchModelConfig)
 	// groupDescModelAllowlist is the schema descriptor for model_allowlist field.
-	groupDescModelAllowlist := groupFields[67].Descriptor()
+	groupDescModelAllowlist := groupFields[68].Descriptor()
 	// group.DefaultModelAllowlist holds the default value on creation for the model_allowlist field.
 	group.DefaultModelAllowlist = groupDescModelAllowlist.Default.(domain.GroupModelAllowlist)
 	// groupDescCodexModelsManifestConfig is the schema descriptor for codex_models_manifest_config field.
-	groupDescCodexModelsManifestConfig := groupFields[68].Descriptor()
+	groupDescCodexModelsManifestConfig := groupFields[69].Descriptor()
 	// group.DefaultCodexModelsManifestConfig holds the default value on creation for the codex_models_manifest_config field.
 	group.DefaultCodexModelsManifestConfig = groupDescCodexModelsManifestConfig.Default.(domain.GroupCodexModelsManifestConfig)
 	// groupDescRpmLimit is the schema descriptor for rpm_limit field.
-	groupDescRpmLimit := groupFields[69].Descriptor()
+	groupDescRpmLimit := groupFields[70].Descriptor()
 	// group.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	group.DefaultRpmLimit = groupDescRpmLimit.Default.(int)
 	// groupDescMaxReasoningEffort is the schema descriptor for max_reasoning_effort field.
-	groupDescMaxReasoningEffort := groupFields[70].Descriptor()
+	groupDescMaxReasoningEffort := groupFields[71].Descriptor()
 	// group.DefaultMaxReasoningEffort holds the default value on creation for the max_reasoning_effort field.
 	group.DefaultMaxReasoningEffort = groupDescMaxReasoningEffort.Default.(string)
 	// group.MaxReasoningEffortValidator is a validator for the "max_reasoning_effort" field. It is called by the builders before save.
 	group.MaxReasoningEffortValidator = groupDescMaxReasoningEffort.Validators[0].(func(string) error)
 	// groupDescMaxReasoningEffortOverLimit is the schema descriptor for max_reasoning_effort_over_limit field.
-	groupDescMaxReasoningEffortOverLimit := groupFields[71].Descriptor()
+	groupDescMaxReasoningEffortOverLimit := groupFields[72].Descriptor()
 	// group.DefaultMaxReasoningEffortOverLimit holds the default value on creation for the max_reasoning_effort_over_limit field.
 	group.DefaultMaxReasoningEffortOverLimit = groupDescMaxReasoningEffortOverLimit.Default.(string)
 	// group.MaxReasoningEffortOverLimitValidator is a validator for the "max_reasoning_effort_over_limit" field. It is called by the builders before save.
 	group.MaxReasoningEffortOverLimitValidator = groupDescMaxReasoningEffortOverLimit.Validators[0].(func(string) error)
 	// groupDescReasoningEffortMappings is the schema descriptor for reasoning_effort_mappings field.
-	groupDescReasoningEffortMappings := groupFields[72].Descriptor()
+	groupDescReasoningEffortMappings := groupFields[73].Descriptor()
 	// group.DefaultReasoningEffortMappings holds the default value on creation for the reasoning_effort_mappings field.
 	group.DefaultReasoningEffortMappings = groupDescReasoningEffortMappings.Default.([]domain.ReasoningEffortMapping)
 	// groupDescProfitControlEnabled is the schema descriptor for profit_control_enabled field.
-	groupDescProfitControlEnabled := groupFields[73].Descriptor()
+	groupDescProfitControlEnabled := groupFields[74].Descriptor()
 	// group.DefaultProfitControlEnabled holds the default value on creation for the profit_control_enabled field.
 	group.DefaultProfitControlEnabled = groupDescProfitControlEnabled.Default.(bool)
 	// groupDescProfitMinMargin is the schema descriptor for profit_min_margin field.
-	groupDescProfitMinMargin := groupFields[74].Descriptor()
+	groupDescProfitMinMargin := groupFields[75].Descriptor()
 	// group.DefaultProfitMinMargin holds the default value on creation for the profit_min_margin field.
 	group.DefaultProfitMinMargin = groupDescProfitMinMargin.Default.(float64)
 	// groupDescProfitSafetyBuffer is the schema descriptor for profit_safety_buffer field.
-	groupDescProfitSafetyBuffer := groupFields[75].Descriptor()
+	groupDescProfitSafetyBuffer := groupFields[76].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()

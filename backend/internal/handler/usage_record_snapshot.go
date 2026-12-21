@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -99,7 +100,9 @@ func (h *OpenAIGatewayHandler) submitFrozenOpenAIUsageRecord(parent context.Cont
 		}
 		if err != nil {
 			if options.videoClaimID != "" && record.User != nil && record.APIKey != nil {
-				if releaseErr := h.gatewayService.ReleaseGrokVideoBilling(ctx, options.videoClaimID, record.User.ID, record.APIKey.ID); releaseErr != nil {
+				releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+				defer cancel()
+				if releaseErr := h.gatewayService.ReleaseGrokVideoBilling(releaseCtx, options.videoClaimID, record.User.ID, record.APIKey.ID); releaseErr != nil {
 					logger.L().Warn("grok_media.video_billing_claim_release_failed", zap.String("request_id", options.videoClaimID), zap.Error(releaseErr))
 				}
 			}

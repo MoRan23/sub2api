@@ -20,7 +20,7 @@ func usageBillingSnapshotTestGroup() *Group {
 		ID: 10, Platform: PlatformOpenAI, SubscriptionType: SubscriptionTypeSubscription, Hydrated: true,
 		RateMultiplier: 1.5, PeakRateEnabled: true, PeakStart: "10:00", PeakEnd: "12:00", PeakRateMultiplier: 2.5,
 		ImageCountBilling: true, ImageRateIndependent: true, ImageRateMultiplier: 1.2,
-		ImagePrice1K: p(1), ImagePrice2K: p(2), ImagePrice4K: p(4),
+		ImagePrice1K: p(1), ImagePrice2K: p(2), ImagePrice4K: p(4), ImagePrice8K: p(8),
 		VideoRateIndependent: true, VideoRateMultiplier: 1.3,
 		VideoPrice480P: p(0.1), VideoPrice720P: p(0.2), VideoPrice1080P: p(0.4),
 		VideoModelPrices:      map[string]map[string]float64{"video": {"480p": 0.3, "720p": 0.5}},
@@ -94,7 +94,7 @@ func usageBillingSnapshotTestMutateGroup(g *Group) {
 	g.ImageCountBilling, g.ImageRateIndependent, g.VideoRateIndependent = false, false, false
 	g.ImageRateMultiplier, g.VideoRateMultiplier = 999, 999
 	g.LongContextPricingEnabled, g.FreeOpenAIFast, g.FreeOpenAIUltrafast = false, false, false
-	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K,
+	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K, g.ImagePrice8K,
 		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k, g.DeepSeekSearchPricePer1K, g.DeepSeekFetchPricePer1K,
 		g.AudioRealtimePricePerMin, g.AudioTTSPricePerMillionChars, g.AudioSTTPricePerHour)
 	usageBillingSnapshotTestMutateNested(g.ModelPricing, g.VideoModelPrices)
@@ -107,7 +107,7 @@ func usageBillingSnapshotTestMutateAuthGroup(g *APIKeyAuthGroupSnapshot) {
 	g.ImageCountBilling, g.ImageRateIndependent, g.VideoRateIndependent = false, false, false
 	g.ImageRateMultiplier, g.VideoRateMultiplier = 999, 999
 	g.LongContextPricingEnabled, g.FreeOpenAIFast, g.FreeOpenAIUltrafast = false, false, false
-	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K,
+	usageBillingSnapshotTestMutatePointers(g.ImagePrice1K, g.ImagePrice2K, g.ImagePrice4K, g.ImagePrice8K,
 		g.VideoPrice480P, g.VideoPrice720P, g.VideoPrice1080P, g.WebSearchPricePerCall, g.SearchPricePer1k, g.DeepSeekSearchPricePer1K, g.DeepSeekFetchPricePer1K,
 		g.AudioRealtimePricePerMin, g.AudioTTSPricePerMillionChars, g.AudioSTTPricePerHour)
 	usageBillingSnapshotTestMutateNested(g.ModelPricing, g.VideoModelPrices)

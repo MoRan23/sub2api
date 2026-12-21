@@ -39,7 +39,7 @@ func TestSharedCandidateRuntimeMappingChangeDoesNotWriteMaster(t *testing.T) {
 	t.Cleanup(func() { xai.SetRuntimeModelMappingOptions(original) })
 	master := &Account{Platform: PlatformGrok}
 	master.PrepareSharedSnapshot()
-	preparedVersion := master.modelMappingCacheRuntimeVersion
+	preparedVersion := master.preparedMapping.version
 	xai.SetRuntimeModelMappingOptions(original)
 	require.NotEqual(t, preparedVersion, xai.RuntimeModelMappingVersion())
 	var wg sync.WaitGroup
@@ -53,6 +53,6 @@ func TestSharedCandidateRuntimeMappingChangeDoesNotWriteMaster(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	require.Equal(t, preparedVersion, master.modelMappingCacheRuntimeVersion)
-	require.True(t, master.modelMappingCacheShared)
+	require.Equal(t, preparedVersion, master.preparedMapping.version)
+	require.Same(t, master.preparedMapping, master.modelMappingCache)
 }

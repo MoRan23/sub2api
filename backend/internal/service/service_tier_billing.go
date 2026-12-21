@@ -36,13 +36,13 @@ func ResolveBillingServiceTierWithCosts(requested, observed string, requestedCos
 	if observed == "" || observed == requested {
 		return resolution
 	}
-	if requested == "" || !isKnownBillingServiceTier(requested) || !isKnownBillingServiceTier(observed) {
+	if !isKnownBillingServiceTier(requested) || !isKnownBillingServiceTier(observed) {
 		return resolution
 	}
 	if !isValidServiceTierComparisonCost(requestedCost) || !isValidServiceTierComparisonCost(observedCost) {
 		return resolution
 	}
-	if observedCost.TotalCost > requestedCost.TotalCost {
+	if observedCost.TotalCost > requestedCost.TotalCost || (requested == "" && observedCost.TotalCost == requestedCost.TotalCost) {
 		return resolution
 	}
 	resolution.Billing = observed
@@ -52,7 +52,7 @@ func ResolveBillingServiceTierWithCosts(requested, observed string, requestedCos
 
 func isKnownBillingServiceTier(tier string) bool {
 	switch normalizeBillingServiceTier(tier) {
-	case "default", "standard", "auto", "scale", "priority", "fast", "flex", "ultrafast":
+	case "", "default", "standard", "auto", "scale", "priority", "fast", "flex", "ultrafast":
 		return true
 	default:
 		return false

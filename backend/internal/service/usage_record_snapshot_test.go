@@ -40,6 +40,8 @@ func usageSnapshotTestSubjects() (*APIKey, *User, *Account, *UserSubscription) {
 
 func TestUsageRecordSnapshotOwnsMutableBillingValues(t *testing.T) {
 	key, user, account, sub := usageSnapshotTestSubjects()
+	key.Group.ImagePrice8K = usageSnapshotTestValue(8.25)
+	gateway := SnapshotRecordUsageInput(&RecordUsageInput{APIKey: key, CyberBlocked: true})
 	tier, effort, firstToken := "priority", "high", 12
 	result := &OpenAIForwardResult{RequestID: "upstream", Model: "gpt-4o", Usage: OpenAIUsage{InputTokens: 1000, OutputTokens: 100},
 		ServiceTier: &tier, ReasoningEffort: &effort, FirstTokenMs: &firstToken,
@@ -72,6 +74,10 @@ func TestUsageRecordSnapshotOwnsMutableBillingValues(t *testing.T) {
 	result.AudioUsage.DurationOrUnits = 99
 	result.UpstreamHeaders.Set("X-Upstream-ID", "reused-header")
 	*key.GroupID = 999
+	*key.Group.ImagePrice8K = 99
+	require.Equal(t, 8.25, *got.APIKey.Group.ImagePrice8K)
+	require.Equal(t, 8.25, *gateway.APIKey.Group.ImagePrice8K)
+	require.True(t, gateway.CyberBlocked)
 	*key.Group.ModelPricing[0].InputPrice = 99
 	*key.Group.ModelPricing[0].UltrafastMultiplier = 99
 	*key.Group.ModelPricing[0].Intervals[0].MaxTokens = 999
