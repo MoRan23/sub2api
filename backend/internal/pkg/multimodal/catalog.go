@@ -474,7 +474,7 @@ func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (
 			case strings.HasPrefix(id, "claude-"):
 				m.Protocols = []string{"anthropic"}
 			case strings.HasPrefix(id, "gpt-"), strings.HasPrefix(id, "deepseek-"):
-				m.Protocols = []string{"responses", "chat_completions"}
+				m.Protocols = []string{"responses", "chat_completions", "anthropic"}
 			default:
 				m.Protocols = []string{"chat_completions"}
 			}

@@ -7,11 +7,79 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	mm "github.com/Wei-Shaw/sub2api/internal/pkg/multimodal"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
+
+func TestMultimodalMessagesProtocolSelection(t *testing.T) {
+	models, err := mm.MergeText([]byte(`{"data":[
+		{"id":"deepseek-v4.1-flash-1214"},
+		{"id":"gpt-6.3-astra"},
+		{"id":"deepseek-restricted","supported_endpoints":["/v1/responses","/v1/chat/completions"]},
+		{"id":"deepseek-empty","supported_endpoints":[]}
+	]}`), nil, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	account := mmAccount(1, mm.Plan{AllowPaid: true})
+	gateway := &OpenAIGatewayService{}
+	for _, id := range []string{"deepseek-v4.1-flash-1214", "gpt-6.3-astra"} {
+		require.Contains(t, models[id].Protocols, APIProtocolAnthropic)
+		for _, protocols := range [][]string{nil, models[id].Protocols} {
+			account.mediaText = &mediaTextRoute{protocols: protocols}
+			for _, inbound := range []string{APIProtocolAnthropic, APIProtocolChatCompletions, APIProtocolResponses} {
+				require.Equal(t, inbound, gateway.resolveUpstreamProtocolFor(t.Context(), account, inbound, id), id)
+			}
+		}
+	}
+	const restricted = "deepseek-restricted"
+	account.mediaText = &mediaTextRoute{protocols: models[restricted].Protocols}
+	require.Equal(t, APIProtocolResponses, gateway.resolveUpstreamProtocolFor(t.Context(), account, APIProtocolAnthropic, restricted))
+	require.True(t, models["deepseek-empty"].Pending)
+}
+
+func TestMultimodalDeepSeekMessagesPassthrough(t *testing.T) {
+	const id = "deepseek-v4.1-flash-1214"
+	models, err := mm.MergeText([]byte(`{"data":[{"id":"deepseek-v4.1-flash-1214",
+		"architecture":{"output_modalities":["text"]},"pricing":{"unit":"1m_tokens","input":0.3,"output":1.2}}]}`), nil, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	account := mmAccount(1, mm.Plan{AllowPaid: true})
+	store := &mmState{states: map[int64]MediaCatalogState{account.ID: {
+		Revision: mediaRevision(account), Catalog: mm.Catalog{Models: models},
+	}}}
+	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{account}}}
+	svc := NewMultimodalService(gateway, store)
+	t.Cleanup(svc.Stop)
+	routes, err := svc.textRoutes(t.Context(), 1, id)
+	require.NoError(t, err)
+	account.mediaText = routes[account.ID]
+	require.NotNil(t, account.mediaText)
+	for _, stream := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stream=%t", stream), func(t *testing.T) {
+			response := nativeAnthropicBufferedResponse()
+			if stream {
+				response = nativeAnthropicStreamResponse()
+			}
+			upstream := &httpUpstreamRecorder{resp: response}
+			forwarder := openAIClientToolsTestService(upstream)
+			body := []byte(fmt.Sprintf(`{"model":%q,"stream":%t,"max_tokens":128,
+				"system":[{"type":"text","text":"Instructions","cache_control":{"type":"ephemeral"}}],
+				"tools":[{"name":"lookup","input_schema":{"type":"object"}}],
+				"messages":[{"role":"user","content":"hi"}]}`, id, stream))
+			c, rec := deepSeekForwardContext(body, "/v1/messages", OpenAIClientTransportHTTP)
+			result, err := forwarder.ForwardAsAnthropic(t.Context(), c, account, body, "", "")
+			require.NoError(t, err)
+			require.Equal(t, "https://relay.example/v1/messages", upstream.lastReq.URL.String())
+			require.JSONEq(t, string(body), string(upstream.lastBody))
+			require.Equal(t, "/v1/messages", GetActualOpenAIUpstreamEndpoint(c))
+			require.Equal(t, "/v1/messages", result.UpstreamEndpoint)
+			require.EqualValues(t, 93, result.Usage.InputTokens)
+			require.EqualValues(t, 16, result.Usage.OutputTokens)
+			require.Contains(t, rec.Body.String(), "pong")
+		})
+	}
+}
 
 func TestMultimodalNativeTextRequests(t *testing.T) {
 	cases := []struct {

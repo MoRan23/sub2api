@@ -103,8 +103,8 @@ var providerProfiles = map[string]*ProviderProfile{
 				},
 				ProtocolRules: []ProtocolRule{
 					{Pattern: "claude-*", Protocol: APIProtocolAnthropic},
-					{Pattern: "gpt-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions}},
-					{Pattern: "deepseek-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions}},
+					{Pattern: "gpt-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions, APIProtocolAnthropic}},
+					{Pattern: "deepseek-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions, APIProtocolAnthropic}},
 				},
 			},
 		},

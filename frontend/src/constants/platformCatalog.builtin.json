@@ -335,7 +335,8 @@
                 "protocol": "responses",
                 "protocols": [
                   "responses",
-                  "chat_completions"
+                  "chat_completions",
+                  "anthropic"
                 ]
               },
               {
@@ -343,7 +344,8 @@
                 "protocol": "responses",
                 "protocols": [
                   "responses",
-                  "chat_completions"
+                  "chat_completions",
+                  "anthropic"
                 ]
               }
             ]
