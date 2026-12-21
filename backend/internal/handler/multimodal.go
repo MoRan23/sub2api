@@ -167,6 +167,10 @@ func (h *OpenAIGatewayHandler) mediaSubmit(c *gin.Context, key *service.APIKey, 
 		mediaError(c, err)
 		return
 	}
+	if job.Result.RateLimited {
+		mediaError(c, service.ErrMediaBusy)
+		return
+	}
 	if job.Status == "failed" {
 		mediaError(c, service.ErrMediaUpstream)
 		return

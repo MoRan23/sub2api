@@ -43,6 +43,7 @@ type mmState struct {
 	book    mm.PriceBook
 	job     *MediaTask
 	updates int
+	delay   time.Duration
 	assets  map[string]MediaAsset
 }
 
@@ -142,8 +143,9 @@ func (r *mmState) Settle(_ context.Context, j *MediaTask) (bool, error) {
 	j.SettledAmount = &amount
 	return true, nil
 }
-func (r *mmState) UpdateTask(_ context.Context, _ *MediaTask, _ time.Duration) error {
+func (r *mmState) UpdateTask(_ context.Context, _ *MediaTask, delay time.Duration) error {
 	r.updates++
+	r.delay = delay
 	return nil
 }
 
@@ -380,7 +382,7 @@ func TestMultimodalTextSelectionAndCost(t *testing.T) {
 	require.Equal(t, 1, chosen.WaitPlan.MaxConcurrency)
 	require.Equal(t, 5, covered.Concurrency)
 	require.Nil(t, covered.mediaText)
-	require.Equal(t, APIProtocolAnthropic, gateway.resolveUpstreamProtocolFor(ctx, chosen.Account, APIProtocolResponses, id))
+	require.Equal(t, APIProtocolResponses, gateway.resolveUpstreamProtocolFor(ctx, chosen.Account, APIProtocolResponses, id))
 
 	peakAt := time.Date(2026, 12, 10, 12, 0, 0, 0, timezone.Location())
 	require.True(t, group.inPeakPeriod(peakAt))
@@ -409,6 +411,74 @@ func TestMultimodalTextSelectionAndCost(t *testing.T) {
 	require.Equal(t, paid.ID, continued.Account.ID)
 	_, _, err = svc.selectText(ctx, &group.ID, "unlisted", "", nil, selectFn)
 	require.ErrorIs(t, err, ErrNoAvailableAccounts)
+
+	now := time.Now()
+	setAccountModelRateLimitSnapshot(covered, id, now.Add(time.Minute), multimodalModelRateLimitReason, now)
+	routes, err := svc.textRoutes(ctx, group.ID, id)
+	require.NoError(t, err)
+	require.NotContains(t, routes, covered.ID)
+	require.Contains(t, routes, paid.ID)
+	setAccountModelRateLimitSnapshot(covered, id, now.Add(-time.Second), multimodalModelRateLimitReason, now.Add(-time.Minute))
+	routes, err = svc.textRoutes(ctx, group.ID, id)
+	require.NoError(t, err)
+	require.Contains(t, routes, covered.ID)
+}
+
+func TestMultimodalMedia429ReleasesSlotAndPreservesUncertainSubmissions(t *testing.T) {
+	ctx := t.Context()
+	raw, err := os.ReadFile("../pkg/multimodal/testdata/media_catalog.json")
+	require.NoError(t, err)
+	rates, err := mm.RateCatalog(raw)
+	require.NoError(t, err)
+	models, err := mm.MergeMedia([]byte(`{"data":[{"id":"happywan"},{"id":"magi-2"}]}`), rates, mm.Catalog{}, time.Now())
+	require.NoError(t, err)
+	a := mmAccount(1, mm.Plan{AllowPaid: true})
+	store := &mmState{states: map[int64]MediaCatalogState{a.ID: {
+		Revision: mediaRevision(a), Catalog: mm.Catalog{Models: models},
+	}}}
+	limits := &errorPolicyRepoStub{}
+	gateway := &OpenAIGatewayService{accountRepo: mmAccounts{AccountRepository: limits, entries: []*Account{a}}}
+	var calls []string
+	gateway.httpUpstream = mmTransport{send: func(req *http.Request, _ int64) (int, string) {
+		calls = append(calls, req.Method)
+		if req.Method == http.MethodGet {
+			return http.StatusOK, `{"task_id":"remote","status":"running"}`
+		}
+		require.Equal(t, store.job.ID, req.Header.Get("Idempotency-Key"))
+		return http.StatusTooManyRequests, `{"error":{"headers":{"retry-after":"90"}}}`
+	}}
+	svc := NewMultimodalService(gateway, store)
+	t.Cleanup(svc.Stop)
+	group := &Group{ID: 18, Platform: PlatformMultimodal, RateMultiplier: 1}
+	req := MediaSubmitRequest{Key: &APIKey{ID: 1, UserID: 3, GroupID: &group.ID, Group: group}, Operation: "videos/tasks",
+		Body: []byte(`{"model":"happywan","prompt":"test","resolution":"720p","seconds":"5"}`)}
+	job, err := svc.Submit(ctx, req)
+	require.NoError(t, err)
+	require.Len(t, limits.modelRateLimitCalls, 1)
+	require.Equal(t, "happywan", limits.modelRateLimitCalls[0].scope)
+	require.True(t, job.Result.RateLimited)
+	require.Equal(t, "failed", job.Status)
+	require.True(t, job.Terminal())
+	require.Zero(t, *job.SettledAmount)
+	_, err = svc.candidates(ctx, req)
+	require.ErrorIs(t, err, ErrMediaBusy)
+	retry := &MediaTask{ID: job.ID, Snapshot: job.Snapshot, Payload: req.Body, Status: "submitting", Attempts: 1}
+	req.Body = []byte(`{"model":"magi-2","prompt":"test","resolution":"1080p","seconds":"5"}`)
+	choices, err := svc.candidates(ctx, req)
+	require.NoError(t, err)
+	require.Len(t, choices, 1)
+	svc.advance(ctx, a, retry)
+	require.Positive(t, store.delay)
+	require.Equal(t, []string{http.MethodPost}, calls)
+	clearAccountModelRateLimitSnapshot(a, "happywan")
+	svc.advance(ctx, a, retry)
+	require.Equal(t, 90*time.Second, store.delay)
+	require.False(t, retry.Terminal())
+	require.NotEmpty(t, retry.Payload)
+	retry.UpstreamID = "remote"
+	svc.advance(ctx, a, retry)
+	require.Equal(t, []string{http.MethodPost, http.MethodPost, http.MethodGet}, calls)
+	require.Equal(t, "running", retry.Status)
 }
 
 func TestMultimodalCatalogSubmissionAndRecovery(t *testing.T) {

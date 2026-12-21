@@ -92,19 +92,14 @@ func (p *ProviderProfile) SupportsProtocol(mode, protocol string) bool {
 // 默认端点需与前端 credentialsBuilder.ts 的预设保持一致。
 var providerProfiles = map[string]*ProviderProfile{
 	PlatformMultimodal: {
-		Platform: PlatformMultimodal, DefaultMode: AccountModePayG, Routing: ProviderRoutingByModel,
-		ModelCatalog: true,
+		Platform: PlatformMultimodal, DefaultMode: AccountModePayG, Routing: ProviderRoutingByInbound,
+		DefaultAPIProtocol: APIProtocolAdaptive,
 		Modes: map[string]ProviderEndpoints{
 			AccountModePayG: {
 				BaseURLs: map[string]string{
 					APIProtocolChatCompletions: multimodalOrigin + "/v1",
 					APIProtocolResponses:       multimodalOrigin + "/v1",
 					APIProtocolAnthropic:       multimodalOrigin,
-				},
-				ProtocolRules: []ProtocolRule{
-					{Pattern: "claude-*", Protocol: APIProtocolAnthropic},
-					{Pattern: "gpt-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions, APIProtocolAnthropic}},
-					{Pattern: "deepseek-*", Protocol: APIProtocolResponses, Protocols: []string{APIProtocolResponses, APIProtocolChatCompletions, APIProtocolAnthropic}},
 				},
 			},
 		},
@@ -300,8 +295,8 @@ func (a *Account) routesByModel() bool {
 	return profile != nil && profile.Routing == ProviderRoutingByModel
 }
 
-// RoutesProtocolByInbound 报告账号是否为按入站协议分流的多协议 API Key 供应商
-// （单一厂商型，目前即国产厂商）。这类账号共享"显式协议优先、adaptive 选同协议
+// RoutesProtocolByInbound 报告账号是否为按入站协议分流的多协议 API Key 供应商。
+// 这类账号共享"显式协议优先、adaptive 选同协议
 // 原生端点"的转发、Responses 能力标记与本地 token 估算逻辑；按模型分流的聚合
 // 平台由 protocol_rules 决定协议，走 routesByModel 分支。
 func (a *Account) RoutesProtocolByInbound() bool {

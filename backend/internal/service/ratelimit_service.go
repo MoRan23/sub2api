@@ -75,6 +75,8 @@ const geminiPrecheckCacheTTL = time.Minute
 const (
 	defaultRateLimit429CooldownSeconds = 5
 	maxRateLimit429CooldownSeconds     = 7200
+	multimodalModelCooldown            = 5 * time.Minute
+	multimodalModelRateLimitReason     = "multimodal_model_rate_limited"
 )
 
 const (
@@ -356,6 +358,10 @@ func (s *RateLimitService) HandleUpstreamError(ctx context.Context, account *Acc
 	}
 	ctx = withTempUnschedulableModel(ctx, requestedModel)
 	if isOpenAICloudflareBotBlock(account, statusCode, responseBody) {
+		return false
+	}
+	if statusCode == http.StatusTooManyRequests && account.Platform == PlatformMultimodal {
+		recordMultimodal429(ctx, s.accountRepo, account, tempUnschedulableModel(ctx, nil), headers, responseBody)
 		return false
 	}
 	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
@@ -1287,6 +1293,27 @@ func (s *RateLimitService) handleCustomErrorCode(ctx context.Context, account *A
 		return
 	}
 	slog.Warn("account_disabled_custom_error", "account_id", account.ID, "status_code", statusCode, "error", errorMsg)
+}
+
+// model is the ID sent upstream. Mapping it again could cool a different model.
+func recordMultimodal429(ctx context.Context, repo AccountRepository, account *Account, model string, headers http.Header, body []byte) time.Duration {
+	now := time.Now()
+	delay, ok := parseUpstreamRetryAfterDelay(headers, body)
+	if !ok || delay <= 0 {
+		delay = multimodalModelCooldown
+		if reset := parseOpenAIRateLimitResetTime(body); reset != nil && *reset > now.Unix() {
+			delay = time.Unix(*reset, 0).Sub(now)
+		}
+	}
+	if model == "" || !account.ShouldHandleErrorCode(http.StatusTooManyRequests) {
+		return delay
+	}
+	until := now.Add(delay)
+	setAccountModelRateLimitSnapshot(account, model, until, multimodalModelRateLimitReason, now)
+	if err := repo.SetModelRateLimit(ctx, account.ID, model, until, multimodalModelRateLimitReason); err != nil {
+		slog.Warn("multimodal_model_rate_limit_failed", "account_id", account.ID, "model", model, "error", err)
+	}
+	return delay
 }
 
 // handle429 处理429限流错误

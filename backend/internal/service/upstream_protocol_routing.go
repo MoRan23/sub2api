@@ -15,8 +15,8 @@ import (
 // /v1/chat/completions、/v1/messages 三个入站入口共用的唯一判定。
 // 只做判断，不改写请求体、不发请求；各入口再按「入站 × 上游」选择转换路径。
 //
-// inbound 为入站协议；/v1/chat/completions 收到 Responses 形状请求体时按
-// responses 计。model 仅按模型分流的账号使用，取 upstreamRoutingModel 的结果。
+// inbound 为入站协议；多模态始终以入站 URL 为准，其他账号的 Chat 入口
+// 可按 Responses 请求体识别协议。model 仅按模型分流的账号使用，取 upstreamRoutingModel 的结果。
 // catalog 为上游模型目录给出的该模型支持的协议（见 model_protocol_catalog.go），未知时为 nil。
 //
 // 优先级：

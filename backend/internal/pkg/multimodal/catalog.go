@@ -452,34 +452,7 @@ func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (
 		if m.ContextWindow == 0 {
 			m.ContextWindow = row.Get("context_length").Int()
 		}
-		endpoints := row.Get("supported_endpoints")
-		for _, e := range endpoints.Array() {
-			var protocol string
-			switch strings.TrimPrefix(e.String(), "/v1/") {
-			case "responses", "/responses":
-				protocol = "responses"
-			case "chat/completions", "/chat/completions", "chat_completions":
-				protocol = "chat_completions"
-			case "messages", "/messages", "anthropic":
-				protocol = "anthropic"
-			default:
-				continue
-			}
-			if !slices.Contains(m.Protocols, protocol) {
-				m.Protocols = append(m.Protocols, protocol)
-			}
-		}
-		if !endpoints.Exists() {
-			switch {
-			case strings.HasPrefix(id, "claude-"):
-				m.Protocols = []string{"anthropic"}
-			case strings.HasPrefix(id, "gpt-"), strings.HasPrefix(id, "deepseek-"):
-				m.Protocols = []string{"responses", "chat_completions", "anthropic"}
-			default:
-				m.Protocols = []string{"chat_completions"}
-			}
-		}
-		m.Pending = len(m.Protocols) == 0
+		m.Protocols = m.SupportedProtocols()
 		for _, field := range []string{"kind", "type", "mode"} {
 			switch strings.ToLower(row.Get(field).String()) {
 			case "embedding", "embeddings", "rerank", "moderation", "image", "video", "audio", "3d", "world":
@@ -538,6 +511,14 @@ func MergeText(body []byte, listed TextRates, previous Catalog, now time.Time) (
 }
 func (m Model) hasTier(key string) bool {
 	return slices.ContainsFunc(m.Tiers, func(t Tier) bool { return t.Key == key })
+}
+
+// SupportedProtocols keeps text routing independent of endpoint hints in old catalogs.
+func (m Model) SupportedProtocols() []string {
+	if m.Kind == Text {
+		return []string{"responses", "chat_completions", "anthropic"}
+	}
+	return m.Protocols
 }
 
 // InputModalities also normalizes cached directories created before Eco

@@ -194,7 +194,8 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	// accounts never forward the body unchanged to a Chat Completions endpoint.
 	isResponsesShape := !gjson.GetBytes(body, "messages").Exists() && gjson.GetBytes(body, "input").Exists()
 	inbound := APIProtocolChatCompletions
-	if isResponsesShape {
+	// 多模态账号以入站 URL 为准，只兼容请求体，不切换端点。
+	if isResponsesShape && account.Platform != PlatformMultimodal {
 		inbound = APIProtocolResponses
 	}
 	// 按模型分流与 adaptive 账号按请求体形状处理 Responses 形状入站；其余账号

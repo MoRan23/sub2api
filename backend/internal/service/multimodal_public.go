@@ -169,11 +169,7 @@ func (s *MultimodalService) PublicModels(ctx context.Context, group *Group) ([]M
 					item.Modalities = append(item.Modalities, mode)
 				}
 			}
-			protocols := m.Protocols
-			if m.Kind == mm.Text {
-				protocols = []string{APIProtocolResponses, APIProtocolChatCompletions, APIProtocolAnthropic}
-			}
-			for _, op := range protocols {
+			for _, op := range m.SupportedProtocols() {
 				endpoint := mediaEndpoint(op)
 				item.Endpoints = append(item.Endpoints, endpoint)
 				if schema := m.Schemas[op]; len(schema) > 0 {

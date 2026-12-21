@@ -61,7 +61,7 @@ type Offer struct {
 
 func (m Model) Offer(group, channel PriceBook, version string) Offer {
 	g, c := group.Rules[m.ID], channel.Rules[m.ID]
-	o := Offer{ID: m.ID, Kind: m.Kind, Unit: m.Unit, Protocols: m.Protocols, MinimumSeconds: m.MinimumSeconds,
+	o := Offer{ID: m.ID, Kind: m.Kind, Unit: m.Unit, Protocols: m.SupportedProtocols(), MinimumSeconds: m.MinimumSeconds,
 		LongContext: m.LongContext, Version: fmt.Sprintf("%s:%d:%d", version, channel.Version, group.Version), Status: "unpriced"}
 	for _, rule := range []Rule{c, g} {
 		if rule.MinimumSeconds != nil {

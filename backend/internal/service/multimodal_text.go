@@ -13,7 +13,6 @@ type mediaTextRoute struct {
 	card        *ChannelModelPricing
 	reference   mm.Offer
 	target      string
-	protocols   []string
 	covered     bool
 	concurrency int
 	revision    string
@@ -40,14 +39,14 @@ func (s *MultimodalService) textRoutes(ctx context.Context, groupID int64, name 
 		}
 		model := a.GetMappedModel(name)
 		m, ok := candidate.catalog.Models[model]
-		if !ok || m.Kind != mm.Text || m.Pending || !g.enabled(model) {
+		if !ok || m.Kind != mm.Text || m.Pending || !g.enabled(model) || a.isRateLimitActiveForKey(model) {
 			continue
 		}
 		covered := candidate.plan.Covers(model, mm.Spec{}, now)
 		if !covered && !candidate.plan.AllowPaid {
 			continue
 		}
-		route := &mediaTextRoute{offer: offer, card: card, target: model, protocols: m.Protocols, covered: covered, concurrency: candidate.plan.Concurrency, revision: mediaRevision(a)}
+		route := &mediaTextRoute{offer: offer, card: card, target: model, covered: covered, concurrency: candidate.plan.Concurrency, revision: mediaRevision(a)}
 		if !covered {
 			route.reference = m.Offer(mm.PriceBook{}, mm.PriceBook{}, candidate.catalog.Version)
 		}

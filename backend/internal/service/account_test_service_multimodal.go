@@ -58,6 +58,7 @@ func (s *AccountTestService) multimodalProbes(ctx context.Context, a *Account) (
 		if m.Pending {
 			continue
 		}
+		m.Protocols = m.SupportedProtocols()
 		for _, op := range m.Protocols {
 			p := multimodalProbe{model: m, operation: op}
 			switch {

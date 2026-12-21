@@ -259,7 +259,8 @@ func TestTextRate(t *testing.T) {
 	require.NoError(t, err)
 	require.InDelta(t, .00085, cost.Total(), 1e-10)
 	require.Equal(t, "unpriced", models["missing"].Offer(PriceBook{}, PriceBook{}, "").Status)
-	require.True(t, models["new"].Pending)
+	require.False(t, models["new"].Pending)
+	require.Equal(t, []string{"responses", "chat_completions", "anthropic"}, models["new"].Protocols)
 }
 func TestSchemaEntitlementAndReceipt(t *testing.T) {
 	now := time.Now()

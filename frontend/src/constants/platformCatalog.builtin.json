@@ -315,8 +315,8 @@
       "cn_provider": false,
       "multi_protocol": {
         "default_mode": "payg",
-        "routing": "by_model",
-        "model_catalog": true,
+        "default_api_protocol": "adaptive",
+        "routing": "by_inbound",
         "modes": [
           {
             "mode": "payg",
@@ -324,31 +324,7 @@
               "anthropic": "",
               "chat_completions": "",
               "responses": ""
-            },
-            "protocol_rules": [
-              {
-                "pattern": "claude-*",
-                "protocol": "anthropic"
-              },
-              {
-                "pattern": "gpt-*",
-                "protocol": "responses",
-                "protocols": [
-                  "responses",
-                  "chat_completions",
-                  "anthropic"
-                ]
-              },
-              {
-                "pattern": "deepseek-*",
-                "protocol": "responses",
-                "protocols": [
-                  "responses",
-                  "chat_completions",
-                  "anthropic"
-                ]
-              }
-            ]
+            }
           }
         ]
       }

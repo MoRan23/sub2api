@@ -192,6 +192,10 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 			reject = e
 			continue
 		}
+		if a.isRateLimitActiveForKey(id) {
+			reject = ErrMediaBusy
+			continue
+		}
 		concurrency := c.plan.GenerationLimit(m.Kind, a.Concurrency)
 		snap := MediaSnapshot{Model: id, Requested: requested, Operation: req.Operation, Endpoint: req.Endpoint, Spec: spec, Offer: offer,
 			Reference: m.Offer(mm.PriceBook{}, mm.PriceBook{}, c.catalog.Version), Rate: rate, AccountRate: a.BillingRateMultiplier(),

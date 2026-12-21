@@ -56,10 +56,11 @@ type MediaConcurrency struct {
 }
 
 type MediaResult struct {
-	Completed bool        `json:"completed,omitempty"`
-	Files     []MediaFile `json:"files,omitempty"`
-	Quote     *mm.Quote   `json:"quote,omitempty"`
-	Measured  mm.Meter    `json:"measured"`
+	RateLimited bool        `json:"rate_limited,omitempty"`
+	Completed   bool        `json:"completed,omitempty"`
+	Files       []MediaFile `json:"files,omitempty"`
+	Quote       *mm.Quote   `json:"quote,omitempty"`
+	Measured    mm.Meter    `json:"measured"`
 }
 
 type MediaFile struct {

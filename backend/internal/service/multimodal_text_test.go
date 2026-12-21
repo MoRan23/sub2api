@@ -3,6 +3,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,29 +15,83 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-func TestMultimodalMessagesProtocolSelection(t *testing.T) {
-	models, err := mm.MergeText([]byte(`{"data":[
-		{"id":"deepseek-v4.1-flash-1214"},
-		{"id":"gpt-6.3-astra"},
-		{"id":"deepseek-restricted","supported_endpoints":["/v1/responses","/v1/chat/completions"]},
-		{"id":"deepseek-empty","supported_endpoints":[]}
-	]}`), nil, mm.Catalog{}, time.Now())
-	require.NoError(t, err)
+func TestMultimodalRoutesByInbound(t *testing.T) {
 	account := mmAccount(1, mm.Plan{AllowPaid: true})
-	gateway := &OpenAIGatewayService{}
-	for _, id := range []string{"deepseek-v4.1-flash-1214", "gpt-6.3-astra"} {
-		require.Contains(t, models[id].Protocols, APIProtocolAnthropic)
-		for _, protocols := range [][]string{nil, models[id].Protocols} {
-			account.mediaText = &mediaTextRoute{protocols: protocols}
+	account.Extra["openai_responses_supported"] = false
+	require.NoError(t, json.Unmarshal([]byte(`{"api_protocol":"chat_completions","protocol_rules":[{"pattern":"*","protocol":"chat_completions"}]}`), &account.Credentials))
+	for _, id := range []string{"qwen4-max", "deepseek-v4.1-flash-1214", "gpt-6.3-astra", "claude-sonnet-5", "future-model"} {
+		for _, catalog := range [][]string{nil, {APIProtocolChatCompletions}, {APIProtocolAnthropic}} {
 			for _, inbound := range []string{APIProtocolAnthropic, APIProtocolChatCompletions, APIProtocolResponses} {
-				require.Equal(t, inbound, gateway.resolveUpstreamProtocolFor(t.Context(), account, inbound, id), id)
+				require.Equal(t, inbound, resolveUpstreamProtocol(account, inbound, id, catalog), id)
 			}
 		}
 	}
-	const restricted = "deepseek-restricted"
-	account.mediaText = &mediaTextRoute{protocols: models[restricted].Protocols}
-	require.Equal(t, APIProtocolResponses, gateway.resolveUpstreamProtocolFor(t.Context(), account, APIProtocolAnthropic, restricted))
-	require.True(t, models["deepseek-empty"].Pending)
+}
+
+func TestMultimodalChatURLWithResponsesInput(t *testing.T) {
+	body := []byte(`{"model":"qwen4-max","input":"hello","max_output_tokens":32}`)
+	upstream := &httpUpstreamRecorder{resp: deepSeekForwardHTTPResponse(`{"id":"chatcmpl-1","object":"chat.completion","model":"qwen4-max","choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]}`, "application/json")}
+	svc := openAIClientToolsTestService(upstream)
+	c, _ := deepSeekForwardContext(body, "/v1/chat/completions", OpenAIClientTransportHTTP)
+	result, err := svc.ForwardAsChatCompletions(t.Context(), c, mmAccount(1, mm.Plan{AllowPaid: true}), body, "", "")
+	require.NoError(t, err)
+	require.Equal(t, "/v1/chat/completions", upstream.lastReq.URL.Path)
+	require.Equal(t, "/v1/chat/completions", result.UpstreamEndpoint)
+	require.True(t, gjson.GetBytes(upstream.lastBody, "messages").IsArray())
+	require.False(t, gjson.GetBytes(upstream.lastBody, "input").Exists())
+}
+
+func TestMultimodal429OnlyCoolsUpstreamModel(t *testing.T) {
+	for _, tc := range []struct {
+		path   string
+		header http.Header
+		delay  time.Duration
+	}{
+		{"/v1/responses", nil, 5 * time.Minute},
+		{"/v1/messages", http.Header{"Retry-After": {"42"}}, 42 * time.Second},
+		{"/v1/chat/completions", http.Header{"Retry-After": {"0"}}, 5 * time.Minute},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			repo := &errorPolicyRepoStub{}
+			resp := deepSeekForwardHTTPResponse(`{"error":{"code":"rate_limit_exceeded","message":"rate limit"}}`, "application/json")
+			resp.StatusCode, resp.Header = http.StatusTooManyRequests, tc.header
+			upstream := &httpUpstreamRecorder{resp: resp}
+			gateway := openAIClientToolsTestService(upstream)
+			gateway.rateLimitService = &RateLimitService{accountRepo: repo}
+			account := mmAccount(1, mm.Plan{AllowPaid: true})
+			require.NoError(t, json.Unmarshal([]byte(`{"model_mapping":{"alias":"qwen4-max","other":"glm-5.4","qwen4-max":"different"}}`), &account.Credentials))
+			body := []byte(`{"model":"alias","messages":[{"role":"user","content":"hi"}],"max_tokens":32}`)
+			if tc.path == "/v1/responses" {
+				body = []byte(`{"model":"alias","input":"hi","max_output_tokens":32}`)
+			}
+			c, _ := deepSeekForwardContext(body, tc.path, OpenAIClientTransportHTTP)
+			before := time.Now()
+			var err error
+			switch tc.path {
+			case "/v1/responses":
+				_, err = gateway.Forward(t.Context(), c, account, body)
+			case "/v1/messages":
+				_, err = gateway.ForwardAsAnthropic(t.Context(), c, account, body, "", "")
+			case "/v1/chat/completions":
+				_, err = gateway.ForwardAsChatCompletions(t.Context(), c, account, body, "", "")
+			}
+			var failover *UpstreamFailoverError
+			require.ErrorAs(t, err, &failover)
+			require.Equal(t, http.StatusTooManyRequests, failover.StatusCode)
+			require.Equal(t, tc.path, upstream.lastReq.URL.Path)
+			require.Len(t, repo.modelRateLimitCalls, 1)
+			call := repo.modelRateLimitCalls[0]
+			require.Equal(t, account.ID, call.accountID)
+			require.Equal(t, "qwen4-max", call.scope)
+			require.WithinRange(t, call.resetAt, before.Add(tc.delay), time.Now().Add(tc.delay))
+			require.True(t, account.IsSchedulable())
+			require.Positive(t, account.GetModelRateLimitRemainingTime("alias"))
+			require.Zero(t, account.GetModelRateLimitRemainingTime("other"))
+			gateway.handleOpenAIAccountUpstreamError(t.Context(), account, http.StatusTooManyRequests, nil, nil)
+			require.Len(t, repo.modelRateLimitCalls, 1)
+			require.Zero(t, repo.tempCalls)
+		})
+	}
 }
 
 func TestMultimodalDeepSeekMessagesPassthrough(t *testing.T) {
@@ -98,22 +153,22 @@ func TestMultimodalNativeTextRequests(t *testing.T) {
 			`{"id":"msg_5","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn","usage":{"input_tokens":30,"cache_read_input_tokens":10,"output_tokens":3}}`,
 			"event: message_start\ndata: {\"type\":\"message_start\",\"message\":%s}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hi\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":3}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"},
 	}
-	for _, tc := range cases {
-		for _, in := range cases {
+	for _, model := range []string{"qwen4-max", "gpt-5.4", "claude-sonnet-4-6"} {
+		for _, tc := range cases {
 			for _, stream := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s-to-%s/stream=%t", in.endpoint, tc.endpoint, stream), func(t *testing.T) {
-					payload := []byte(fmt.Sprintf(`{"model":%q,"stream":%t,%s}`, tc.model, stream, in.request))
-					c, rec := deepSeekForwardContext(payload, "/v1/"+in.endpoint, OpenAIClientTransportHTTP)
-					data, format := tc.response, "application/json"
-					useSSE := stream || (tc.protocol != in.protocol && tc.protocol != APIProtocolChatCompletions)
-					if tc.protocol == APIProtocolResponses && !useSSE {
+				t.Run(fmt.Sprintf("%s/%s/stream=%t", model, tc.endpoint, stream), func(t *testing.T) {
+					payload := []byte(fmt.Sprintf(`{"model":%q,"stream":%t,%s}`, model, stream, tc.request))
+					endpoint := "/v1/" + tc.endpoint
+					c, rec := deepSeekForwardContext(payload, endpoint, OpenAIClientTransportHTTP)
+					data, format := strings.ReplaceAll(tc.response, tc.model, model), "application/json"
+					if tc.protocol == APIProtocolResponses && !stream {
 						data = gjson.Get(data, "response").Raw
 					}
-					if useSSE {
+					if stream {
 						if tc.protocol == APIProtocolChatCompletions {
 							data = strings.Replace(data, "\"message\":", "\"delta\":", 1)
 						}
-						data = fmt.Sprintf(tc.stream, data)
+						data = fmt.Sprintf(strings.ReplaceAll(tc.stream, tc.model, model), data)
 						format = "text/event-stream"
 					}
 
@@ -121,10 +176,9 @@ func TestMultimodalNativeTextRequests(t *testing.T) {
 					svc := openAIClientToolsTestService(upstream)
 					disableOpenAIForwardFixtureNormalization(svc)
 					acct := mmAccount(7, mm.Plan{AllowPaid: true})
-					acct.mediaText = &mediaTextRoute{protocols: []string{tc.protocol}}
 					var result *OpenAIForwardResult
 					var err error
-					switch in.protocol {
+					switch tc.protocol {
 					case APIProtocolResponses:
 						result, err = svc.Forward(t.Context(), c, acct, payload)
 					case APIProtocolAnthropic:
@@ -133,11 +187,13 @@ func TestMultimodalNativeTextRequests(t *testing.T) {
 						result, err = svc.ForwardAsChatCompletions(t.Context(), c, acct, payload, "", "")
 					}
 					require.NoError(t, err)
-					require.Equal(t, "https://relay.example/v1/"+tc.endpoint, upstream.lastReq.URL.String())
-					require.Equal(t, tc.model, gjson.GetBytes(upstream.lastBody, "model").String())
+					require.Equal(t, "https://relay.example"+endpoint, upstream.lastReq.URL.String())
+					require.Equal(t, model, gjson.GetBytes(upstream.lastBody, "model").String())
 					require.EqualValues(t, 1, gjson.GetBytes(upstream.lastBody, "tools.#").Int())
 					require.Empty(t, upstream.lastReq.Header.Get("ChatGPT-Account-ID"))
 					require.NotNil(t, result)
+					require.Equal(t, endpoint, GetActualOpenAIUpstreamEndpoint(c))
+					require.Equal(t, endpoint, result.UpstreamEndpoint)
 					require.EqualValues(t, 3, result.Usage.OutputTokens)
 					require.EqualValues(t, 10, result.Usage.CacheReadInputTokens)
 					require.Contains(t, rec.Body.String(), "hi")

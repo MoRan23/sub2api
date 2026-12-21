@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -66,13 +67,31 @@ func remoteTask(j *MediaTask) string {
 }
 
 func (s *MultimodalService) advance(ctx context.Context, a *Account, j *MediaTask) {
+	if j.Result.RateLimited {
+		j.Status = "failed"
+		s.finish(ctx, j)
+		return
+	}
 	timed, cancel := context.WithTimeout(ctx, 70*time.Second)
 	defer cancel()
 	var body []byte
 	var err error
 	submitting := j.UpstreamID == ""
 	if submitting {
-		body, err = s.json(timed, a, http.MethodPost, mediaPrefix+j.Snapshot.Operation, j.Payload, j.ID)
+		if delay := a.getRateLimitRemainingForKey(j.Snapshot.Model); delay > 0 {
+			s.rateLimitedSubmission(ctx, j, delay)
+			return
+		}
+		headers := http.Header{"Idempotency-Key": {j.ID}}
+		resp, requestErr := s.request(timed, a, http.MethodPost, mediaPrefix+j.Snapshot.Operation, bytes.NewReader(j.Payload), headers)
+		if requestErr == nil && resp.StatusCode == http.StatusTooManyRequests {
+			defer resp.Body.Close()
+			errorBody := s.gateway.readUpstreamErrorBody(resp)
+			delay := recordMultimodal429(ctx, s.gateway.accountRepo, a, j.Snapshot.Model, resp.Header, errorBody)
+			s.rateLimitedSubmission(ctx, j, delay)
+			return
+		}
+		body, err = mediaJSON(resp, requestErr)
 	}
 	if !submitting {
 		body, err = s.json(timed, a, http.MethodGet, remoteTask(j), nil, "")
@@ -91,6 +110,17 @@ func (s *MultimodalService) advance(ctx context.Context, a *Account, j *MediaTas
 		return
 	}
 	s.accept(timed, a, j, body)
+}
+
+func (s *MultimodalService) rateLimitedSubmission(ctx context.Context, j *MediaTask, delay time.Duration) {
+	// A previous attempt may already be running upstream. Reconcile with its original key.
+	if j.Attempts > 0 {
+		s.deferTask(ctx, j, delay)
+		return
+	}
+	j.Result.RateLimited = true
+	j.Status = "failed"
+	s.finish(ctx, j)
 }
 
 func (j *MediaTask) bindRemoteID(v gjson.Result) bool {

@@ -132,6 +132,9 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	}
 	stateCtx, cancel := openAIAccountStateContext(ctx)
 	defer cancel()
+	if statusCode == http.StatusTooManyRequests && account != nil && account.Platform == PlatformMultimodal && s != nil && s.rateLimitService != nil {
+		return s.rateLimitService.HandleUpstreamError(stateCtx, account, statusCode, headers, responseBody, canonicalModel...)
+	}
 	if s != nil && s.rateLimitService != nil && (statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden) {
 		var current bool
 		account, current = s.rateLimitService.openAIOAuthErrorAccount(stateCtx, account)

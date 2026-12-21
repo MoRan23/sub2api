@@ -27,7 +27,7 @@ func newMultimodalProbeTest(t *testing.T, a *Account, send func(*http.Request, i
 	require.NoError(t, err)
 	models, err := mm.MergeMedia(raw, prices, mm.Catalog{}, time.Now())
 	require.NoError(t, err)
-	models["chat"] = mm.Model{ID: "chat", Kind: mm.Text, Protocols: []string{"responses", "chat_completions", "anthropic"}}
+	models["chat"] = mm.Model{ID: "chat", Kind: mm.Text, Protocols: []string{"chat_completions"}}
 	state := MediaCatalogState{Revision: mediaRevision(a), Catalog: mm.Catalog{Version: "v1", Models: models}}
 	g := &OpenAIGatewayService{accountRepo: mmAccounts{entries: []*Account{a}}, httpUpstream: mmTransport{send: send}}
 	g.Multimodal = NewMultimodalService(g, &mmState{states: map[int64]MediaCatalogState{a.ID: state}})
