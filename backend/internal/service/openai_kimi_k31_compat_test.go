@@ -19,7 +19,7 @@ import (
 // A mapped Kimi name alone cannot identify a catalog-only placeholder.
 // Keep the explicit effort on the wire across all three ingress protocols.
 func TestKimiK31MappedReasoningAcrossProtocols(t *testing.T) {
-	for _, model := range []string{"k3.1-pro", "k3.1-pro-highspeed"} {
+	for _, model := range []string{"k3.1-pro", "k3.1-pro-highspeed", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"} {
 		for _, protocol := range []string{"responses", "chat/completions", "messages"} {
 			for _, effort := range []string{"max", "medium", "none"} {
 				t.Run(fmt.Sprintf("%s/%s/%s", model, protocol, effort), func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestKimiK31MappedReasoningAcrossProtocols(t *testing.T) {
 }
 
 func TestKimiK31NoneFollowsCompatibleUpstreamFilters(t *testing.T) {
-	for _, model := range []string{"k3.1-pro", "k3.1-pro-highspeed"} {
+	for _, model := range []string{"k3.1-pro", "k3.1-pro-highspeed", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"} {
 		for _, requested := range []string{model, "public-kimi"} {
 			t.Run(model+"/"+requested, func(t *testing.T) {
 				account := rawGPT56ResponsesAPIKeyAccount(requested, model)

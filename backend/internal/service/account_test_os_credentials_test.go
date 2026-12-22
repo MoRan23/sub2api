@@ -164,7 +164,7 @@ func TestAccountTestRejectsInvalidOSBeforeUpstream(t *testing.T) {
 func TestAccountTestUsesSharedCredentialAndSelectedOSRoot(t *testing.T) {
 	account := &Account{ID: 7, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Credentials: map[string]any{"access_token": "default-secret"}, Concurrency: 1}
 	repo := accountTestDefaultOSRepository(t, nil, account)
-	upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"output\":[]}}\n\n"))}}
+	upstream := &httpUpstreamRecorder{resp: &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"output_text\":\"OK\"}}\n\n"))}}
 	svc := &AccountTestService{accountRepo: repo, httpUpstream: upstream}
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()

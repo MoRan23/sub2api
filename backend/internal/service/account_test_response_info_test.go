@@ -83,7 +83,7 @@ func TestAccountTestResponseInfo_OAuthActualModelWithoutTicketDiagnostics(t *tes
 func TestAccountTestResponseInfo_MetadataObservesModelAndSafeHeadersOnly(t *testing.T) {
 	response := newJSONResponse(http.StatusOK,
 		"data: {\"type\":\"response.metadata\",\"headers\":{\"X-Codex-Turn-State\":[\"opaque-metadata\"],\"Set-Cookie\":\"__oailb=secret\",\"x-codex-safety-buffering-enabled\":\"false\"}}\n\n"+
-			"data: {\"type\":\"response.completed\",\"response\":{\"model\":\"gpt-6-astra-upstream\"}}\n\n")
+			"data: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"OK\",\"model\":\"gpt-6-astra-upstream\"}}\n\n")
 	response.Header.Set("x-codex-turn-state", "opaque-header")
 	upstream := &queuedHTTPUpstream{responses: []*http.Response{response}}
 	service := &AccountTestService{httpUpstream: upstream}
@@ -101,7 +101,7 @@ func TestAccountTestResponseInfo_MetadataObservesModelAndSafeHeadersOnly(t *test
 func TestAccountTestResponseInfo_DoesNotInferMissingModelOrSearchOutput(t *testing.T) {
 	token := "synthetic-opaque-output"
 	response := newJSONResponse(http.StatusOK, fmt.Sprintf(
-		"data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"model\":\"fake-model\",\"headers\":{\"x-codex-turn-state\":%q}}]}}\n\n", token))
+		"data: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"OK\",\"output\":[{\"model\":\"fake-model\",\"headers\":{\"x-codex-turn-state\":%q}}]}}\n\n", token))
 	service := &AccountTestService{httpUpstream: &queuedHTTPUpstream{responses: []*http.Response{response}}}
 	ctx, recorder := newTestContext()
 	require.NoError(t, service.testOpenAIAccountConnection(ctx, prepareAccountTestCredential(t, service, accountTestResponseInfoOAuth("plus")), "gpt-6-astra", "", ""))
@@ -118,7 +118,7 @@ func TestAccountTestResponseInfo_ShadowUsesCredentialParent(t *testing.T) {
 		ParentAccountID: &parent.ID, QuotaDimension: QuotaDimensionSpark, Concurrency: 1,
 		Credentials: map[string]any{"plan_type": "plus"},
 	}
-	response := newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\",\"response\":{\"model\":\"gpt-5.3-codex-spark\"}}\n\n")
+	response := newJSONResponse(http.StatusOK, "data: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"OK\",\"model\":\"gpt-5.3-codex-spark\"}}\n\n")
 	response.Header.Set("x-codex-turn-state", "opaque-parent")
 	repo := &openAIAccountTestRepo{mockAccountRepoForGemini: mockAccountRepoForGemini{
 		accountsByID: map[int64]*Account{parent.ID: parent, shadow.ID: shadow},
