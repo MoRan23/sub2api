@@ -13,6 +13,7 @@
         :show-rate="false"
         class="groupOptionItemBadge"
       />
+      <GroupRateNotice v-if="rateSchedule" :schedule="rateSchedule" />
       <!-- Row 2: description with top spacing -->
       <span
         v-if="description"
@@ -27,7 +28,8 @@
       <div class="flex shrink-0 flex-col items-end gap-1">
         <!-- Rate pill (platform color) -->
         <span v-if="rateMultiplier !== undefined" :class="['inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', ratePillClass]">
-          <template v-if="hasCustomRate">
+          <template v-if="active">{{ displayRate(active.rate_multiplier) }}</template>
+          <template v-else-if="hasCustomRate">
             <span class="mr-1 line-through opacity-50">{{ rateMultiplier }}x</span>
             <span class="font-bold">{{ userRateMultiplier }}x</span>
           </template>
@@ -65,6 +67,10 @@ import GroupBadge from './GroupBadge.vue'
 import type { SubscriptionType, GroupPlatform } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import GroupRateNotice from './GroupRateNotice.vue'
+import type { GroupRateSchedule } from '@/types'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
+import { activeRatePeriod, displayRate } from '@/utils/group-rates'
 
 const { t } = useI18n()
 
@@ -73,6 +79,7 @@ interface Props {
   platform: GroupPlatform
   subscriptionType?: SubscriptionType
   rateMultiplier?: number
+  rateSchedule?: GroupRateSchedule
   userRateMultiplier?: number | null
   peakRateEnabled?: boolean
   peakStart?: string
@@ -90,6 +97,9 @@ const props = withDefaults(defineProps<Props>(), {
   userRateMultiplier: null,
   peakRateEnabled: false
 })
+
+const now = useGroupRateClock(() => props.rateSchedule?.observed_at)
+const active = computed(() => activeRatePeriod(props.rateSchedule, now.value))
 
 // Whether user has a custom rate different from default
 const hasCustomRate = computed(() => {

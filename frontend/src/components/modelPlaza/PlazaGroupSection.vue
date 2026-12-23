@@ -32,6 +32,7 @@
           {{ t('modelPlaza.badges.subscription') }}
         </span>
       </div>
+      <GroupRateNotice v-if="group.rate_schedule" :schedule="group.rate_schedule" />
       <p v-if="group.description" class="mt-2 text-sm text-gray-500 dark:text-dark-400">
         {{ group.description }}
       </p>
@@ -79,6 +80,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
+import GroupRateNotice from '@/components/common/GroupRateNotice.vue'
 import PlazaMultimodalModels from './PlazaMultimodalModels.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'

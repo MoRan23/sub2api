@@ -1678,6 +1678,9 @@ func filterSchedulerUpstreamBillingProbe(value any) map[string]any {
 	for _, key := range []string{
 		"billing_scope",
 		"resolved_rate_multiplier",
+		"regular_rate_multiplier",
+		"temporary_rate_starts_at",
+		"temporary_rate_ends_at",
 		"peak_rate_enabled",
 		"peak_start",
 		"peak_end",

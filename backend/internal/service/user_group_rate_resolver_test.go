@@ -44,6 +44,14 @@ func TestUserGroupRateResolverResolve_FallbackForNilResolverAndInvalidIDs(t *tes
 	require.Equal(t, 1.4, resolver.Resolve(context.Background(), 101, 0, 1.4))
 }
 
+func TestUserGroupRateResolverUsesCurrentGroupWhenNoOverride(t *testing.T) {
+	repo := &userGroupRateResolverRepoStub{}
+	resolver := newUserGroupRateResolver(repo, nil, time.Minute, nil, "")
+	require.Equal(t, 1.5, resolver.Resolve(t.Context(), 101, 202, 1.5))
+	require.Equal(t, 1.2, resolver.Resolve(t.Context(), 101, 202, 1.2))
+	require.Equal(t, 1, repo.calls)
+}
+
 func TestUserGroupRateResolverResolve_InvalidCacheEntryLoadsRepoAndCaches(t *testing.T) {
 	resetGatewayHotpathStatsForTest()
 

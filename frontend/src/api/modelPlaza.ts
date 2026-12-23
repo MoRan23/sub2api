@@ -58,6 +58,7 @@ export interface PlazaModel {
 }
 
 export interface ModelPlazaGroup {
+  rate_schedule?: import('@/types').GroupRateSchedule
   id: number
   name: string
   description: string

@@ -135,6 +135,32 @@ func TestGatewayHandlerKeyBillingInfoUsesUserOverride(t *testing.T) {
 	require.Equal(t, 0.5, got.EffectiveRateMultiplier)
 }
 
+func TestBuildKeyBillingInfoTemporaryRate(t *testing.T) {
+	start := time.Date(2026, time.July, 12, 10, 0, 0, 0, timezone.Location())
+	end := start.Add(time.Hour)
+	group := &service.Group{
+		ID: 7, RateMultiplier: 1.5, SubscriptionType: service.SubscriptionTypeSubscription,
+		PeakRateEnabled: true, PeakStart: "09:00", PeakEnd: "18:00", PeakRateMultiplier: 1.5,
+		TemporaryRates: []service.GroupTemporaryRate{{Enabled: true, StartsAt: start, EndsAt: end, RateMultiplier: 1.2}},
+	}
+	key := &service.APIKey{GroupID: &group.ID, Group: group}
+	active := buildKeyBillingInfo(key, 1.4, start)
+	require.Equal(t, 1.2, active.GroupRateMultiplier)
+	require.InDelta(t, 1.12, *active.UserRateMultiplier, 1e-12)
+	require.InDelta(t, 1.12, active.ResolvedRateMultiplier, 1e-12)
+	require.InDelta(t, 1.68, active.EffectiveRateMultiplier, 1e-12)
+	require.Equal(t, 1.4, *active.RegularRateMultiplier)
+	require.Equal(t, start, *active.TemporaryRateStartsAt)
+	require.Equal(t, end, *active.TemporaryRateEndsAt)
+
+	regular := buildKeyBillingInfo(key, 1.4, end)
+	require.Equal(t, 1.5, regular.GroupRateMultiplier)
+	require.Equal(t, 1.4, regular.ResolvedRateMultiplier)
+	require.Nil(t, regular.RegularRateMultiplier)
+	require.Nil(t, regular.TemporaryRateStartsAt)
+	require.Nil(t, regular.TemporaryRateEndsAt)
+}
+
 func TestBuildKeyBillingInfoAppliesPeakMultiplier(t *testing.T) {
 	groupID := int64(7)
 	apiKey := &service.APIKey{

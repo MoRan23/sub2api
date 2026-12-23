@@ -10,6 +10,17 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// Cache the absence of a personal rate, not the group price from an earlier
+// request. Each request may use a different snapshot of the group settings.
+const noUserGroupRate = -1.0
+
+func resolvedUserRate(cached, groupDefault float64) float64 {
+	if cached == noUserGroupRate {
+		return groupDefault
+	}
+	return cached
+}
+
 type userGroupRateResolver struct {
 	repo         UserGroupRateRepository
 	cache        *gocache.Cache
@@ -51,7 +62,7 @@ func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int
 		if cached, ok := r.cache.Get(key); ok {
 			if multiplier, castOK := cached.(float64); castOK {
 				userGroupRateCacheHitTotal.Add(1)
-				return multiplier
+				return resolvedUserRate(multiplier, groupDefaultMultiplier)
 			}
 		}
 	}
@@ -76,7 +87,7 @@ func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int
 			return nil, repoErr
 		}
 
-		multiplier := groupDefaultMultiplier
+		multiplier := noUserGroupRate
 		if userRate != nil {
 			multiplier = *userRate
 		}
@@ -99,5 +110,5 @@ func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int
 		userGroupRateCacheFallbackTotal.Add(1)
 		return groupDefaultMultiplier
 	}
-	return multiplier
+	return resolvedUserRate(multiplier, groupDefaultMultiplier)
 }

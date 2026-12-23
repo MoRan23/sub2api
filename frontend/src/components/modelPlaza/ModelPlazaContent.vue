@@ -72,6 +72,8 @@ import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
+import { activeRatePeriod } from '@/utils/group-rates'
 
 const props = defineProps<{
   response: ModelPlazaResponse | null
@@ -100,15 +102,28 @@ const descriptionHtml = computed(() => {
 
 /** 生效倍率 = 用户专属倍率 ?? 分组默认倍率。 */
 function effectiveRate(g: ModelPlazaGroup): number {
-  return g.user_rate_multiplier ?? g.rate_multiplier
+  return Number((g.user_rate_multiplier ?? g.rate_multiplier).toPrecision(10))
 }
+
+const now = useGroupRateClock(() => props.response?.groups.find(g => g.rate_schedule)?.rate_schedule?.observed_at)
+const currentGroups = computed(() => (props.response?.groups ?? []).map(group => {
+  const period = activeRatePeriod(group.rate_schedule, now.value)
+  if (!period) return group
+  return {
+    ...group,
+    rate_multiplier: period.group_rate_multiplier,
+    user_rate_multiplier: period.rate_multiplier,
+    image_rate_multiplier: period.image_rate_multiplier ?? group.image_rate_multiplier,
+    video_rate_multiplier: period.video_rate_multiplier ?? group.video_rate_multiplier
+  }
+}))
 
 const platforms = computed(() =>
   [...new Set((props.response?.groups ?? []).map((g) => g.platform).filter(Boolean))].sort()
 )
 
 const groupOptions = computed(() =>
-  (props.response?.groups ?? []).map((g) => ({
+  currentGroups.value.map((g) => ({
     id: g.id,
     name: g.name,
     platform: g.platform,
@@ -118,7 +133,7 @@ const groupOptions = computed(() =>
 
 /** 全量生效倍率;当前组合下不可用的项由 FilterBar 置灰而非隐藏。 */
 const rates = computed(() =>
-  [...new Set((props.response?.groups ?? []).map(effectiveRate))].sort((a, b) => a - b)
+  [...new Set(currentGroups.value.map(effectiveRate))].sort((a, b) => a - b)
 )
 
 /** 数据刷新后选中的倍率可能不复存在,重置为全部。 */
@@ -129,7 +144,7 @@ watch(rates, (list) => {
 })
 
 const filteredGroups = computed(() => {
-  let groups = props.response?.groups ?? []
+  let groups = currentGroups.value
   if (selectedPlatform.value !== 'all') {
     groups = groups.filter((g) => g.platform === selectedPlatform.value)
   }

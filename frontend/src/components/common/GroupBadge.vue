@@ -2,7 +2,8 @@
   <span
     :class="[
       'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
-      badgeClass
+      badgeClass,
+      rateSchedule && showRate && 'flex-wrap'
     ]"
   >
     <!-- Platform logo -->
@@ -11,10 +12,13 @@
     <span :class="truncate ? 'truncate' : 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'">{{ name }}</span>
     <!-- Right side label -->
     <span v-if="showLabel" :class="labelClass">
-      <template v-if="hasCustomRate">
+      <template v-if="active && (alwaysShowRate || !isSubscription || hasCustomRate)">
+        {{ displayRate(active.rate_multiplier) }}
+      </template>
+      <template v-else-if="hasCustomRate">
         <!-- 原倍率删除线 + 专属倍率高亮 -->
         <span class="line-through opacity-50 mr-0.5">{{ rateMultiplier }}x</span>
-        <span class="font-bold">{{ userRateMultiplier }}x</span>
+        <span class="font-bold">{{ Number(userRateMultiplier?.toPrecision(10)) }}x</span>
       </template>
       <template v-else>
         {{ labelText }}
@@ -23,6 +27,7 @@
     <span v-if="hasPeakRate" :class="peakRateClass" :title="peakRateTitle">
       {{ peakRateText }}
     </span>
+    <GroupRateNotice v-if="showRate && rateSchedule" class="basis-full" :schedule="rateSchedule" />
   </span>
 </template>
 
@@ -32,6 +37,10 @@ import { useI18n } from 'vue-i18n'
 import type { SubscriptionType, GroupPlatform } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import GroupRateNotice from './GroupRateNotice.vue'
+import type { GroupRateSchedule } from '@/types'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
+import { activeRatePeriod, displayRate } from '@/utils/group-rates'
 import PlatformIcon from './PlatformIcon.vue'
 
 interface Props {
@@ -39,6 +48,7 @@ interface Props {
   platform?: GroupPlatform
   subscriptionType?: SubscriptionType
   rateMultiplier?: number
+  rateSchedule?: GroupRateSchedule
   userRateMultiplier?: number | null // 用户专属倍率
   peakRateEnabled?: boolean
   peakStart?: string
@@ -69,6 +79,9 @@ const props = withDefaults(defineProps<Props>(), {
 const { t } = useI18n()
 
 const isSubscription = computed(() => props.subscriptionType === 'subscription')
+
+const now = useGroupRateClock(() => props.rateSchedule?.observed_at)
+const active = computed(() => activeRatePeriod(props.rateSchedule, now.value))
 
 // 是否有专属倍率（且与默认倍率不同）
 const hasCustomRate = computed(() => {

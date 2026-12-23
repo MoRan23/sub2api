@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlazaGroupSection from '../PlazaGroupSection.vue'
+import ModelPlazaContent from '../ModelPlazaContent.vue'
+import PlazaFilterBar from '../PlazaFilterBar.vue'
 import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAuthenticated: true }) }))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -161,4 +165,46 @@ describe('PlazaGroupSection 高峰配置传递', () => {
     const wrapper = mountSection(group())
     expect(wrapper.findComponent(PlazaModelPricingTable).props('peakWindow')).toBe('')
   })
+})
+
+it('switches personal prices, independent media and sorted filters on server time without reloading', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-24T06:30:00Z'))
+  const scheduled = group({
+    rate_multiplier: 1.5, user_rate_multiplier: 1.4, image_rate_independent: true, image_rate_multiplier: 0.4,
+    rate_schedule: {
+      observed_at: '2026-12-24T05:59:59Z', timezone: 'Asia/Shanghai', regular_rate_multiplier: 1.4,
+      image_rate_multiplier: 0.4,
+      periods: [{
+        starts_at: '2026-12-24T14:00:00+08:00', ends_at: '2026-12-24T14:01:00+08:00',
+        rate_multiplier: 1.12, group_rate_multiplier: 1.2, image_rate_multiplier: 0
+      }]
+    }
+  })
+  const wrapper = mount(ModelPlazaContent, {
+    props: { response: { description: '', groups: [scheduled, group({ id: 2, rate_multiplier: 1.3 })] }, loading: false },
+    global: { stubs: { GroupBadge: true, Icon: true, PlazaFilterBar: true, PlazaModelPricingTable: true } }
+  })
+  try {
+    const filters = wrapper.getComponent(PlazaFilterBar)
+    expect(filters.props('rates')).toEqual([1.3, 1.4])
+    expect(wrapper.text()).toContain('groupRates.upcoming')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(filters.props('rates')).toEqual([1.12, 1.3])
+    expect(wrapper.text()).toContain('groupRates.active')
+    expect(wrapper.text()).toContain('1.4× → 1.12×')
+    expect(wrapper.text()).toContain('14:01 (Asia/Shanghai)')
+    expect(wrapper.getComponent(PlazaGroupSection).props('group').id).toBe(1)
+    expect(wrapper.getComponent(PlazaModelPricingTable).props('imageRateMultiplier')).toBe(0)
+    filters.vm.$emit('update:rate', 1.12)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(filters.props('rate')).toBe('all')
+    expect(filters.props('rates')).toEqual([1.3, 1.4])
+    expect(wrapper.getComponent(PlazaGroupSection).props('group').id).toBe(2)
+    expect(wrapper.text()).not.toContain('groupRates.active')
+    expect(scheduled.image_rate_multiplier).toBe(0.4)
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
 })

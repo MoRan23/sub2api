@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
@@ -127,11 +128,16 @@ func (h *OpenAIGatewayHandler) prepareDeepSeekToolRequest(c *gin.Context, body [
 	subscription, _ := middleware2.GetSubscriptionFromContext(c)
 	pending, _ := c.Get(pendingAccountModerationContextKey)
 	moderation, _ := pending.(*pendingAccountModeration)
+	pricingAt := service.RequestPricingAtFromContext(c.Request.Context())
+	if pricingAt.IsZero() {
+		pricingAt = time.Now()
+	}
+	regular := h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), subject.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier)
 	return &deepSeekToolRequest{
 		moderation: moderation,
 		handler:    h, request: c.Request, apiKey: apiKey, subscription: subscription, subject: subject, model: model,
 		searchPrice: apiKey.Group.GetDeepSeekSearchPricePer1K(), fetchPrice: apiKey.Group.GetDeepSeekFetchPricePer1K(),
-		multiplier: h.gatewayService.ResolveUserGroupRateMultiplier(c.Request.Context(), subject.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier),
+		multiplier: apiKey.Group.BillingRatesAt(regular, pricingAt).Base,
 		userAgent:  c.GetHeader("User-Agent"), clientIP: ip.GetClientIP(c), sessionID: service.ExtractClientSessionID(c), inboundEndpoint: GetInboundEndpoint(c), log: reqLog,
 	}, true
 }

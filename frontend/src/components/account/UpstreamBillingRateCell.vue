@@ -162,7 +162,9 @@ const currentEffectiveRate = computed(() => {
   const billing = data.value
   if (!billing) return null
   if (billing.billing_scope !== 'token') return null
-  const base = billing.resolved_rate_multiplier
+  const outsidePeriod = billing.temporary_rate_starts_at != null && billing.temporary_rate_ends_at != null &&
+    (props.now < billing.temporary_rate_starts_at * 1000 || props.now >= billing.temporary_rate_ends_at * 1000)
+  const base = outsidePeriod ? billing.regular_rate_multiplier : billing.resolved_rate_multiplier
   if (typeof base !== 'number' || !Number.isFinite(base) || base < 0) return null
   if (typeof billing.peak_rate_enabled !== 'boolean') return null
   if (!billing.peak_rate_enabled) return base

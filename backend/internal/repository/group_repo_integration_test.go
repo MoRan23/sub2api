@@ -252,6 +252,30 @@ func (s *GroupRepoSuite) TestUpdate() {
 	s.Require().Equal("updated", got.Name)
 }
 
+func (s *GroupRepoSuite) TestTemporaryRatesRoundTrip() {
+	start := time.Date(2026, 12, 24, 12, 30, 0, 0, time.UTC)
+	rates := []service.GroupTemporaryRate{{
+		Enabled: true, StartsAt: start, EndsAt: start.Add(time.Hour), RateMultiplier: 1.2,
+		MinRateMultiplier: new(1.1), ImageRateMultiplier: new(0.0),
+	}}
+	group := &service.Group{Name: "temporary-rates", Platform: service.PlatformMultimodal,
+		RateMultiplier: 1.5, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard, TemporaryRates: rates}
+	s.Require().NoError(s.repo.Create(s.ctx, group))
+	got, err := s.repo.GetByIDLite(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(rates, got.TemporaryRates)
+	got.TemporaryRates = nil
+	s.Require().NoError(s.repo.Update(s.ctx, got))
+	got, err = s.repo.GetByID(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(rates, got.TemporaryRates)
+	got.TemporaryRates = []service.GroupTemporaryRate{}
+	s.Require().NoError(s.repo.Update(s.ctx, got))
+	got, err = s.repo.GetByID(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal([]service.GroupTemporaryRate{}, got.TemporaryRates)
+}
+
 func (s *GroupRepoSuite) TestI18n_RoundTrip() {
 	group := &service.Group{
 		Name:             "i18n-roundtrip",

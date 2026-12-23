@@ -146,7 +146,7 @@ func (e *webExecution) tryRoute(ctx context.Context, pricing *service.WebToolPri
 	if err := h.billingCacheService.CheckWebToolBudget(ctx, e.key.User, e.key, e.key.Group, e.subscription, route.platform); err != nil {
 		return webdelegate.Result{Error: "budget_unavailable", Cause: &deepSeekToolBillingError{err}}, true
 	}
-	cost := pricing.UnitPrice(route.platform, q.Operation) * pricing.Multiplier
+	cost := pricing.UnitPrice(route.platform, q.Operation) * pricing.AppliedMultiplier()
 	if route.mode == webdelegate.Hosted {
 		estimate, _ := h.gatewayService.EstimateInflightReservation(ctx, target, tokenInflightEstimate(model, body))
 		cost += estimate
@@ -249,7 +249,7 @@ func (e *webExecution) forwardTool(c *gin.Context, w *webTurnWriter, account *se
 				if q.Operation == webdelegate.Fetch {
 					price = pricing.Group.GetDeepSeekFetchPricePer1K()
 				}
-				usage := &service.DeepSeekToolUsage{CallID: resp.CallID, Operation: q.Operation, Count: 1, PricePer1K: price, RateMultiplier: pricing.Multiplier}
+				usage := &service.DeepSeekToolUsage{CallID: resp.CallID, Operation: q.Operation, Count: 1, PricePer1K: price, RateMultiplier: pricing.AppliedMultiplier()}
 				result = &service.OpenAIForwardResult{RequestID: usage.RequestID(), Model: "deepseek-" + q.Operation, Duration: resp.Duration, DeepSeekToolUsage: usage}
 			}
 		}

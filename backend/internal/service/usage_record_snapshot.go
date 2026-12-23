@@ -108,6 +108,7 @@ func (b *usageSnapshotBuilder) openAIResult(out *OpenAIForwardResult, r *OpenAIF
 		ImageOutputSizes: b.strings(r.ImageOutputSizes), ImageSizeSource: b.string(r.ImageSizeSource),
 		ImageSizeBreakdown: b.intMap(r.ImageSizeBreakdown), VideoCount: r.VideoCount,
 		VideoResolution: b.string(r.VideoResolution), VideoDurationSeconds: r.VideoDurationSeconds,
+		VideoPricing:   cloneUsageBillingScalar(r.VideoPricing),
 		WebSearchCalls: r.WebSearchCalls, SearchCount: r.SearchCount, AudioUsage: b.audio(r.AudioUsage),
 		GrokSafetyRejection: b.grokSafetyRejection(r.GrokSafetyRejection),
 		DeepSeekToolUsage:   b.deepSeekToolUsage(r.DeepSeekToolUsage),
@@ -219,6 +220,7 @@ func (b *usageSnapshotBuilder) group(g *Group) *Group {
 	out := new(Group)
 	*out = Group{ID: g.ID, Platform: b.string(g.Platform), SubscriptionType: b.string(g.SubscriptionType), Hydrated: g.Hydrated,
 		RateMultiplier: g.RateMultiplier, PeakRateEnabled: g.PeakRateEnabled, PeakStart: b.string(g.PeakStart), PeakEnd: b.string(g.PeakEnd), PeakRateMultiplier: g.PeakRateMultiplier,
+		TemporaryRates:    cloneTemporaryRates(g.TemporaryRates),
 		ImageCountBilling: g.ImageCountBilling, ImageRateIndependent: g.ImageRateIndependent, ImageRateMultiplier: g.ImageRateMultiplier,
 		ImagePrice1K: b.float(g.ImagePrice1K), ImagePrice2K: b.float(g.ImagePrice2K), ImagePrice4K: b.float(g.ImagePrice4K),
 		ImagePrice8K:         b.float(g.ImagePrice8K),

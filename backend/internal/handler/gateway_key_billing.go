@@ -16,6 +16,9 @@ import (
 const keyBillingInfoSchemaVersion = 1
 
 type keyBillingInfoResponse struct {
+	RegularRateMultiplier *float64   `json:"regular_rate_multiplier,omitempty"`
+	TemporaryRateStartsAt *time.Time `json:"temporary_rate_starts_at,omitempty"`
+	TemporaryRateEndsAt   *time.Time `json:"temporary_rate_ends_at,omitempty"`
 	*service.BillingGroupInfo
 	Object                  string    `json:"object"`
 	SchemaVersion           int       `json:"schema_version"`
@@ -106,7 +109,9 @@ func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.A
 }
 
 func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time) keyBillingInfoResponse {
-	groupRate := apiKey.Group.RateMultiplier
+	regular := resolvedRate
+	groupRate := apiKey.Group.BillingRatesAt(apiKey.Group.RateMultiplier, now).Base
+	resolvedRate = apiKey.Group.BillingRatesAt(regular, now).Base
 	var userRate *float64
 	if resolvedRate != groupRate {
 		userRate = &resolvedRate
@@ -123,6 +128,11 @@ func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.
 		PeakRateEnabled:         apiKey.Group.PeakRateEnabled,
 		EffectiveRateMultiplier: resolvedRate * appliedPeak,
 		ObservedAt:              now.UTC(),
+	}
+	if period := apiKey.Group.ActiveTemporaryRate(now); period != nil {
+		response.RegularRateMultiplier = &regular
+		response.TemporaryRateStartsAt = &period.StartsAt
+		response.TemporaryRateEndsAt = &period.EndsAt
 	}
 	if apiKey.Group.PeakRateEnabled {
 		response.PeakStart = &apiKey.Group.PeakStart

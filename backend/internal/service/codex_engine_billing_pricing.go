@@ -166,7 +166,7 @@ func (s *OpenAIGatewayService) CaptureCodexEngineBillingSnapshot(ctx context.Con
 		baseRate = s.ResolveUserGroupRateMultiplier(ctx, in.User.ID, *key.GroupID, key.Group.RateMultiplier)
 	}
 	at := openAIUsagePricingAt(in)
-	tokenRate, imageRate := computePeakAwareMultipliers(key, baseRate, at)
+	rates := key.Group.BillingRatesAt(baseRate, at)
 	billingModel := firstNonEmpty(result.BillingModel, forwardResultBillingModel(result.Model, result.UpstreamModel))
 	if in.BillingModelSource == BillingModelSourceChannelMapped && in.ChannelMappedModel != "" && in.ChannelMappedModel != in.OriginalModel {
 		billingModel = in.ChannelMappedModel
@@ -185,7 +185,7 @@ func (s *OpenAIGatewayService) CaptureCodexEngineBillingSnapshot(ctx context.Con
 		AccountType: a.Type, QuotaPlatform: firstNonEmpty(in.QuotaPlatform, PlatformFromAPIKey(key)), Stream: result.Stream, NativeCompactionV2: in.NativeCompactionV2,
 		KeyQuota: key.Quota > 0 && in.APIKeyService != nil, KeyRateLimit: key.HasRateLimits() && in.APIKeyService != nil,
 		AccountQuota: a.SupportsAccountQuota() && a.HasAnyQuotaLimit(), AccountDailyQuota: a.GetQuotaDailyLimit() > 0, AccountWeeklyQuota: a.GetQuotaWeeklyLimit() > 0,
-		AccountRate: a.BillingRateMultiplier(), TokenRate: tokenRate, ImageRate: imageRate, BaseRate: baseRate,
+		AccountRate: a.BillingRateMultiplier(), TokenRate: rates.Text, ImageRate: rates.Image, BaseRate: rates.Base,
 		SearchPrice: 0, LongContext: a.IsOpenAILongContextBillingEnabled(), ImageEndpoint: result.ImageEndpoint,
 	}
 	if in.CyberBlocked {

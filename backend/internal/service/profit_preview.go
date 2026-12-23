@@ -102,8 +102,7 @@ func PreviewProfitAdmission(inputs []ProfitPreviewGroupInput, evalAt time.Time) 
 			report.RemainingByModelMinD[model] = 0
 		}
 
-		peak := group.PeakMultiplierAt(evalAt)
-		defaultD := group.RateMultiplier * peak
+		defaultD := group.BillingRatesAt(group.RateMultiplier, evalAt).Text
 		minRate := group.RateMultiplier
 		for _, override := range in.UserOverrides {
 			if math.IsNaN(override) || math.IsInf(override, 0) || override < 0 {
@@ -113,7 +112,7 @@ func PreviewProfitAdmission(inputs []ProfitPreviewGroupInput, evalAt time.Time) 
 				minRate = override
 			}
 		}
-		minD := minRate * peak
+		minD := group.BillingRatesAt(minRate, evalAt).Text
 		deduction := group.ProfitMinMargin + group.ProfitSafetyBuffer
 		thresholdDefault := clampProfitControlThreshold(defaultD * (1 - deduction))
 		thresholdMinD := clampProfitControlThreshold(minD * (1 - deduction))

@@ -10,7 +10,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
@@ -126,6 +125,7 @@ type mediaCandidate struct {
 }
 
 func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitRequest) ([]mediaCandidate, error) {
+	now := inflightPricingAt(ctx)
 	gid := *req.Key.GroupID
 	g, err := s.group(ctx, "group", gid, true)
 	if err != nil {
@@ -147,14 +147,15 @@ func (s *MultimodalService) candidates(ctx context.Context, req MediaSubmitReque
 	if s.gateway.channelService != nil {
 		name = s.gateway.channelService.ResolveChannelMapping(ctx, gid, name).MappedModel
 	}
-	rate := s.gateway.ResolveUserGroupRateMultiplier(ctx, req.Key.UserID, gid, req.Key.Group.RateMultiplier)
+	regular := s.gateway.ResolveUserGroupRateMultiplier(ctx, req.Key.UserID, gid, req.Key.Group.RateMultiplier)
+	rates := req.Key.Group.BillingRatesAt(regular, now)
+	rate := rates.Base
 	switch mm.Kind(req.Operation) {
 	case "image":
-		rate = resolveImageRateMultiplier(req.Key, rate)
+		rate = rates.Image
 	case "video":
-		rate = resolveVideoRateMultiplier(req.Key, rate)
+		rate = rates.Video
 	}
-	now := time.Now()
 	offer := g.offer(name)
 	var choices []mediaCandidate
 	reject := ErrMediaDisabled

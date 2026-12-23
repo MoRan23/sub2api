@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	middleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -32,8 +33,12 @@ func TestSeedanceHandlerLifecycleAndOwnership(t *testing.T) {
 		c, w := grokMediaSlotContext(context.Background(), method == http.MethodPost)
 		key, _ := middleware.GetAPIKeyFromContext(c)
 		key.Group.Platform = service.PlatformOpenAI
+		key.Group.RateMultiplier = 1.5
 		body := ""
 		if method == http.MethodPost {
+			key.Group.TemporaryRates = []service.GroupTemporaryRate{{
+				Enabled: true, StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now().Add(time.Hour), RateMultiplier: 0.6,
+			}}
 			body = `{"model":"doubao-seedance","content":[{"type":"text","text":"waves"}]}`
 		}
 		c.Request = httptest.NewRequest(method, "/api/v3/contents/generations/tasks", strings.NewReader(body))
@@ -89,6 +94,9 @@ func TestSeedanceHandlerLifecycleAndOwnership(t *testing.T) {
 			require.Equal(t, "doubao-seedance", billed.BillingModel)
 			require.Equal(t, 12345, billed.Usage.OutputTokens)
 			require.Zero(t, billed.VideoCount)
+			require.NotNil(t, billed.VideoPricing)
+			require.Equal(t, 0.6, billed.VideoPricing.Rates.Text)
+			require.NotZero(t, billed.VideoPricing.At)
 		} else {
 			require.Nil(t, billed)
 		}

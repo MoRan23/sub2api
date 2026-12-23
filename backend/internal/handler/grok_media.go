@@ -66,6 +66,8 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	pricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(service.WithOpenAIProfitControlSuppressed(c.Request.Context()), apiKey.GroupID)
+	c.Request = c.Request.WithContext(pricingCtx)
 	if endpoint.RequiresRequestBody() && !endpoint.IsSeedance() {
 		c.Request = c.Request.WithContext(service.WithGrokSafetyGroup(c.Request.Context(), apiKey.Group))
 	}
@@ -211,7 +213,7 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	// Grok 媒体（图片/视频生成与视频查询）按媒体倍率计费，不在 token 利润门
 	// 范围内：显式豁免，防止 service 层防御性装门按文本 D 误过滤媒体请求，
 	// 也防止已计费的在途视频任务因绑定账号被门排除而查询返回伪 404。
-	requestCtx := service.WithOpenAIProfitControlSuppressed(c.Request.Context())
+	requestCtx := c.Request.Context()
 	if apiKey.Group != nil && apiKey.Group.Platform == service.PlatformComposite {
 		requestCtx = service.WithResolvedTargetPlatform(service.WithoutCompositeRouteContext(requestCtx), platform)
 	}
@@ -223,9 +225,10 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	var oauth429FailoverState service.OpenAIOAuth429FailoverState
 	mediaEligibilityRejected := false
 	switchCount := 0
-	videoCreateStartedAt := ""
-	if isGrokVideoCreateEndpoint(endpoint) {
-		videoCreateStartedAt = service.GrokVideoPendingCreatedAtNow()
+	var videoPricing *service.VideoPricingSnapshot
+	if isGrokVideoCreateEndpoint(endpoint) && apiKey.Group != nil {
+		regular := h.gatewayService.ResolveUserGroupRateMultiplier(requestCtx, apiKey.UserID, apiKey.Group.ID, apiKey.Group.RateMultiplier)
+		videoPricing = &service.VideoPricingSnapshot{At: pricingAt, Rates: apiKey.Group.BillingRatesAt(regular, pricingAt)}
 	}
 	maxAccountSwitches := h.maxAccountSwitches
 	if maxAccountSwitches <= 0 {
@@ -523,7 +526,8 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 				VideoDurationSeconds: result.VideoDurationSeconds,
 				OriginalModel:        clientRequestedModel(c, requestModel),
 				// Wall-clock start for usage duration_ms: create accepted → first done discovery.
-				CreatedAt: videoCreateStartedAt,
+				CreatedAt: pricingAt.UTC().Format(time.RFC3339Nano),
+				Pricing:   videoPricing,
 			}
 			if err := h.gatewayService.StoreGrokVideoPendingBilling(requestCtx, result.ResponseID, subject.UserID, apiKey.ID, pending); err != nil {
 				reqLog.Warn("grok_media.store_video_pending_billing_failed_retrying",
@@ -725,6 +729,7 @@ func prepareGrokVideoCompletionBilling(
 	// Bill on discovery (status/content), not after further client polls; duration
 	// must not be only the single discovery hop (~hundreds of ms).
 	if pending != nil {
+		merged.VideoPricing = pending.Pricing
 		if e2e := service.GrokVideoE2EDuration(pending.CreatedAt, time.Now()); e2e > 0 {
 			merged.Duration = e2e
 		}
@@ -789,6 +794,7 @@ func recordGrokMediaUsage(
 		User:               apiKey.User,
 		Account:            account,
 		Subscription:       subscription,
+		PricingAt:          service.OpenAIPricingAtFromContext(c.Request.Context()),
 		InboundEndpoint:    inboundEndpoint,
 		UpstreamEndpoint:   upstreamEndpoint,
 		UserAgent:          userAgent,

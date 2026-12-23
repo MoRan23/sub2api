@@ -273,10 +273,13 @@
             </div>
           </template>
 
-          <template #cell-rate_multiplier="{ value }">
+          <template #cell-rate_multiplier="{ value, row }">
             <span class="text-sm text-gray-700 dark:text-gray-300"
               >{{ value }}x</span
             >
+            <div v-if="periodLabels.has(row.id)" class="text-xs text-teal-600 dark:text-teal-400">
+              {{ periodLabels.get(row.id) }}
+            </div>
           </template>
 
           <template #cell-is_exclusive="{ value }">
@@ -631,6 +634,12 @@
           />
           <p class="input-hint">{{ t("admin.groups.rateMultiplierHint") }}</p>
         </div>
+        <GroupTemporaryRatesEditor
+          v-model="createForm.temporary_rates"
+          :rate="createForm.rate_multiplier"
+          :image-independent="createForm.image_rate_independent"
+          :video-independent="createForm.video_rate_independent"
+        />
         <div
           v-if="createForm.platform === 'multimodal'"
           class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
@@ -2314,6 +2323,12 @@
             data-tour="group-form-multiplier"
           />
         </div>
+        <GroupTemporaryRatesEditor
+          v-model="editForm.temporary_rates"
+          :rate="editForm.rate_multiplier"
+          :image-independent="editForm.image_rate_independent"
+          :video-independent="editForm.video_rate_independent"
+        />
         <div
           v-if="editForm.platform === 'multimodal'"
           class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
@@ -4415,6 +4430,10 @@ import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import MultimodalPrices from '@/components/admin/MultimodalPrices.vue'
+import GroupTemporaryRatesEditor from '@/components/admin/group/GroupTemporaryRatesEditor.vue'
+import type { GroupTemporaryRate } from '@/types'
+import { displayRate, periodStatus, validatePeriods } from '@/utils/group-rates'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
@@ -4908,6 +4927,17 @@ const copyAccountsGroupOptionsForEdit = computed(() => {
 });
 
 const groups = ref<AdminGroup[]>([]);
+const rateClock = useGroupRateClock();
+const periodLabels = computed(() => {
+  const labels = new Map<number, string>();
+  for (const group of groups.value) {
+    const next = group.temporary_rates?.find(p => p.enabled && Date.parse(p.ends_at) > rateClock.value);
+    if (!next) continue;
+    const rate = Math.max(next.rate_multiplier, next.min_rate_multiplier ?? 0);
+    labels.set(group.id, t('groupRates.' + periodStatus(next, rateClock.value)) + ' ' + displayRate(rate));
+  }
+  return labels;
+});
 const loading = ref(false);
 type GroupUsageSummary = {
   today_cost: number;
@@ -5074,6 +5104,7 @@ const createForm = reactive({
   i18n: {} as GroupI18n,
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
+  temporary_rates: [] as GroupTemporaryRate[],
   is_exclusive: false,
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
@@ -5451,6 +5482,7 @@ const editForm = reactive({
   i18n: {} as GroupI18n,
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
+  temporary_rates: [] as GroupTemporaryRate[],
   is_exclusive: false,
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
@@ -5952,6 +5984,7 @@ const closeCreateModal = () => {
   createForm.i18n = {};
   createForm.platform = "anthropic";
   createForm.rate_multiplier = 1.0;
+  createForm.temporary_rates = [];
   createForm.is_exclusive = false;
   createForm.subscription_type = "standard";
   createForm.daily_limit_usd = null;
@@ -6088,6 +6121,11 @@ const handleCreateGroup = async () => {
     return;
   }
   if (!validateGroupReasoningMultipliers(createForm.model_pricing)) return;
+  const rateError = validatePeriods(createForm.temporary_rates);
+  if (rateError) {
+    appStore.showError(t("groupRates." + rateError));
+    return;
+  }
   // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
   if (
     createModelAllowlistState.enabled &&
@@ -6277,6 +6315,7 @@ const handleEdit = async (group: AdminGroup) => {
   );
   editForm.platform = group.platform;
   editForm.rate_multiplier = group.rate_multiplier;
+  editForm.temporary_rates = (group.temporary_rates ?? []).map(period => ({ ...period }));
   editForm.is_exclusive = group.is_exclusive;
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
@@ -6424,6 +6463,7 @@ const closeEditModal = () => {
   editModelRoutingRules.value = [];
   editForm.copy_accounts_from_group_ids = [];
   editForm.peak_rate_enabled = false;
+  editForm.temporary_rates = [];
   editForm.peak_start = "";
   editForm.peak_end = "";
   editForm.peak_rate_multiplier = 1.0;
@@ -6480,6 +6520,11 @@ const handleUpdateGroup = async () => {
     return;
   }
   if (!validateGroupReasoningMultipliers(editForm.model_pricing)) return;
+  const rateError = validatePeriods(editForm.temporary_rates);
+  if (rateError) {
+    appStore.showError(t("groupRates." + rateError));
+    return;
+  }
   // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
   if (
     editModelAllowlistState.enabled &&

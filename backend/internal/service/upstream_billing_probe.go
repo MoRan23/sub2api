@@ -163,20 +163,23 @@ func BuildUpstreamBillingRateSnapshotItems(accounts []Account) []UpstreamBilling
 }
 
 type upstreamBillingProbeResponse struct {
-	Object                  string   `json:"object"`
-	SchemaVersion           int      `json:"schema_version"`
-	BillingScope            string   `json:"billing_scope"`
-	GroupRateMultiplier     *float64 `json:"group_rate_multiplier"`
-	UserRateMultiplier      *float64 `json:"user_rate_multiplier"`
-	ResolvedRateMultiplier  *float64 `json:"resolved_rate_multiplier"`
-	PeakRateEnabled         *bool    `json:"peak_rate_enabled"`
-	PeakStart               *string  `json:"peak_start"`
-	PeakEnd                 *string  `json:"peak_end"`
-	PeakRateMultiplier      *float64 `json:"peak_rate_multiplier"`
-	AppliedPeakMultiplier   *float64 `json:"applied_peak_multiplier"`
-	EffectiveRateMultiplier *float64 `json:"effective_rate_multiplier"`
-	Timezone                *string  `json:"timezone"`
-	ObservedAt              string   `json:"observed_at"`
+	RegularRateMultiplier   *float64   `json:"regular_rate_multiplier,omitempty"`
+	TemporaryRateStartsAt   *time.Time `json:"temporary_rate_starts_at,omitempty"`
+	TemporaryRateEndsAt     *time.Time `json:"temporary_rate_ends_at,omitempty"`
+	Object                  string     `json:"object"`
+	SchemaVersion           int        `json:"schema_version"`
+	BillingScope            string     `json:"billing_scope"`
+	GroupRateMultiplier     *float64   `json:"group_rate_multiplier"`
+	UserRateMultiplier      *float64   `json:"user_rate_multiplier"`
+	ResolvedRateMultiplier  *float64   `json:"resolved_rate_multiplier"`
+	PeakRateEnabled         *bool      `json:"peak_rate_enabled"`
+	PeakStart               *string    `json:"peak_start"`
+	PeakEnd                 *string    `json:"peak_end"`
+	PeakRateMultiplier      *float64   `json:"peak_rate_multiplier"`
+	AppliedPeakMultiplier   *float64   `json:"applied_peak_multiplier"`
+	EffectiveRateMultiplier *float64   `json:"effective_rate_multiplier"`
+	Timezone                *string    `json:"timezone"`
+	ObservedAt              string     `json:"observed_at"`
 }
 
 // GetUpstreamBillingProbeSettings returns defaults when the setting is absent.
@@ -932,16 +935,23 @@ func parseUpstreamBillingProbeResponse(body []byte) (map[string]any, error) {
 	if response.UserRateMultiplier != nil && (*response.UserRateMultiplier < 0 || math.IsNaN(*response.UserRateMultiplier) || math.IsInf(*response.UserRateMultiplier, 0)) {
 		return nil, fmt.Errorf("invalid user billing multiplier")
 	}
+	observedAt, err := time.Parse(time.RFC3339Nano, response.ObservedAt)
+	if err != nil || observedAt.IsZero() {
+		return nil, fmt.Errorf("invalid observed_at")
+	}
 	expectedResolved := *response.GroupRateMultiplier
+	if response.RegularRateMultiplier != nil || response.TemporaryRateStartsAt != nil || response.TemporaryRateEndsAt != nil {
+		if response.RegularRateMultiplier == nil || *response.RegularRateMultiplier < 0 ||
+			response.TemporaryRateStartsAt == nil || response.TemporaryRateEndsAt == nil ||
+			response.TemporaryRateStartsAt.IsZero() || observedAt.Before(*response.TemporaryRateStartsAt) || !observedAt.Before(*response.TemporaryRateEndsAt) {
+			return nil, fmt.Errorf("invalid temporary billing period")
+		}
+	}
 	if response.UserRateMultiplier != nil {
 		expectedResolved = *response.UserRateMultiplier
 	}
 	if !equalBillingMultiplier(*response.ResolvedRateMultiplier, expectedResolved) {
 		return nil, fmt.Errorf("inconsistent resolved billing multiplier")
-	}
-	observedAt, err := time.Parse(time.RFC3339Nano, response.ObservedAt)
-	if err != nil || observedAt.IsZero() {
-		return nil, fmt.Errorf("invalid observed_at")
 	}
 	data := map[string]any{
 		"object":                    response.Object,
@@ -952,6 +962,11 @@ func parseUpstreamBillingProbeResponse(body []byte) (map[string]any, error) {
 		"peak_rate_enabled":         *response.PeakRateEnabled,
 		"effective_rate_multiplier": *response.EffectiveRateMultiplier,
 		"observed_at":               observedAt.UTC().Format(time.RFC3339Nano),
+	}
+	if response.RegularRateMultiplier != nil {
+		data["regular_rate_multiplier"] = *response.RegularRateMultiplier
+		data["temporary_rate_starts_at"] = response.TemporaryRateStartsAt.Unix()
+		data["temporary_rate_ends_at"] = response.TemporaryRateEndsAt.Unix()
 	}
 	if response.UserRateMultiplier != nil {
 		data["user_rate_multiplier"] = *response.UserRateMultiplier
@@ -993,6 +1008,16 @@ func upstreamBillingRateAt(data map[string]any, now time.Time) (float64, bool) {
 		return 0, false
 	}
 	base, ok := resolveAccountExtraNumber(data, "resolved_rate_multiplier")
+	if _, temporary := data["regular_rate_multiplier"]; temporary {
+		start, startOK := resolveAccountExtraNumber(data, "temporary_rate_starts_at")
+		end, endOK := resolveAccountExtraNumber(data, "temporary_rate_ends_at")
+		if !startOK || !endOK || start >= end {
+			return 0, false
+		}
+		if now.Unix() < int64(start) || now.Unix() >= int64(end) {
+			base, ok = resolveAccountExtraNumber(data, "regular_rate_multiplier")
+		}
+	}
 	if !ok || base < 0 || math.IsNaN(base) || math.IsInf(base, 0) {
 		return 0, false
 	}
@@ -1011,7 +1036,9 @@ func upstreamBillingRateAt(data map[string]any, now time.Time) (float64, bool) {
 // the automatic write-back may store in accounts.rate_multiplier, at the
 // precision that column supports (DECIMAL(10,4)).
 //
-// It reads resolved_rate_multiplier, not effective_rate_multiplier: the
+// Temporary and peak adjustments must never be written back as permanent
+// rates. Prefer regular_rate_multiplier during a one-off period; otherwise
+// read resolved_rate_multiplier, not effective_rate_multiplier: the
 // effective value folds in the peak coefficient that happened to apply at the
 // instant of the probe, so writing it would freeze one probe cycle's peak (or
 // off-peak) factor into a static column, while display and scheduling
@@ -1027,7 +1054,11 @@ func upstreamBillingRateAt(data map[string]any, now time.Time) (float64, bool) {
 // A rejected declaration leaves the current multiplier untouched; the probe
 // still records an OK snapshot carrying the raw declaration for display.
 func upstreamBillingProbeSyncRate(data map[string]any) (float64, bool) {
-	value, ok := resolveAccountExtraNumber(data, "resolved_rate_multiplier")
+	field := "resolved_rate_multiplier"
+	if _, temporary := data["regular_rate_multiplier"]; temporary {
+		field = "regular_rate_multiplier"
+	}
+	value, ok := resolveAccountExtraNumber(data, field)
 	if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
 		return 0, false
 	}

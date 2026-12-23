@@ -140,11 +140,20 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 		return
 	}
 
+	schedule := groupSchedules(c, h.apiKeyService)
 	out := make([]dto.APIKey, 0, len(keys))
 	for i := range keys {
-		out = append(out, *dto.APIKeyFromService(&keys[i]).Localized(c.GetHeader("Accept-Language")))
+		out = append(out, *userKeyDTO(c, &keys[i], schedule))
 	}
 	response.Paginated(c, out, result.Total, page, pageSize)
+}
+
+func userKeyDTO(c *gin.Context, key *service.APIKey, schedule func(*service.Group) *service.GroupRateSchedule) *dto.APIKey {
+	out := dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language"))
+	if out.Group != nil {
+		out.Group.RateSchedule = schedule(key.Group)
+	}
+	return out
 }
 
 // GetByID handles getting a single API key
@@ -174,7 +183,7 @@ func (h *APIKeyHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")))
+	response.Success(c, userKeyDTO(c, key, groupSchedules(c, h.apiKeyService)))
 }
 
 // Create handles creating a new API key
@@ -222,7 +231,7 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		return dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")), nil
+		return userKeyDTO(c, key, groupSchedules(c, h.apiKeyService)), nil
 	})
 }
 
@@ -290,7 +299,7 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")))
+	response.Success(c, userKeyDTO(c, key, groupSchedules(c, h.apiKeyService)))
 }
 
 // Delete handles deleting an API key
@@ -332,9 +341,12 @@ func (h *APIKeyHandler) GetAvailableGroups(c *gin.Context) {
 		return
 	}
 
+	schedule := groupSchedules(c, h.apiKeyService)
 	out := make([]dto.Group, 0, len(groups))
 	for i := range groups {
-		out = append(out, *dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language")))
+		group := dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language"))
+		group.RateSchedule = schedule(&groups[i])
+		out = append(out, *group)
 	}
 	response.Success(c, out)
 }

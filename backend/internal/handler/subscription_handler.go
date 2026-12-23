@@ -37,12 +37,14 @@ type SubscriptionProgressInfo struct {
 
 // SubscriptionHandler handles user subscription operations
 type SubscriptionHandler struct {
+	apiKeyService       *service.APIKeyService
 	subscriptionService *service.SubscriptionService
 }
 
 // NewSubscriptionHandler creates a new user subscription handler
-func NewSubscriptionHandler(subscriptionService *service.SubscriptionService) *SubscriptionHandler {
+func NewSubscriptionHandler(subscriptionService *service.SubscriptionService, keys *service.APIKeyService) *SubscriptionHandler {
 	return &SubscriptionHandler{
+		apiKeyService:       keys,
 		subscriptionService: subscriptionService,
 	}
 }
@@ -62,11 +64,7 @@ func (h *SubscriptionHandler) List(c *gin.Context) {
 		return
 	}
 
-	out := make([]dto.UserSubscription, 0, len(subscriptions))
-	for i := range subscriptions {
-		out = append(out, *dto.UserSubscriptionFromService(&subscriptions[i]).Localized(c.GetHeader("Accept-Language")))
-	}
-	response.Success(c, out)
+	h.writeSubscriptions(c, subscriptions)
 }
 
 // GetActive handles getting current user's active subscriptions
@@ -84,9 +82,18 @@ func (h *SubscriptionHandler) GetActive(c *gin.Context) {
 		return
 	}
 
+	h.writeSubscriptions(c, subscriptions)
+}
+
+func (h *SubscriptionHandler) writeSubscriptions(c *gin.Context, subscriptions []service.UserSubscription) {
+	schedule := groupSchedules(c, h.apiKeyService)
 	out := make([]dto.UserSubscription, 0, len(subscriptions))
 	for i := range subscriptions {
-		out = append(out, *dto.UserSubscriptionFromService(&subscriptions[i]).Localized(c.GetHeader("Accept-Language")))
+		sub := dto.UserSubscriptionFromService(&subscriptions[i]).Localized(c.GetHeader("Accept-Language"))
+		if sub.Group != nil {
+			sub.Group.RateSchedule = schedule(subscriptions[i].Group)
+		}
+		out = append(out, *sub)
 	}
 	response.Success(c, out)
 }
@@ -107,6 +114,7 @@ func (h *SubscriptionHandler) GetProgress(c *gin.Context) {
 		return
 	}
 
+	schedule := groupSchedules(c, h.apiKeyService)
 	result := make([]SubscriptionProgressInfo, 0, len(subscriptions))
 	for i := range subscriptions {
 		sub := &subscriptions[i]
@@ -118,8 +126,12 @@ func (h *SubscriptionHandler) GetProgress(c *gin.Context) {
 		if sub.Group != nil {
 			progress.GroupName = sub.Group.I18n.LocalizeName(c.GetHeader("Accept-Language"), progress.GroupName)
 		}
+		subscription := dto.UserSubscriptionFromService(sub).Localized(c.GetHeader("Accept-Language"))
+		if subscription.Group != nil {
+			subscription.Group.RateSchedule = schedule(sub.Group)
+		}
 		result = append(result, SubscriptionProgressInfo{
-			Subscription: dto.UserSubscriptionFromService(sub).Localized(c.GetHeader("Accept-Language")),
+			Subscription: subscription,
 			Progress:     progress,
 		})
 	}

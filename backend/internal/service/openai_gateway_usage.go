@@ -365,7 +365,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
-	if apiKey.GroupID != nil && apiKey.Group != nil && input.webToolPricing == nil {
+	if apiKey.GroupID != nil && apiKey.Group != nil && input.webToolPricing == nil && result.VideoPricing == nil {
 		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
 	}
 	if input.webToolPricing != nil {
@@ -375,10 +375,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// 高峰因子按请求级 PricingAt 现算（与利润门 D 同源同刻，跨峰谷请求不中途
 	// 变价）；未装配 PricingAt 的路径回退记录时刻，保持既有行为。不并入上面的
 	// Resolve，以免污染 user:group 倍率缓存。
-	baseMultiplier := multiplier
 	pricingAt := openAIUsagePricingAt(input)
-	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
-	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
+	rates := apiKey.Group.BillingRatesAt(multiplier, pricingAt)
+	if result.VideoPricing != nil {
+		pricingAt, rates = result.VideoPricing.At, result.VideoPricing.Rates
+	}
+	baseMultiplier, imageMultiplier, videoMultiplier := rates.Base, rates.Image, rates.Video
+	multiplier = rates.Text
 
 	var cost *CostBreakdown
 	concreteBillingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
@@ -579,7 +582,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// Standalone Alpha Search has already been priced by the per-call branch.
 	if pricing := input.webToolPricing; pricing != nil {
 		detail := result.WebToolDelegation
-		search := s.billingService.CalculateWebSearchCost(detail.Calls, &detail.UnitPrice, pricing.Multiplier)
+		search := s.billingService.CalculateWebSearchCost(detail.Calls, &detail.UnitPrice, baseMultiplier)
 		detail.ToolCost = search.ActualCost
 		if detail.Mode == "hosted" {
 			detail.TokenCost = cost.ActualCost

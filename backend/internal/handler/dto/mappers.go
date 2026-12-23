@@ -152,6 +152,7 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 	}
 	out := &AdminGroup{
 		Group:                        groupFromServiceBase(g),
+		TemporaryRates:               g.TemporaryRates,
 		DeepSeekCyberCatalogOverride: g.DeepSeekCyberCatalogOverride,
 		DeepSeekCyberCatalogEligible: g.DeepSeekCyberCatalogEligible,
 		ForceOpenAIFast:              g.ForceOpenAIFast,

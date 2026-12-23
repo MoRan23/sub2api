@@ -30,6 +30,7 @@ func prepareAPIKeyAuthBillingSnapshot(snapshot *APIKeyAuthSnapshot) {
 	frozen := &usageBillingGroupSnapshot{group: Group{
 		ID: g.ID, Platform: strings.Clone(g.Platform), SubscriptionType: strings.Clone(g.SubscriptionType), Hydrated: true,
 		RateMultiplier: g.RateMultiplier, PeakRateEnabled: g.PeakRateEnabled, PeakStart: strings.Clone(g.PeakStart), PeakEnd: strings.Clone(g.PeakEnd), PeakRateMultiplier: g.PeakRateMultiplier,
+		TemporaryRates:    cloneTemporaryRates(g.TemporaryRates),
 		ImageCountBilling: g.ImageCountBilling, ImageRateIndependent: g.ImageRateIndependent, ImageRateMultiplier: g.ImageRateMultiplier,
 		ImagePrice1K: cloneUsageBillingScalar(g.ImagePrice1K), ImagePrice2K: cloneUsageBillingScalar(g.ImagePrice2K), ImagePrice4K: cloneUsageBillingScalar(g.ImagePrice4K),
 		ImagePrice8K:         cloneUsageBillingScalar(g.ImagePrice8K),

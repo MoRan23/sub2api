@@ -49,6 +49,7 @@
           <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.rate') }}</span>
           <span class="font-medium text-gray-700 dark:text-gray-300">{{ rateDisplay }}</span>
         </div>
+        <GroupRateNotice v-if="plan.rate_schedule" class="col-span-2" :schedule="plan.rate_schedule" />
         <div v-if="hasPeakRate" class="col-span-2 flex items-center justify-between gap-2">
           <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.peakRate') }}</span>
           <span class="text-right font-medium text-amber-700 dark:text-amber-300">{{ peakRateDisplay }}</span>
@@ -111,6 +112,9 @@ import type { SubscriptionPlan } from '@/types/payment'
 import type { UserSubscription } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import GroupRateNotice from '@/components/common/GroupRateNotice.vue'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
+import { activeRatePeriod } from '@/utils/group-rates'
 import { planValiditySuffix } from './validity'
 import { currencySymbol } from '@/components/payment/currency'
 import {
@@ -149,8 +153,10 @@ const discountText = computed(() => {
   return pct > 0 ? `-${pct}%` : ''
 })
 
+const rateNow = useGroupRateClock(() => props.plan.rate_schedule?.observed_at)
 const rateDisplay = computed(() => {
-  const rate = props.plan.rate_multiplier ?? 1
+  const schedule = props.plan.rate_schedule
+  const rate = activeRatePeriod(schedule, rateNow.value)?.rate_multiplier ?? schedule?.regular_rate_multiplier ?? props.plan.rate_multiplier ?? 1
   return `×${Number(rate.toPrecision(10))}`
 })
 

@@ -7,6 +7,7 @@ import { apiClient } from './client'
 import type { BillingMode } from '@/constants/channel'
 
 export interface UserAvailableGroup {
+  rate_schedule?: import('@/types').GroupRateSchedule
   id: number
   name: string
   platform: string

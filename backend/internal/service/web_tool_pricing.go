@@ -30,7 +30,11 @@ func (s *OpenAIGatewayService) ResolveWebToolPricing(ctx context.Context, key *A
 	if rate < 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
 		return nil, errors.New("invalid web tool rate")
 	}
-	return &WebToolPricing{Group: group, Multiplier: rate, At: time.Now()}, nil
+	return &WebToolPricing{Group: group, Multiplier: rate, At: inflightPricingAt(ctx)}, nil
+}
+
+func (p *WebToolPricing) AppliedMultiplier() float64 {
+	return p.Group.BillingRatesAt(p.Multiplier, p.At).Base
 }
 
 func (p *WebToolPricing) UnitPrice(provider, operation string) float64 {
@@ -78,7 +82,7 @@ func (s *OpenAIGatewayService) RecordWebToolUsage(ctx context.Context, input Ope
 		if result.DeepSeekToolUsage == nil {
 			return errors.New("missing DeepSeek tool cost")
 		}
-		detail.ToolCost = detail.UnitPrice * pricing.Multiplier
+		detail.ToolCost = detail.UnitPrice * pricing.AppliedMultiplier()
 		return s.recordDeepSeekToolUsage(ctx, &input)
 	}
 	if detail.Provider != PlatformOpenAI {

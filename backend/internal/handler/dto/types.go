@@ -95,13 +95,14 @@ type APIKey struct {
 }
 
 type Group struct {
-	ID             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Description    string  `json:"description"`
-	Platform       string  `json:"platform"`
-	RateMultiplier float64 `json:"rate_multiplier"`
-	IsExclusive    bool    `json:"is_exclusive"`
-	Status         string  `json:"status"`
+	ID             int64                      `json:"id"`
+	Name           string                     `json:"name"`
+	Description    string                     `json:"description"`
+	Platform       string                     `json:"platform"`
+	RateMultiplier float64                    `json:"rate_multiplier"`
+	RateSchedule   *service.GroupRateSchedule `json:"rate_schedule,omitempty"`
+	IsExclusive    bool                       `json:"is_exclusive"`
+	Status         string                     `json:"status"`
 
 	// I18n 名称与描述的各语言译文。只有管理端输出；用户侧接口经 Localized 把
 	// name/description 换成请求语言的版本后清空本字段。
@@ -182,8 +183,9 @@ type Group struct {
 // 注意：普通用户接口不得返回 model_routing/account_count/account_groups 等内部信息。
 type AdminGroup struct {
 	Group
-	DeepSeekCyberCatalogOverride bool  `json:"deepseek_cyber_catalog_override"`
-	DeepSeekCyberCatalogEligible *bool `json:"deepseek_cyber_catalog_eligible,omitempty"`
+	TemporaryRates               []service.GroupTemporaryRate `json:"temporary_rates"`
+	DeepSeekCyberCatalogOverride bool                         `json:"deepseek_cyber_catalog_override"`
+	DeepSeekCyberCatalogEligible *bool                        `json:"deepseek_cyber_catalog_eligible,omitempty"`
 	// ForceOpenAIFast 是管理端请求策略，用户侧分组 DTO 无需暴露。
 	ForceOpenAIFast      bool `json:"force_openai_fast"`
 	ForceOpenAIUltrafast bool `json:"force_openai_ultrafast"`

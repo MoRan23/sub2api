@@ -75,6 +75,7 @@ func validatePlanPatch(req UpdatePlanRequest) error {
 
 // PlanGroupInfo holds the group details needed for subscription plan display.
 type PlanGroupInfo struct {
+	RateGroup          *Group   `json:"-"`
 	Platform           string   `json:"platform"`
 	Name               string   `json:"name"`
 	RateMultiplier     float64  `json:"rate_multiplier"`
@@ -111,6 +112,11 @@ func (s *PaymentConfigService) GetGroupInfoMap(ctx context.Context, plans []*dbe
 	m := make(map[int64]PlanGroupInfo, len(groups))
 	for _, g := range groups {
 		m[int64(g.ID)] = PlanGroupInfo{
+			RateGroup: &Group{
+				ID: g.ID, RateMultiplier: g.RateMultiplier, TemporaryRates: g.TemporaryRates,
+				ImageRateIndependent: g.ImageRateIndependent, ImageRateMultiplier: g.ImageRateMultiplier,
+				VideoRateIndependent: g.VideoRateIndependent, VideoRateMultiplier: g.VideoRateMultiplier,
+			},
 			Platform:           g.Platform,
 			Name:               g.Name,
 			RateMultiplier:     g.RateMultiplier,

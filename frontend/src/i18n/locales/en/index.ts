@@ -16,6 +16,16 @@ import { diagnosticDaybreakEn } from '../diagnosticDaybreak'
 import { multimodalEn } from '../multimodal'
 
 export default {
+  groupRates: {
+    title: 'Temporary rates', add: 'Add period', start: 'Start', end: 'End (exclusive)',
+    active: 'Active', upcoming: 'Upcoming', ended: 'Ended', disabled: 'Disabled',
+    rate: 'Temporary rate', minimum: 'Minimum', image: 'Image', video: 'Video',
+    hint: 'Personal discounts apply before the minimum. Leave independent media rates blank to keep their usual rates. Peak and channel rules still apply.',
+    invalidTime: 'Enter valid site times with the end after the start.',
+    invalidRate: 'Enter a temporary rate greater than zero.',
+    overlap: 'Enabled periods cannot overlap.',
+    enable: 'Enable period', remove: 'Remove period', keep: 'Unchanged', noFloor: 'No minimum'
+  },
   multimodal: multimodalEn,
   qqNotifications,
   subscriptionTopup,

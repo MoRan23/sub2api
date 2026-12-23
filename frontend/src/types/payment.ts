@@ -118,6 +118,7 @@ export interface PaymentOrder {
 // ==================== Plans & Channels ====================
 
 export interface SubscriptionPlan {
+  rate_schedule?: import('@/types').GroupRateSchedule
   id: number
   group_id: number
   group_platform?: string

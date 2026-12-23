@@ -582,8 +582,37 @@ export interface GroupLocaleText {
 /** 以语言代码（en、zh…）为键的分组文案译文。 */
 export type GroupI18n = Record<string, GroupLocaleText>
 
+interface RateWindow {
+  starts_at: string
+  ends_at: string
+  rate_multiplier: number
+  image_rate_multiplier?: number
+  video_rate_multiplier?: number
+}
+
+export interface GroupTemporaryRate extends RateWindow {
+  enabled: boolean
+  min_rate_multiplier?: number
+  min_image_rate_multiplier?: number
+  min_video_rate_multiplier?: number
+}
+
+export interface GroupRatePeriod extends RateWindow {
+  group_rate_multiplier: number
+}
+
+export interface GroupRateSchedule {
+  observed_at: string
+  timezone: string
+  regular_rate_multiplier: number
+  image_rate_multiplier?: number
+  video_rate_multiplier?: number
+  periods: GroupRatePeriod[]
+}
+
 // 用户侧接口返回的 name / description 已由后端按请求语言（Accept-Language）选好
 export interface Group {
+  rate_schedule?: GroupRateSchedule
   id: number
   name: string
   description: string | null
@@ -655,6 +684,7 @@ export interface Group {
 }
 
 export interface AdminGroup extends Group {
+  temporary_rates?: GroupTemporaryRate[]
   deepseek_cyber_catalog_override?: boolean
   deepseek_cyber_catalog_eligible?: boolean
   // Older server responses omit these fields; both default to disabled.
@@ -831,6 +861,7 @@ export interface UpdateApiKeyRequest {
 }
 
 export interface CreateGroupRequest {
+  temporary_rates?: GroupTemporaryRate[]
   name: string
   description?: string | null
   i18n?: GroupI18n
@@ -910,6 +941,7 @@ export interface CreateGroupRequest {
 }
 
 export interface UpdateGroupRequest {
+  temporary_rates?: GroupTemporaryRate[]
   name?: string
   description?: string | null
   i18n?: GroupI18n
@@ -1153,6 +1185,9 @@ export interface UpstreamBillingData {
   group_rate_multiplier: number
   user_rate_multiplier?: number
   resolved_rate_multiplier: number
+  regular_rate_multiplier?: number
+  temporary_rate_starts_at?: number
+  temporary_rate_ends_at?: number
   peak_rate_enabled: boolean
   peak_start?: string
   peak_end?: string

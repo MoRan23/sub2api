@@ -100,6 +100,32 @@ describe('UpstreamBillingRateCell', () => {
     )
   })
 
+  it('reverts a temporary rate before applying the current peak factor', async () => {
+    const end = Date.parse('2026-07-13T01:00:00Z')
+    const account = makeAccount({
+      extra: {
+        upstream_billing_probe_enabled: true,
+        upstream_billing_probe: {
+          status: 'ok',
+          data: {
+            ...billingData,
+            regular_rate_multiplier: 1.2,
+            temporary_rate_starts_at: (end - 3600000) / 1000,
+            temporary_rate_ends_at: end / 1000
+          },
+          received_at: billingData.observed_at,
+          fresh_until: '2026-07-14T00:00:00Z',
+          last_attempt_at: billingData.observed_at,
+          next_probe_at: '2026-07-13T00:30:00Z'
+        }
+      }
+    })
+    const wrapper = mount(UpstreamBillingRateCell, { props: { account, now: end - 1 } })
+    expect(wrapper.text()).toContain('0.60x')
+    await wrapper.setProps({ now: end })
+    expect(wrapper.text()).toContain('1.80x')
+  })
+
   it('uses retained failed data only while it is still fresh', async () => {
     const account = makeAccount({
       extra: {

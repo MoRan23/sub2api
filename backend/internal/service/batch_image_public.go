@@ -1034,10 +1034,7 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 				effectiveGroupMultiplier = *userRate
 			}
 		}
-		groupMultiplier = effectiveGroupMultiplier
-		if group.ImageRateIndependent {
-			groupMultiplier = group.ImageRateMultiplier
-		}
+		groupMultiplier = group.BillingRatesAt(effectiveGroupMultiplier, inflightPricingAt(ctx)).Image
 		if groupMultiplier < 0 {
 			groupMultiplier = 0
 		}

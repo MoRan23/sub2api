@@ -46,6 +46,9 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 		return
 	}
 
+	pricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(service.WithOpenAIProfitControlSuppressed(c.Request.Context()), apiKey.GroupID)
+	c.Request = c.Request.WithContext(pricingCtx)
+
 	body, err := pkghttputil.ReadRequestBodyWithPrealloc(c.Request)
 	if err != nil {
 		if handleRequestBodyReadError(c, reqLog, err) {
@@ -442,6 +445,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 			User:               apiKey.User,
 			Account:            account,
 			Subscription:       subscription,
+			PricingAt:          pricingAt,
 			InboundEndpoint:    inboundEndpoint,
 			UpstreamEndpoint:   upstreamEndpoint,
 			UserAgent:          userAgent,
