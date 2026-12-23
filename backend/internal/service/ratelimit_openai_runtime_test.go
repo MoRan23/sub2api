@@ -80,10 +80,11 @@ func TestOpenAIOAuthRuntime401UsesAccountCooldownWithoutChangingCredentials(t *t
 	blocker := &runtimeBlockRecorder{}
 	s.SetTokenCacheInvalidator(invalidator)
 	s.SetAccountRuntimeBlocker(blocker)
-	require.True(t, s.HandleUpstreamError(context.Background(), snapshot, 401, nil, []byte(`{"error":{"message":"expired"}}`)))
+	const expired = "Your authentication token has expired. Please try refreshing it."
+	require.True(t, s.HandleUpstreamError(context.Background(), snapshot, 401, nil, []byte(`{"error":{"code":"token_expired","message":"`+expired+`"}}`)))
 	require.Equal(t, StatusActive, r.account.Status)
 	require.WithinDuration(t, time.Now().Add(3*time.Minute), *r.account.TempUnschedulableUntil, time.Second)
-	require.Contains(t, r.account.TempUnschedulableReason, "OAuth 401: expired")
+	require.Equal(t, "OAuth 401: "+expired, r.account.TempUnschedulableReason)
 	require.Equal(t, expiry, r.account.GetCredential("expires_at"))
 	require.Equal(t, snapshot.OpenAIOAuthCredentialRevision, r.slots[OpenAIOSWindows].Revision)
 	require.Nil(t, r.slots[OpenAIOSWindows].RefreshRetryAfter)
