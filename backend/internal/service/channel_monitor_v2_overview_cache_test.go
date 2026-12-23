@@ -86,6 +86,35 @@ func TestChannelMonitorV2OverviewCacheScopeAndResponseOwnership(t *testing.T) {
 	require.Equal(t, 3, r.matrixCalls)
 }
 
+func TestChannelMonitorV2OverviewRatesFollowViewerAndClockOnCacheHit(t *testing.T) {
+	repo := overviewTestRepository()
+	svc := NewChannelMonitorV2Service(repo)
+	end := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	now := end.Add(-5 * time.Second)
+	svc.now = func() time.Time { return now }
+	filter, err := svc.ParseFilter("30d", nil, nil, nil)
+	require.NoError(t, err)
+	groups := []Group{{
+		ID: 7, Status: StatusActive, Platform: PlatformOpenAI, RateMultiplier: 1.5,
+		TemporaryRates: []GroupTemporaryRate{{
+			Enabled: true, StartsAt: end.Add(-time.Hour), EndsAt: end, RateMultiplier: 1.2,
+		}},
+	}}
+	first, err := svc.GetGroupOverview(t.Context(), filter, groups, map[int64]float64{7: 1.4})
+	require.NoError(t, err)
+	require.Equal(t, 1.4, first.Items[0].RateMultiplier)
+	require.NotNil(t, first.Items[0].RateSchedule)
+	require.InDelta(t, 1.12, first.Items[0].RateSchedule.Periods[0].RateMultiplier, 1e-12)
+	second, err := svc.GetGroupOverview(t.Context(), filter, groups, nil)
+	require.NoError(t, err)
+	require.Equal(t, 1.2, second.Items[0].RateSchedule.Periods[0].RateMultiplier)
+	now = end
+	expired, err := svc.GetGroupOverview(t.Context(), filter, groups, nil)
+	require.NoError(t, err)
+	require.Nil(t, expired.Items[0].RateSchedule)
+	require.Equal(t, 1, repo.matrixCalls)
+}
+
 func TestChannelMonitorV2OverviewCacheBounded(t *testing.T) {
 	var cache channelOverviewCache
 	now := time.Now()

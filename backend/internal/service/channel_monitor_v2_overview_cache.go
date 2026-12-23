@@ -81,8 +81,7 @@ func (c *channelOverviewCache) put(key string, data *channelOverviewData, now ti
 	}
 }
 
-func (s *ChannelMonitorV2Service) loadOverviewCached(ctx context.Context, filter ChannelMonitorV2Filter, cfg ChannelMonitorV2Config, metrics channelMonitorV2GroupMetricsReader, legacy bool) (*channelOverviewData, error) {
-	now := s.now().UTC()
+func (s *ChannelMonitorV2Service) loadOverviewCached(ctx context.Context, filter ChannelMonitorV2Filter, cfg ChannelMonitorV2Config, metrics channelMonitorV2GroupMetricsReader, legacy bool, now time.Time) (*channelOverviewData, error) {
 	filter.AllowedGroupIDs = append([]int64(nil), filter.AllowedGroupIDs...)
 	sort.Slice(filter.AllowedGroupIDs, func(i, j int) bool { return filter.AllowedGroupIDs[i] < filter.AllowedGroupIDs[j] })
 	encoded, err := json.Marshal(struct {

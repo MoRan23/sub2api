@@ -47,7 +47,10 @@ function deferred<T>() {
 async function mountView() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/monitor', component: GroupOverview }] })
   await router.push('/monitor')
-  const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { ...messages, common: { refresh: '刷新', retry: '重试' } } } })
+  const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': {
+    ...messages, common: { refresh: '刷新', retry: '重试' },
+    groupRates: { upcoming: '未开始', active: '生效中', image: '图片', video: '视频' }
+  } } })
   return mount(GroupOverview, { attachTo: document.body, global: { plugins: [router, i18n], stubs: { Icon: true, PlatformIcon: true, LoadingSpinner: true } } })
 }
 let wrapper: Awaited<ReturnType<typeof mountView>> | undefined
@@ -74,6 +77,33 @@ describe('group overview', () => {
     expect(wrapper.text()).toContain('暂无数据')
     expect(wrapper.text()).toContain('近期无有效检测')
     expect(wrapper.get('[data-group-id="3"] dd').text()).toBe('—')
+  })
+
+  it('switches personal rates and notices at both boundaries between monitor refreshes', async () => {
+    const item = card(1, 'deepseek')
+    item.rate_schedule = {
+      observed_at: asOf, timezone: 'Asia/Shanghai', regular_rate_multiplier: 0.25, image_rate_multiplier: 0.4,
+      periods: [{
+        starts_at: '2026-11-14T19:31:00+08:00', ends_at: '2026-11-14T19:32:00+08:00',
+        group_rate_multiplier: 0.2, rate_multiplier: 0.125, image_rate_multiplier: 0
+      }]
+    }
+    getGroupOverview.mockResolvedValue(response('90m', [item, card(2)], 300))
+    wrapper = await mountView()
+    await flushPromises()
+    const scheduled = wrapper.get('[data-group-id="1"]')
+    expect(scheduled.text()).toContain('用户倍率 0.25×')
+    expect(scheduled.text()).toContain('未开始 0.25× → 0.125×')
+    expect(scheduled.text()).toContain('2026-11-14 19:31 – 2026-11-14 19:32 (Asia/Shanghai)')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(scheduled.text()).toContain('用户倍率 0.125×')
+    expect(scheduled.text()).toContain('生效中 0.25× → 0.125×')
+    expect(scheduled.text()).toContain('图片 0.4× → 0×')
+    expect(wrapper.get('[data-group-id="2"]').text()).not.toContain('生效中')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(scheduled.text()).toContain('用户倍率 0.25×')
+    expect(scheduled.text()).not.toContain('0.125×')
+    expect(getGroupOverview).toHaveBeenCalledTimes(1)
   })
 
   it('preserves millisecond precision in the group TTFT metric', async () => {

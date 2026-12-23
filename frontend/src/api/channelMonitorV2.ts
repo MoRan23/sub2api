@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import type { GroupRateSchedule } from '@/types'
 
 export type MonitorRange = '90m' | '24h' | '7d' | '30d'
 export type GroupOverviewState = 'unmonitored' | 'rebuilding' | 'no_data' | 'insufficient' | 'healthy' | 'warning' | 'critical'
@@ -37,6 +38,7 @@ export interface GroupOverviewCard {
   group_i18n?: Record<string, { name?: string; description?: string }>
   platform: string
   rate_multiplier: number
+  rate_schedule?: GroupRateSchedule
   monitoring_enabled: boolean
   state: GroupOverviewState
   metrics: {

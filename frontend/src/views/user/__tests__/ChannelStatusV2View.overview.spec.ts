@@ -7,7 +7,7 @@ vi.mock('@/features/channel-monitor-v2/GroupOverview.vue', () => ({ default: { s
 vi.mock('../ChannelStatusV2Details.vue', () => ({ default: { setup: detailsMounted, template: '<p>Details loaded</p>' } }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh-CN' } }),
 }))
 
 describe('V2 view selection', () => {

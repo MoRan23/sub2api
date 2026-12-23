@@ -25,6 +25,7 @@ type ChannelMonitorV2GroupOverviewItem struct {
 	GroupI18n         GroupI18n                            `json:"-"`
 	Platform          string                               `json:"platform"`
 	RateMultiplier    float64                              `json:"rate_multiplier"`
+	RateSchedule      *GroupRateSchedule                   `json:"rate_schedule,omitempty"`
 	MonitoringEnabled bool                                 `json:"monitoring_enabled"`
 	State             string                               `json:"state"`
 	Metrics           ChannelMonitorV2OverviewMetrics      `json:"metrics"`
@@ -147,7 +148,8 @@ func (s *ChannelMonitorV2Service) GetGroupOverviewWithOptions(ctx context.Contex
 	if !ok {
 		return nil, errors.New("group monitoring data unavailable")
 	}
-	data, err := s.loadOverviewCached(ctx, filter, *cfg, metricsReader, includeLegacy)
+	now := s.now().UTC()
+	data, err := s.loadOverviewCached(ctx, filter, *cfg, metricsReader, includeLegacy, now)
 	if err != nil {
 		return nil, err
 	}
@@ -179,6 +181,7 @@ func (s *ChannelMonitorV2Service) GetGroupOverviewWithOptions(ctx context.Contex
 	for _, group := range allowed {
 		monitored := true // Already filtered before any statistics or attribution reads.
 		item := ChannelMonitorV2GroupOverviewItem{GroupID: group.ID, GroupName: group.Name, GroupI18n: group.I18n, Platform: group.Platform, RateMultiplier: group.RateMultiplier, MonitoringEnabled: monitored}
+		item.RateSchedule = group.RateSchedule(userRates, now)
 		if rate, exists := userRates[group.ID]; exists {
 			item.RateMultiplier = rate
 		}

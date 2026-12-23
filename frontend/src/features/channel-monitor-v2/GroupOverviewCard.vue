@@ -19,6 +19,8 @@
       </span>
     </header>
 
+    <GroupRateNotice v-if="item.rate_schedule" :schedule="item.rate_schedule" />
+
     <dl class="mt-5 grid gap-2" :class="showThroughput ? 'grid-cols-2' : 'grid-cols-3'" data-testid="overview-metrics">
       <div class="metric-box" :title="t('channelMonitorV2.overview.availabilityHint')" data-metric="availability">
         <dt><span class="metric-dot" :class="dotClass(metricStates.availability)" aria-hidden="true" />{{ t('channelMonitorV2.overview.availability') }}</dt>
@@ -104,7 +106,10 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import GroupRateNotice from '@/components/common/GroupRateNotice.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import { useGroupRateClock } from '@/composables/useGroupRateClock'
+import { activeRatePeriod } from '@/utils/group-rates'
 import { platformBadgeLightClass, platformLabel } from '@/utils/platformColors'
 import type { GroupAttributionHistoryBucket, GroupAttributionSummaryState, GroupOverviewCard, GroupOverviewState, HealthState, MonitorRange } from '@/api/channelMonitorV2'
 import { formatMonitorThroughput } from './monitorFormat'
@@ -120,7 +125,12 @@ const platformName = computed(() => platformLabel(props.item.platform))
 const numberFormatter = computed(() => new Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 4 }))
 const percentFormatter = computed(() => new Intl.NumberFormat(locale.value || undefined, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }))
 const dateFormatter = computed(() => new Intl.DateTimeFormat(locale.value || undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }))
-const multiplier = computed(() => Number.isFinite(props.item.rate_multiplier) ? numberFormatter.value.format(props.item.rate_multiplier) : '—')
+const now = useGroupRateClock(() => props.item.rate_schedule?.observed_at)
+const multiplier = computed(() => {
+  const current = activeRatePeriod(props.item.rate_schedule, now.value)
+  if (current) return Number(current.rate_multiplier.toPrecision(10))
+  return Number.isFinite(props.item.rate_multiplier) ? numberFormatter.value.format(props.item.rate_multiplier) : '—'
+})
 const unavailability = computed(() => validRate(props.item.metrics.availability_rate) ? 1 - props.item.metrics.availability_rate : null)
 const latencyDetails = computed(() => {
   const parts = []
