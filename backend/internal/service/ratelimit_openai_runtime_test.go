@@ -4,7 +4,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +24,12 @@ func (r *openAIOSRuntimeRepo) MutateOpenAIOAuthAccountStateIfUnchanged(_ context
 	}
 	result.Applied = true
 	switch change.Kind {
+	case OpenAIOAuthAccountStateRefreshPending:
+		if !r.account.IsActive() || r.account.TempUnschedulableUntil != nil && r.account.TempUnschedulableUntil.After(time.Now()) {
+			result.Applied = false
+			return result, nil
+		}
+		r.account.TempUnschedulableUntil = &change.Until
 	case OpenAIOAuthAccountStateError:
 		r.account.Status, r.account.ErrorMessage, r.account.Schedulable = StatusError, change.ErrorMessage, false
 	case OpenAIOAuthAccountStateCooldown:
@@ -90,6 +98,106 @@ func TestOpenAIOAuthRuntime401UsesAccountCooldownWithoutChangingCredentials(t *t
 	require.Nil(t, r.slots[OpenAIOSWindows].RefreshRetryAfter)
 	require.Len(t, invalidator.accounts, 1)
 	require.Equal(t, []string{"oauth_401"}, blocker.reasons)
+}
+
+func TestOpenAIOAuthRuntimeExpired401RefreshesOnceAcrossIdentities(t *testing.T) {
+	r := newOpenAIOSRuntimeRepo()
+	ctx, cancel := context.WithCancel(t.Context())
+	linux, err := ResolveOpenAIOAuthCredentialAccount(ctx, r, r.account, OpenAIOSLinux)
+	require.NoError(t, err)
+	windows, err := ResolveOpenAIOAuthCredentialAccount(ctx, r, r.account, OpenAIOSWindows)
+	require.NoError(t, err)
+	require.False(t, (&OpenAITokenRefresher{}).NeedsRefresh(linux, 30*time.Minute))
+	cache := newOpenAITokenCacheStub()
+	cache.tokens[OpenAITokenCacheKey(linux)] = "shared-access"
+	provider := NewOpenAITokenProvider(r, cache, nil)
+	executor := &openAIOSBlockingExecutor{started: make(chan string, 2), release: make(chan struct{})}
+	api := NewOAuthRefreshAPI(r, cache)
+	provider.SetRefreshAPI(api, executor)
+	pauseCache := &tempUnschedCacheStub{}
+	worker := NewTokenRefreshService(r, nil, nil, nil, nil, nil, nil, nil, pauseCache)
+	worker.SetRefreshAPI(api)
+	limits := NewRateLimitService(r, nil, nil, nil, nil)
+	limits.expiredOpenAITokens = worker.startOpenAIExpiryRefresh(provider)
+	t.Cleanup(worker.Stop)
+	defer cancel()
+	gateway := &OpenAIGatewayService{rateLimitService: limits, accountRepo: r}
+	body := []byte(`{"error":{"message":"Your authentication token has expired. Please try refreshing it."}}`)
+	require.True(t, gateway.handleOpenAIAccountUpstreamError(ctx, linux, 401, nil, body))
+	cancel()
+	select {
+	case os := <-executor.started:
+		require.Equal(t, OpenAIOSLinux, os)
+	case <-time.After(3 * time.Second):
+		t.Fatal("no immediate refresh for explicitly expired access token")
+	}
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() { limits.HandleUpstreamError(t.Context(), windows, 401, nil, body) })
+	}
+	wg.Wait()
+	close(executor.release)
+	require.Eventually(t, func() bool {
+		grant, err := r.GetOpenAIOAuthOSCredential(t.Context(), linux.ID, OpenAIOSWindows)
+		return err == nil && grant.Revision == 2
+	}, 3*time.Second, 10*time.Millisecond)
+	worker.Stop()
+	require.Equal(t, 1, pauseCache.deleteCalls)
+	require.Equal(t, int32(1), cache.lockCalled)
+	require.NotContains(t, cache.tokens, OpenAITokenCacheKey(linux))
+	require.Equal(t, "linux-rotated", r.account.GetOpenAIAccessToken())
+	require.Equal(t, StatusActive, r.account.Status)
+}
+
+func TestOpenAIOAuthRuntimeExpired401RefreshOutcomes(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		failure   string
+		wantCalls int
+		wantError bool
+	}{
+		{"rejected", "invalid_grant", 1, true},
+		{"reused", "refresh_token_reused", 1, true},
+		{"timeout", "upstream timeout", 1, false},
+		{"client", "invalid_client", 1, false},
+		{"new revision", "invalid_grant", 0, false},
+		{"reauthorized during refresh", "refresh_token_invalidated", 1, false},
+		{"lock held", "invalid_grant", 0, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newOpenAIOSRuntimeRepo()
+			account, err := ResolveOpenAIOAuthCredentialAccount(t.Context(), r, r.account, OpenAIOSLinux)
+			require.NoError(t, err)
+			queue := make(chan openAIExpiredToken, 1)
+			limits := NewRateLimitService(r, nil, nil, nil, nil)
+			limits.expiredOpenAITokens = queue
+			require.True(t, limits.HandleUpstreamError(t.Context(), account, 401, nil, []byte(`{"error":{"code":"token_expired"}}`)))
+			require.Len(t, queue, 1)
+			require.WithinDuration(t, time.Now().Add(10*time.Minute), *r.account.TempUnschedulableUntil, time.Second)
+			cache := newOpenAITokenCacheStub()
+			cache.lockAcquired = tt.name != "lock held"
+			executor := &refreshAPIExecutorStub{err: errors.New(tt.failure)}
+			switch tt.name {
+			case "new revision":
+				r.slots[OpenAIOSLinux].Revision++
+			case "reauthorized during refresh":
+				executor.onRefresh = func() { r.slots[OpenAIOSLinux].AuthorizationGeneration = "replacement" }
+			}
+			provider := NewOpenAITokenProvider(r, cache, nil)
+			api := NewOAuthRefreshAPI(r, cache)
+			provider.SetRefreshAPI(api, executor)
+			pauseCache := &tempUnschedCacheStub{}
+			worker := NewTokenRefreshService(r, nil, nil, nil, nil, nil, nil, nil, pauseCache)
+			worker.SetRefreshAPI(api)
+			t.Cleanup(worker.Stop)
+			worker.refreshExpiredOpenAIToken(provider, <-queue)
+			require.Equal(t, tt.wantCalls, executor.refreshCalls)
+			require.Equal(t, tt.wantError, pauseCache.deleteCalls == 1)
+			require.Equal(t, tt.wantError, r.account.Status == StatusError)
+			require.Equal(t, !tt.wantError, r.account.Schedulable)
+			require.Zero(t, r.globalErrors)
+		})
+	}
 }
 
 func TestOpenAIOAuthRuntime403PreservesEscalationAndHTMLExemption(t *testing.T) {

@@ -17,12 +17,13 @@ type OpenAIOAuthAccountStateSnapshot struct {
 type OpenAIOAuthAccountStateChangeKind string
 
 const (
-	OpenAIOAuthAccountStateError         OpenAIOAuthAccountStateChangeKind = "error"
-	OpenAIOAuthAccountStateClearError    OpenAIOAuthAccountStateChangeKind = "clear_error"
-	OpenAIOAuthAccountStateCooldown      OpenAIOAuthAccountStateChangeKind = "cooldown"
-	OpenAIOAuthAccountStateModelCooldown OpenAIOAuthAccountStateChangeKind = "model_cooldown"
-	OpenAIOAuthAccountStateRecover       OpenAIOAuthAccountStateChangeKind = "recover"
-	OpenAIOAuthAccountStateClearTemp     OpenAIOAuthAccountStateChangeKind = "clear_temp"
+	OpenAIOAuthAccountStateError          OpenAIOAuthAccountStateChangeKind = "error"
+	OpenAIOAuthAccountStateClearError     OpenAIOAuthAccountStateChangeKind = "clear_error"
+	OpenAIOAuthAccountStateCooldown       OpenAIOAuthAccountStateChangeKind = "cooldown"
+	OpenAIOAuthAccountStateRefreshPending OpenAIOAuthAccountStateChangeKind = "refresh_pending"
+	OpenAIOAuthAccountStateModelCooldown  OpenAIOAuthAccountStateChangeKind = "model_cooldown"
+	OpenAIOAuthAccountStateRecover        OpenAIOAuthAccountStateChangeKind = "recover"
+	OpenAIOAuthAccountStateClearTemp      OpenAIOAuthAccountStateChangeKind = "clear_temp"
 )
 
 type OpenAIOAuthAccountStateChange struct {

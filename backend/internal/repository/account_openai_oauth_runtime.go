@@ -32,7 +32,7 @@ func (r *accountRepository) MutateOpenAIOAuthAccountStateIfUnchanged(
 	switch change.Kind {
 	case service.OpenAIOAuthAccountStateError, service.OpenAIOAuthAccountStateCooldown,
 		service.OpenAIOAuthAccountStateRecover, service.OpenAIOAuthAccountStateClearTemp,
-		service.OpenAIOAuthAccountStateClearError:
+		service.OpenAIOAuthAccountStateClearError, service.OpenAIOAuthAccountStateRefreshPending:
 	case service.OpenAIOAuthAccountStateModelCooldown:
 		if change.ModelKey == "" {
 			return result, nil
@@ -88,6 +88,15 @@ func (r *accountRepository) MutateOpenAIOAuthAccountStateIfUnchanged(
 	var query string
 	var args []any
 	switch change.Kind {
+	case service.OpenAIOAuthAccountStateRefreshPending:
+		// Claim once under the owner and grant locks. Credential rotation or
+		// reauthorization restores only this pause, preserving unrelated limits.
+		if accountID != snapshot.OwnerAccountID || state.status != service.StatusActive || state.cooling {
+			return result, nil
+		}
+		if err := cooldownOpenAIOAuthAccountLocked(ctx, client, accountID, change.Until); err != nil {
+			return nil, err
+		}
 	case service.OpenAIOAuthAccountStateError:
 		query = `UPDATE accounts SET status=$2,error_message=$3,schedulable=false,updated_at=NOW() WHERE id=$1`
 		args = []any{accountID, service.StatusError, change.ErrorMessage}
@@ -143,15 +152,22 @@ func (r *accountRepository) MutateOpenAIOAuthAccountStateIfUnchanged(
 		query = `UPDATE accounts SET status=$2,error_message='',updated_at=NOW() WHERE id=$1`
 		args = []any{accountID, service.StatusActive}
 	}
-	updated, err := client.ExecContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	affected, err := updated.RowsAffected()
-	if err != nil || affected == 0 {
-		return result, err
+	if query != "" {
+		updated, err := client.ExecContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		affected, err := updated.RowsAffected()
+		if err != nil || affected == 0 {
+			return result, err
+		}
 	}
 	if authPause != nil {
+		if state.cooling {
+			if err := restoreOpenAIOAuthOwnedPauseLocked(ctx, client, accountID, false); err != nil {
+				return nil, err
+			}
+		}
 		// The account-state trigger surrenders prior ownership, including for
 		// same-value writes. Reclaim only this owner's authentication error after
 		// that trigger, retaining the state from before its first auth failure.
@@ -234,6 +250,7 @@ func lockOpenAIOAuthRuntimeGrant(ctx context.Context, client *dbent.Client, snap
 
 type openAIOAuthRuntimeAccountState struct {
 	status      string
+	cooling     bool
 	recoverable bool
 }
 
@@ -255,6 +272,7 @@ func lockOpenAIOAuthRuntimeAccount(ctx context.Context, client *dbent.Client, ac
 	if err := rows.Scan(&state.status, &limited, &reset, &overload, &temporary, &extraJSON); err != nil {
 		return nil, err
 	}
+	state.cooling = temporary.Valid && time.Now().Before(temporary.Time)
 	state.recoverable = limited.Valid || reset.Valid || overload.Valid || temporary.Valid
 	if !state.recoverable && len(extraJSON) > 0 {
 		var extra map[string]any

@@ -50,6 +50,7 @@ func (s *AccountRepoSuite) TestOpenAIOAuthAccountState_StaleGrantHasNoSideEffect
 				[]any{account.ID}, &before))
 			for _, kind := range []service.OpenAIOAuthAccountStateChangeKind{
 				service.OpenAIOAuthAccountStateError, service.OpenAIOAuthAccountStateCooldown,
+				service.OpenAIOAuthAccountStateRefreshPending,
 				service.OpenAIOAuthAccountStateModelCooldown, service.OpenAIOAuthAccountStateRecover,
 				service.OpenAIOAuthAccountStateClearTemp, service.OpenAIOAuthAccountStateClearError,
 			} {
@@ -69,6 +70,61 @@ func (s *AccountRepoSuite) TestOpenAIOAuthAccountState_StaleGrantHasNoSideEffect
 			s.Require().NoError(scanSingleRow(s.ctx, s.repo.sql, `SELECT COUNT(*) FROM scheduler_outbox`, nil, &outbox))
 			s.Require().Zero(outbox)
 			s.Require().Empty(cache.setAccounts)
+		})
+	}
+}
+
+func (s *AccountRepoSuite) TestOpenAIOAuthAccountState_ExpiredTokenClaim() {
+	for _, outcome := range []string{"rotated", "rejected", "newer pause"} {
+		s.Run(outcome, func() {
+			account, snapshot := s.newOpenAIOAuthRuntimeAccount("expired-token-" + outcome)
+			_, err := s.repo.sql.ExecContext(s.ctx, `UPDATE accounts SET extra=extra || '{"model_rate_limits":{"gpt-5":{"reason":"limit"}}}'::jsonb WHERE id=$1`, account.ID)
+			s.Require().NoError(err)
+			claim := service.OpenAIOAuthAccountStateChange{
+				Kind: service.OpenAIOAuthAccountStateRefreshPending, Until: time.Now().Add(10 * time.Minute),
+			}
+			result, err := s.repo.MutateOpenAIOAuthAccountStateIfUnchanged(s.ctx, account.ID, snapshot, claim)
+			s.Require().NoError(err)
+			s.Require().True(result.Applied)
+			claim.Until = claim.Until.Add(time.Minute)
+			duplicate, err := s.repo.MutateOpenAIOAuthAccountStateIfUnchanged(s.ctx, account.ID, snapshot, claim)
+			s.Require().NoError(err)
+			s.Require().False(duplicate.Applied)
+
+			switch outcome {
+			case "rejected":
+				failure, err := s.repo.MutateOpenAIOAuthAccountStateIfUnchanged(s.ctx, account.ID, snapshot,
+					service.OpenAIOAuthAccountStateChange{Kind: service.OpenAIOAuthAccountStateError, AuthFailure: true, ErrorMessage: "invalid_grant"})
+				s.Require().NoError(err)
+				s.Require().True(failure.Applied)
+				failed, err := s.repo.GetByID(s.ctx, account.ID)
+				s.Require().NoError(err)
+				s.Require().Equal(service.StatusError, failed.Status)
+				s.Require().False(failed.Schedulable)
+				s.Require().Nil(failed.TempUnschedulableUntil)
+				_, err = s.repo.BindOpenAIOAuthOSCredentials(s.ctx, account.ID, service.OpenAIOSLinux, account.Credentials, "oauth")
+				s.Require().NoError(err)
+			default:
+				if outcome == "newer pause" {
+					s.Require().NoError(s.repo.SetTempUnschedulable(s.ctx, account.ID, time.Now().Add(time.Hour), "new penalty"))
+				}
+				patch := service.OpenAIOAuthProviderCredentials(account.Credentials)
+				patch["access_token"] = "rotated"
+				applied, err := s.repo.PatchOpenAIOAuthOSCredentialsIfUnchanged(s.ctx, account.ID, service.OpenAIOSLinux,
+					snapshot.AuthorizationGeneration, snapshot.CredentialRevision, nil, patch, nil)
+				s.Require().NoError(err)
+				s.Require().True(applied)
+			}
+			current, err := s.repo.GetByID(s.ctx, account.ID)
+			s.Require().NoError(err)
+			s.Require().Equal(service.StatusActive, current.Status)
+			s.Require().True(current.Schedulable)
+			s.Require().Contains(current.Extra, "model_rate_limits")
+			if outcome == "newer pause" {
+				s.Require().Equal("new penalty", current.TempUnschedulableReason)
+				return
+			}
+			s.Require().Nil(current.TempUnschedulableUntil)
 		})
 	}
 }

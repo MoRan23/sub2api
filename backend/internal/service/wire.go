@@ -152,6 +152,8 @@ func ProvideTokenRefreshService(
 	refreshAPI *OAuthRefreshAPI,
 	runtimeBlocker AccountRuntimeBlocker,
 	settingService *SettingService,
+	rateLimitService *RateLimitService,
+	openAITokenProvider *OpenAITokenProvider,
 ) *TokenRefreshService {
 	svc := NewTokenRefreshService(accountRepo, oauthService, openaiOAuthService, geminiOAuthService, antigravityOAuthService, cacheInvalidator, schedulerCache, cfg, tempUnschedCache, grokOAuthService)
 	svc.SetRequestPolicySettingService(settingService)
@@ -162,6 +164,7 @@ func ProvideTokenRefreshService(
 	// 调用侧显式注入后台刷新策略，避免策略漂移
 	svc.SetRefreshPolicy(DefaultBackgroundRefreshPolicy())
 	svc.SetAccountRuntimeBlocker(runtimeBlocker)
+	rateLimitService.expiredOpenAITokens = svc.startOpenAIExpiryRefresh(openAITokenProvider)
 	svc.Start()
 	return svc
 }

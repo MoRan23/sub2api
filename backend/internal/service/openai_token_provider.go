@@ -207,6 +207,13 @@ func (p *OpenAITokenProvider) GetAccessTokenWithAccount(ctx context.Context, acc
 
 		result, err := p.refreshAPI.RefreshIfNeeded(ctx, account, p.executor, openAITokenRefreshSkew)
 		if err != nil {
+			if p.rejectInvalidRefreshGrant(result, err) {
+				p.metrics.refreshFailure.Add(1)
+				if p.refreshPolicy.OnRefreshError == ProviderRefreshErrorReturn {
+					return "", nil, err
+				}
+				return "", nil, ErrOpenAIOAuthOSUnauthorized
+			}
 			if errors.Is(err, ErrAccountProxyUnavailable) || p.refreshPolicy.OnRefreshError == ProviderRefreshErrorReturn {
 				return "", nil, err
 			}
@@ -314,6 +321,27 @@ func (p *OpenAITokenProvider) GetAccessTokenWithAccount(ctx context.Context, acc
 	}
 
 	return accessToken, snapshotOAuthRefreshAccount(account), nil
+}
+
+// Never fall back to a rejected grant. A failed CAS means the caller must
+// reload the winning credentials instead of disabling a newer authorization.
+func (p *OpenAITokenProvider) rejectInvalidRefreshGrant(result *OAuthRefreshResult, refreshErr error) bool {
+	if result == nil || result.Account == nil || isProviderScopedTerminalRefreshError(refreshErr) ||
+		isSharedProviderRefreshError(refreshErr) || !isNonRetryableRefreshError(refreshErr) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), defaultRefreshPostPersistCleanupTimeout)
+	defer cancel()
+	_, applied, err := persistOpenAIOAuthCredentialError(ctx, p.accountRepo, result.Account, "OpenAI OAuth refresh token rejected; reauthorize this account")
+	if err != nil {
+		slog.Warn("openai_token_provider.account_auth_error_failed", "account_id", result.Account.ID, "error", err)
+		return true
+	}
+	if applied {
+		p.blockAccountScheduling(result.Account, "token_refresh_non_retryable")
+		p.evictAccessToken(ctx, result.Account)
+	}
+	return applied
 }
 
 // disableAccountMissingRefreshToken 在请求路径上发现 OpenAI OAuth 账号

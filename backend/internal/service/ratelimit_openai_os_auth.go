@@ -5,8 +5,37 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"strings"
 	"time"
 )
+
+func isOpenAIAccessTokenExpired(code, message string) bool {
+	switch strings.ToLower(code) {
+	case "token_expired", "access_token_expired":
+		return true
+	}
+	msg := strings.ToLower(message)
+	return strings.Contains(msg, "authentication token has expired") || strings.Contains(msg, "access token has expired")
+}
+
+func (s *RateLimitService) queueExpiredOpenAIToken(ctx context.Context, account *Account, snapshot OpenAIOAuthAccountStateSnapshot, until time.Time) {
+	result, _, err := mutateOpenAIOAuthAccountState(ctx, s.accountRepo, account, OpenAIOAuthAccountStateChange{
+		Kind: OpenAIOAuthAccountStateRefreshPending, Until: until,
+	})
+	if err != nil {
+		slog.Warn("openai_expired_token_claim_failed", "account_id", account.ID, "error", err)
+		return
+	}
+	if result == nil || !result.Applied {
+		return
+	}
+	s.notifyAccountSchedulingBlocked(account, until, "oauth_401")
+	select {
+	case s.expiredOpenAITokens <- openAIExpiredToken{snapshot, account.OpenAIOAuthCredentialOS}:
+	default:
+		slog.Warn("openai_expired_token_refresh_queue_full", "account_id", account.ID)
+	}
+}
 
 // RecoverOpenAIOAuthOSAfterSuccessfulTest restores ordinary account runtime
 // state only while the credentials used by the test are still current.

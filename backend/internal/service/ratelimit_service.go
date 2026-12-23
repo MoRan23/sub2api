@@ -31,6 +31,7 @@ type RateLimitService struct {
 	settingService        *SettingService
 	tokenCacheInvalidator TokenCacheInvalidator
 	runtimeBlocker        AccountRuntimeBlocker
+	expiredOpenAITokens   chan<- openAIExpiredToken
 	// ollamaCloudUsageProbe is the optional Ollama Cloud usage probe scheduler
 	// injected via SetOllamaCloudUsageProbeScheduler. See
 	// ratelimit_service_ollama_429.go for how real-Ollama 429s schedule an async
@@ -551,8 +552,7 @@ func (s *RateLimitService) HandleUpstreamError(ctx context.Context, account *Acc
 			// 在另一个 worker 刚刷新完 refresh_token 的窄窗口内会把新 refresh_token 回滚为旧值，
 			// 导致下一周期用旧 refresh_token 调上游拿到 invalid_grant 后，
 			// tryRecoverFromRefreshRace 重读 DB 发现 currentRT == usedRT 也救不回来，账号被错误 disable。
-			// 这里仅依赖 InvalidateToken + SetTempUnschedulable 让账号在冷却期内不被调度，
-			// 冷却结束后由 token_provider 的 NeedsRefresh / token_refresh_service 走带分布式锁的正路刷新。
+			// 明确过期的 OpenAI 令牌由刷新服务在锁内重读并换新，普通 401 保持原冷却策略。
 			msg := "Authentication failed (401): invalid or expired credentials"
 			if upstreamMsg != "" {
 				msg = "OAuth 401: " + upstreamMsg
@@ -579,6 +579,12 @@ func (s *RateLimitService) HandleUpstreamError(ctx context.Context, account *Acc
 				cooldownMinutes = 10
 			}
 			until := time.Now().Add(time.Duration(cooldownMinutes) * time.Minute)
+			if s.expiredOpenAITokens != nil && IsOpenAIOAuthOSProfileOwner(authAccount) && isOpenAIAccessTokenExpired(openai401Code, upstreamMsg) {
+				if snapshot, scoped := openAIOAuthAccountStateSnapshot(authAccount); scoped {
+					s.queueExpiredOpenAIToken(ctx, authAccount, snapshot, until)
+					return true
+				}
+			}
 			if _, err := s.setAccountCooldownForAttempt(ctx, authAccount, until, msg, "oauth_401"); err != nil {
 				slog.Warn("oauth_401_set_temp_unschedulable_failed", "account_id", authAccount.ID, "error", err)
 			}

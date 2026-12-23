@@ -197,7 +197,7 @@ func TestOpenAIOSProviderPreservesCacheFirstForRefreshOnlyAccount(t *testing.T) 
 	require.False(t, executor.NeedsRefresh(used, time.Minute))
 }
 
-func TestOpenAIOSProviderPermanentRefreshFailureUsesOriginalFallbackPolicy(t *testing.T) {
+func TestOpenAIOSProviderPermanentRefreshFailureRejectsOldToken(t *testing.T) {
 	for _, failure := range []string{"invalid_grant", "refresh_token_reused", "refresh_token_invalidated"} {
 		t.Run(failure, func(t *testing.T) {
 			r := newOpenAIOSRuntimeRepo()
@@ -209,16 +209,16 @@ func TestOpenAIOSProviderPermanentRefreshFailureUsesOriginalFallbackPolicy(t *te
 			provider.SetRefreshAPI(NewOAuthRefreshAPI(r, cache), &refreshAPIExecutorStub{needsRefresh: true, err: errors.New(failure)})
 
 			token, err := provider.GetAccessToken(context.Background(), scoped)
-			require.NoError(t, err)
-			require.Equal(t, "shared-access", token)
-			require.Equal(t, token, cache.tokens[OpenAITokenCacheKey(scoped)])
-			require.Equal(t, StatusActive, r.account.Status)
-			require.True(t, r.account.Schedulable)
-			require.Empty(t, r.account.ErrorMessage)
+			require.ErrorIs(t, err, ErrOpenAIOAuthOSUnauthorized)
+			require.Empty(t, token)
+			require.NotContains(t, cache.tokens, OpenAITokenCacheKey(scoped))
+			require.Equal(t, StatusError, r.account.Status)
+			require.False(t, r.account.Schedulable)
+			require.Contains(t, r.account.ErrorMessage, "reauthorize")
 			for _, os := range OpenAIOAuthOSFamilies() {
 				require.Equal(t, OpenAIOAuthAuthorizationAuthorized, r.slots[os].Status)
 			}
-			require.Zero(t, r.globalErrors, "request refresh follows the configured fallback policy")
+			require.Zero(t, r.globalErrors, "the credential revision guards the account error")
 		})
 	}
 }
@@ -357,8 +357,8 @@ func TestOpenAIOSProviderHonorsRefreshErrorReturnPolicy(t *testing.T) {
 	require.ErrorIs(t, err, refreshErr)
 	require.Empty(t, token)
 	require.Zero(t, cache.setCalled)
-	require.Equal(t, StatusActive, r.account.Status)
-	require.True(t, r.account.Schedulable)
+	require.Equal(t, StatusError, r.account.Status)
+	require.False(t, r.account.Schedulable)
 }
 
 func TestOpenAIOSRefreshSharesCredentialsAndRetainsAttemptedIdentity(t *testing.T) {
