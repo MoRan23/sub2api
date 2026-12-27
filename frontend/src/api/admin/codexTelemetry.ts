@@ -1,7 +1,8 @@
 import { apiClient } from '../client'
 
-export type CodexTelemetryType = 'analytics' | 'metrics'
-export type CodexTelemetryStatus = 'queued' | 'sent' | 'failed' | 'dropped' | 'cancelled' | 'skipped' | 'unknown'
+export type CodexTelemetryType = 'analytics' | 'metrics' | 'http' | 'remote_compaction_v2'
+type DeliveryStatus = 'queued' | 'sent' | 'failed' | 'dropped' | 'cancelled' | 'skipped' | 'unknown'
+export type CodexTelemetryStatus = DeliveryStatus | 'in_flight' | 'observed'
 export type CodexTelemetryOS = 'windows' | 'macos' | 'linux'
 export type CodexTelemetrySource = 'observed' | 'simulated' | 'mixed'
 
@@ -52,6 +53,9 @@ export interface CodexTelemetryEntry {
   originator: string
   version: string
   http_status: number
+  response_status?: string
+  delivery_status?: string
+  analytics_disabled?: boolean
   error: string
 }
 
@@ -63,7 +67,7 @@ export interface CodexTelemetryObservationsResponse {
   forced_off_reason: string
   queue_depth: number
   coverage?: CodexTelemetrySignalCoverage[]
-  counters: Record<'attempts' | Exclude<CodexTelemetryStatus, 'unknown'>, number> & { unknown?: number }
+  counters: Record<'attempts' | Exclude<DeliveryStatus, 'unknown'>, number> & { unknown?: number }
   items: CodexTelemetryEntry[]
   total: number
   page: number

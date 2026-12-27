@@ -52,6 +52,10 @@ func (s *OpenAIGatewayService) beginCodexTelemetryFromWire(
 		proxyURL = snapshot.route.ProxyURL
 	}
 	input := codexTelemetryInputFromWire(account, headers, body, proxyURL, websocket, profile)
+	if !websocket {
+		input.ObservedHTTP = true
+		input.AnalyticsDisabled = snapshot.analyticsDisabled || profile.analyticsDisabledForHTTP()
+	}
 	input.OwnerAccountID = owner.ID
 	input.CredentialOS = account.OpenAIOAuthCredentialOS
 	input.AuthorizationGeneration = account.OpenAIOAuthAuthorizationGeneration
@@ -102,6 +106,28 @@ func (s *OpenAIGatewayService) beginCodexTelemetryFromWire(
 	input.nativeHTTPScope, _ = codexnative.ScopeFromContext(transportCtx)
 	input.nativeHTTPScope.SourceUserAgent = input.UserAgent
 	return s.codexTelemetry.Begin(ctx, input)
+}
+
+// A completed sampling is not proof of a completed client turn. Only an
+// explicit end_turn, confirmed delivery and a sealed turn allow analytics.
+// The existing analytics and observation switches must both be on.
+func appendObservedHTTPTurn(tx *CodexTelemetryPoolTransaction, profile codexTelemetryProfile, terminal codexTelemetryTerminal, now time.Time) error {
+	result := terminal.result
+	if profile.input.AnalyticsDisabled || !profile.observationEnabled || !profile.simulationEnabled ||
+		result.EndTurn == nil || !*result.EndTurn || result.Status != "completed" || result.DeliveryStatus != "delivered" ||
+		profile.sessionID == "" || profile.threadID == "" || profile.turnID == "" || profile.samplingCount == 0 {
+		return nil
+	}
+	params := gin.H{
+		"session_id": profile.sessionID, "thread_id": profile.threadID, "turn_id": profile.turnID,
+		"model": profile.model, "status": result.Status, "sampling_request_count": profile.samplingCount,
+	}
+	addCodexObservedTurnTrigger(profile, params)
+	if result.InputTokens > 0 || result.OutputTokens > 0 {
+		setCodexTurnUsage(params, codexTerminalResponse(terminal.body))
+	}
+	event := codexAnalyticsEvent{EventType: "codex_turn_event", EventParams: params, client: profile.client, source: "observed"}
+	return appendRuntimeAnalytics(tx, profile, []codexAnalyticsEvent{event}, now)
 }
 
 // Identity failures are local diagnostics only: an unreliable owner or route
@@ -217,6 +243,8 @@ func codexTelemetryInputFromWire(account *Account, headers http.Header, body []b
 type codexTelemetryGatewayContextKey struct{}
 
 type codexTelemetryGatewaySnapshot struct {
+	remoteV2                bool
+	analyticsDisabled       bool
 	ownerID                 int64
 	os                      string
 	installationID          string
@@ -255,12 +283,18 @@ func withCodexTelemetryGatewayContext(ctx context.Context, c *gin.Context, accou
 	samplingID := cursor.id
 	cursor.mu.Unlock()
 	snapshot := codexTelemetryGatewaySnapshot{samplingID: samplingID, route: OpenAIOutboundRouteForAccount(c, account)}
+	snapshot.remoteV2 = IsOpenAINativeCompactionV2(c)
 	snapshot.credentialOS, snapshot.authorizationGeneration = account.OpenAIOAuthCredentialOS, account.OpenAIOAuthAuthorizationGeneration
 	plan, hasPlan := OpenAIOAuthIdentityPlanFromContext(c)
 	if len(plans) > 0 && plans[0] != nil {
 		plan, hasPlan = *plans[0], true
 	}
 	if hasPlan {
+		if plan.WireProfile.Finalized {
+			mode, trusted := OpenAICodexCompactionModeForFinalizedPlan(plan)
+			snapshot.remoteV2 = trusted && mode == CodexCompactionModeRemoteV2
+		}
+		snapshot.analyticsDisabled = plan.WireProfile.analyticsDisabledForHTTP()
 		snapshot.ownerID, snapshot.os, snapshot.installationID = plan.OSOwnerID, plan.OSFamily, plan.OSProfile.InstallationID
 		if plan.CredentialOS != "" {
 			snapshot.credentialOS, snapshot.authorizationGeneration = plan.CredentialOS, plan.AuthorizationGeneration

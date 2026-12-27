@@ -65,6 +65,28 @@ async function expand(wrapper: ReturnType<typeof mountPanel>, index = 0) {
 
 describe('CodexTelemetryObservations', () => {
   beforeEach(() => { list.mockReset(); list.mockResolvedValue(response()) })
+
+  it('shows local HTTP delivery separately from telemetry sends and filters V2 compaction', async () => {
+    list.mockResolvedValue(response({ items: [{
+      ...entry, type: 'http', status: 'observed', response_status: 'incomplete',
+      delivery_status: 'rejected', analytics_disabled: true, contains_simulated: false,
+    }] }))
+    const wrapper = mountPanel()
+    await flushPromises()
+    const row = wrapper.get('li').text()
+    expect(row).toContain('HTTP 200')
+    expect(row).toContain('本地已记录')
+    expect(row).toContain('响应：incomplete')
+    expect(row).toContain('交付：rejected')
+    expect(row).toContain('已关闭分析事件')
+    expect(row).not.toContain('发送成功')
+    const filters = wrapper.findAll('select')
+    await filters[0]!.setValue('observed')
+    await filters[1]!.setValue('remote_compaction_v2')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ type: 'remote_compaction_v2', status: 'observed' })
+  })
   afterEach(() => { for (const wrapper of mounted.splice(0)) wrapper.unmount() })
 
   it('shows compact delivery summaries and reveals actual lineage only on expansion', async () => {

@@ -1307,6 +1307,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					zap.Bool("upstream_error_response_already_written", upstreamErrorAlreadyCommunicated),
 					zap.Error(err),
 				}
+				fields = append(fields, service.OpenAIStreamFailureLogFields(c)...)
 				submitResponsesUsage(result)
 				if shouldLogOpenAIForwardFailureAsWarn(c, wroteFallback) {
 					reqLog.Warn("openai.forward_failed", fields...)
@@ -4064,7 +4065,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					return
 				}
 				grokRejected := result != nil && result.GrokSafetyRejection != nil
-				if turnErr != nil && !cyberMarked && !grokRejected {
+				partial := result != nil && result.PartialResponse
+				if partial {
+					fields := []zap.Field{zap.Int64("account_id", account.ID), zap.Error(turnErr)}
+					reqLog.Warn("openai.websocket_partial_response", append(fields, service.OpenAIStreamFailureLogFields(c)...)...)
+				}
+				if turnErr != nil && !cyberMarked && !grokRejected && !partial {
 					if result == nil || result.ImageCount <= 0 {
 						return
 					}
@@ -4096,6 +4102,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					if !service.IsOpenAIWSTransportFailure(turnErr) {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, scheduleModel, openAIForwardSucceededForScheduling(result), result.FirstTokenMs)
 					}
+				}
+				if partial && !result.HasPartialUsage() {
+					return
 				}
 				inboundEndpoint := GetInboundEndpoint(c)
 				upstreamEndpoint := resolveOpenAIUpstreamEndpoint(c, account, result)
@@ -4275,6 +4284,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				return
 			}
 
+			if service.IsOpenAIReasoningOnlyFailure(err) {
+				// AfterTurn already reported this turn's scheduling failure and usage.
+				closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "upstream response incomplete; please reconnect")
+				return
+			}
 			if errors.Is(err, service.ErrGrokSafetyRejected) {
 				closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, service.GrokSafetyRejectionCode)
 				return

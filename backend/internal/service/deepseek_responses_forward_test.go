@@ -197,7 +197,13 @@ func TestDeepSeekNativeResponsesForwardPreservesAndRecoversReasoning(t *testing.
 				require.NotNil(t, result)
 				require.Equal(t, "deepseek-flash", gjson.GetBytes(upstream.lastBody, "model").String())
 				clientResponse := deepSeekForwardClientResponse(t, recorder.Body.String(), format.clientStream)
-				require.JSONEq(t, deepSeekForwardReasoning, clientResponse.Get("output.0").Raw)
+				expectedReasoning := deepSeekForwardReasoning
+				if format.clientStream {
+					expectedReasoning = `{"type":"reasoning","id":"rs_native_ds","summary":[{"type":"summary_text","text":"visible summary"}]}`
+					require.NotContains(t, recorder.Body.String(), "native-encrypted")
+					require.NotContains(t, recorder.Body.String(), "native-signature")
+				}
+				require.JSONEq(t, expectedReasoning, clientResponse.Get("output.0").Raw)
 				require.Equal(t, "call_native_one", clientResponse.Get("output.1.call_id").String())
 				require.Equal(t, "call_native_two", clientResponse.Get("output.2.call_id").String())
 				_, stores := cache.counts()

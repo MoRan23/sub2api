@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tidwall/gjson"
 )
 
 type codexTelemetryHTTPContextKey struct{}
@@ -36,7 +39,41 @@ func (s *OpenAIGatewayService) beginCodexTelemetryHTTPRequest(request *http.Requ
 	if err != nil {
 		return nil
 	}
+	snapshot, _ := caller.Value(codexTelemetryGatewayContextKey{}).(codexTelemetryGatewaySnapshot)
+	if snapshot.remoteV2 && compactionTriggerIsLastInputItem(body) {
+		// Compactions have no user turn and no analytics payload. Only keep
+		// the account and model for the local delivery record.
+		service := s.codexTelemetry
+		service.mu.Lock()
+		defer service.mu.Unlock()
+		if !service.enabledLocked() || !service.observationEnabled {
+			return nil
+		}
+		service.nextAttempt++
+		service.counters.Attempts++
+		profile := codexTelemetryProfile{
+			client: codexTelemetryClient{localID: account.ID, name: account.Name},
+			model:  strings.Clone(gjson.GetBytes(body, "model").String()), source: "observed", attemptCount: 1,
+		}
+		entry := service.newObservationLocked(profile, service.nextAttempt, "remote_compaction_v2", []string{"remote_compaction_v2"}, 0)
+		entry.Status = "in_flight"
+		return &CodexTelemetryAttempt{service: service, id: service.nextAttempt, httpObservation: entry}
+	}
 	return s.beginCodexTelemetryFromWire(caller, account, request.Header, body, proxyURL, false)
+}
+
+// Local observations never increment telemetry queue or delivery counters.
+// Remote V2 is local-only and owns no persisted sampling reservation.
+func (a *CodexTelemetryAttempt) finishHTTPObservation(result CodexTelemetryResult) bool {
+	entry := a.httpObservation
+	if entry == nil {
+		return false
+	}
+	a.service.mu.Lock()
+	defer a.service.mu.Unlock()
+	entry.Status, entry.UpdatedAt = "observed", time.Now()
+	entry.HTTPStatus, entry.ResponseStatus, entry.DeliveryStatus = result.HTTPStatus, result.Status, result.DeliveryStatus
+	return entry.Type == "remote_compaction_v2"
 }
 
 type codexTelemetryHTTPAttempt interface {
@@ -96,12 +133,16 @@ func observeCodexTelemetryHTTPPayload(response *http.Response, payload []byte, e
 // The gateway may reject an otherwise completed response (for example an empty
 // answer eligible for failover). Commit only after its existing parser returns.
 func completeCodexTelemetryHTTPResponse(response *http.Response, parseErr error) {
+	completeCodexTelemetryHTTPStream(response, parseErr, false)
+}
+
+func completeCodexTelemetryHTTPStream(response *http.Response, parseErr error, disconnected bool) {
 	if response == nil || response.Request == nil {
 		return
 	}
 	collector, _ := response.Request.Context().Value(codexTelemetryHTTPResponseKey{}).(*codexTelemetryHTTPCollector)
 	if collector != nil {
-		collector.complete(parseErr)
+		collector.complete(parseErr, disconnected)
 	}
 }
 
@@ -131,12 +172,25 @@ func observeCodexTelemetryHTTPBody(response *http.Response, body []byte) {
 }
 
 type codexTelemetryHTTPCollector struct {
-	mu      sync.Mutex
-	attempt codexTelemetryHTTPAttempt
-	status  int
-	done    bool
-	parsing bool
-	stream  codexTelemetryStream
+	remoteV2Delivered bool
+	mu                sync.Mutex
+	attempt           codexTelemetryHTTPAttempt
+	status            int
+	done              bool
+	parsing           bool
+	stream            codexTelemetryStream
+}
+
+func confirmCodexHTTPCompactionDelivery(resp *http.Response, delivery *openAICodexCompactionDelivery) {
+	if resp == nil || resp.Request == nil || !delivery.ValidForMode(CodexCompactionModeRemoteV2) {
+		return
+	}
+	collector, _ := resp.Request.Context().Value(codexTelemetryHTTPResponseKey{}).(*codexTelemetryHTTPCollector)
+	if collector != nil {
+		collector.mu.Lock()
+		collector.remoteV2Delivered = true
+		collector.mu.Unlock()
+	}
 }
 
 func (c *codexTelemetryHTTPCollector) observe(payload []byte, eventType string) {
@@ -151,7 +205,7 @@ func (c *codexTelemetryHTTPCollector) observe(payload []byte, eventType string) 
 	c.stream.observe(payload, eventType, time.Now(), -1)
 }
 
-func (c *codexTelemetryHTTPCollector) complete(parseErr error) {
+func (c *codexTelemetryHTTPCollector) complete(parseErr error, disconnected bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.done {
@@ -164,13 +218,20 @@ func (c *codexTelemetryHTTPCollector) complete(parseErr error) {
 		result.FinishedAt = time.Now()
 	}
 	result.DeliveryStatus = "incomplete"
-	if parseErr == nil && result.Status != "" {
+	if !disconnected && parseErr == nil && result.Status != "" {
 		result.DeliveryStatus = "delivered"
 	}
-	if parseErr != nil {
+	if !disconnected && parseErr != nil {
 		result.DeliveryStatus = "rejected"
 	}
-	if parseErr == nil && result.Status == "completed" {
+	if errors.Is(parseErr, errOpenAIReasoningOnly) {
+		result.Status = "incomplete"
+	}
+	if a, ok := c.attempt.(*CodexTelemetryAttempt); ok && a.httpObservation != nil && a.httpObservation.Type == "remote_compaction_v2" &&
+		!c.remoteV2Delivered && result.Status == "completed" {
+		result.Status, result.DeliveryStatus = "incomplete", "incomplete"
+	}
+	if result.DeliveryStatus == "delivered" && result.Status == "completed" {
 		c.attempt.Finish(result)
 		return
 	}

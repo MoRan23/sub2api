@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
+	"go.uber.org/zap"
 )
 
 const (
@@ -382,14 +383,16 @@ func wrapDeepSeekResponsesBody(body io.ReadCloser, contentType string, onComplet
 }
 
 type deepSeekResponsesBody struct {
-	body          io.ReadCloser
-	reader        *bufio.Reader
-	stream        bool
-	pending       []byte
-	passthrough   io.Reader
-	err           error
-	observer      deepSeekResponsesObserver
-	onObservation func(deepSeekResponsesObservation)
+	body            io.ReadCloser
+	reader          *bufio.Reader
+	stream          bool
+	pending         []byte
+	passthrough     io.Reader
+	err             error
+	observer        deepSeekResponsesObserver
+	onObservation   func(deepSeekResponsesObservation)
+	waitForDelivery bool
+	deliveryFields  []zap.Field
 }
 
 type deepSeekResponsesObservation struct {
@@ -402,7 +405,11 @@ type deepSeekResponsesObservation struct {
 func (r *deepSeekResponsesBody) reportObservation(closed bool, readErr error) {
 	r.observer.mu.Lock()
 	defer r.observer.mu.Unlock()
-	if r.onObservation == nil {
+	r.reportObservationLocked(closed, readErr)
+}
+
+func (r *deepSeekResponsesBody) reportObservationLocked(closed bool, readErr error) {
+	if r.onObservation == nil || r.waitForDelivery {
 		return
 	}
 	status := r.observer.status

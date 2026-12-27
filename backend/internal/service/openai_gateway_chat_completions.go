@@ -510,11 +510,9 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		if account.Platform == PlatformOpenAI {
 			upstreamReq = ApplyOpenAIRequestPolicy(upstreamReq, s.settingService)
 		}
-		s.recordFingerprintObservationFromContextWithBody(c, account, upstreamReq.Header, responsesBody, openAIDaybreakDecisionFromRequest(upstreamReq))
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		upstreamReq = markOpenAIResponseEvidenceHTTPRequest(upstreamReq, c)
-		attemptResp, doErr := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+		attemptResp, doErr := s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, responsesBody, nil)
 		if doErr != nil {
 			attemptCancel()
 			if attemptResp != nil && attemptResp.Body != nil {
@@ -603,7 +601,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		result, handleErr = s.handleChatBufferedStreamingResponse(resp, c, account, originalModel, billingModel, upstreamModel, startTime)
 	}
 	stampOpenAIResponsesUpstreamEndpoint(c, result)
-	completeCodexTelemetryHTTPResponse(resp, handleErr)
+	completeCodexTelemetryHTTPStream(resp, handleErr, result != nil && result.ClientDisconnect)
 
 	// cyber_policy：标记已设、error 已按 Chat Completions 格式发给客户端。丢弃 result、
 	// 返回哨兵，使 handler 落入 tokens=0 免费用量行（对齐 /v1/responses），不计费、不 failover。

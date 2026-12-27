@@ -669,6 +669,10 @@ func (s *OpenAIGatewayService) recordFingerprintObservationWithBody(c *gin.Conte
 
 func (s *OpenAIGatewayService) recordFingerprintObservationWithBodyAndTierPolicy(c *gin.Context, account *Account, pin installationIDResolution, outbound http.Header, body []byte, tierPolicy *FingerprintServiceTierPolicy, daybreakDecision ...string) {
 	evidence := beginOpenAIResponseEvidence(c, responseEvidenceModelFromBody(body))
+	s.recordOpenAIFinalHTTPObservation(c, account, pin, outbound, body, tierPolicy, evidence, daybreakDecision...)
+}
+
+func (s *OpenAIGatewayService) recordOpenAIFinalHTTPObservation(c *gin.Context, account *Account, pin installationIDResolution, outbound http.Header, body []byte, tierPolicy *FingerprintServiceTierPolicy, evidence *openAIResponseEvidenceState, daybreakDecision ...string) {
 	state, _ := RequestTimezoneStateFromContext(c)
 	integrity := s.observeOpenAIRequestIntegrity(c, account, outbound, body, "http", state)
 	if !fingerprintObservationAccountEnabled(account) {

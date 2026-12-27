@@ -100,8 +100,8 @@ func TestCodexReasoningReplayAttemptAndOwnership(t *testing.T) {
 	recorder := &codexTelemetryHTTPRecorder{}
 	http := &codexTelemetryHTTPCollector{attempt: recorder, status: 200}
 	http.observe(frame, "")
-	http.complete(errors.New("downstream delivery failed"))
-	http.complete(nil)
+	http.complete(errors.New("downstream delivery failed"), true)
+	http.complete(nil, false)
 	require.Len(t, recorder.retried, 1)
 	require.Empty(t, recorder.finished)
 	require.EqualValues(t, 1, recorder.retried[0].ReasoningReplay.RemovedCounts.PrefixMismatch)

@@ -58,6 +58,8 @@ type codexTelemetryProfileSnapshot struct {
 	SamplingCount           int               `json:"sampling_count"`
 	ClientRetryCount        int               `json:"client_retry_count"`
 	SimulationEnabled       bool              `json:"simulation_enabled"`
+	ObservedHTTP            bool              `json:"observed_http,omitempty"`
+	AnalyticsDisabled       bool              `json:"analytics_disabled,omitempty"`
 	ObservationEnabled      bool              `json:"observation_enabled"`
 	PoolID                  string            `json:"pool_id"`
 	ScenarioSeed            string            `json:"scenario_seed"`
@@ -84,6 +86,7 @@ func marshalCodexTelemetryProfile(p codexTelemetryProfile) ([]byte, error) {
 		FirstThread: p.firstThread, Websocket: p.websocket, DynamicTool: p.dynamicTool, Command: p.command, FileChange: p.fileChange,
 		AttemptCount: p.attemptCount, SamplingCount: p.samplingCount, ClientRetryCount: p.clientRetryCount,
 		SimulationEnabled: p.simulationEnabled, ObservationEnabled: p.observationEnabled,
+		ObservedHTTP: i.ObservedHTTP, AnalyticsDisabled: i.AnalyticsDisabled,
 		PoolID: p.poolID, ScenarioSeed: p.scenarioSeed, Source: p.source, Reasons: p.reasons, FieldSources: p.fieldSources,
 	})
 }
@@ -105,6 +108,7 @@ func unmarshalCodexTelemetryProfile(data []byte) (codexTelemetryProfile, error) 
 		SubagentKind: snap.SubagentKind, OpenAISubagent: snap.OpenAISubagent, GuardianRequest: snap.GuardianRequest, Shell: snap.Shell,
 		Sandbox: snap.Sandbox, SandboxMode: snap.SandboxMode, ApprovalPolicy: snap.ApprovalPolicy,
 		ApprovalsReviewer: snap.ApprovalsReviewer, AutoReviewEnabled: snap.AutoReviewEnabled, GuardianV2Enabled: snap.GuardianV2Enabled,
+		ObservedHTTP: snap.ObservedHTTP, AnalyticsDisabled: snap.AnalyticsDisabled,
 		Model: snap.Model, Effort: snap.Effort, ServiceTier: snap.ServiceTier, WebSocket: snap.Websocket, StartedAt: snap.Started,
 	}
 	return codexTelemetryProfile{

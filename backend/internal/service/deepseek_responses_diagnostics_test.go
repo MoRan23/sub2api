@@ -153,6 +153,35 @@ func TestDeepSeekResponsesMissingReasoningDiagnosticsForwardingPaths(t *testing.
 	}
 }
 
+func TestDeepSeekResponsesObservationReportsPartialDelivery(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	ctx := logger.IntoContext(context.Background(), zap.New(core))
+	stream := `data: {"type":"response.reasoning_summary_text.delta","summary_index":0,"delta":"先分析"}` + "\n\n" +
+		`data: {"type":"response.completed","response":{"id":"resp_first","status":"completed","output":[{"type":"reasoning","encrypted_content":"private_hidden"}],"usage":{"input_tokens":7,"output_tokens":5}}}` + "\n\n"
+	resp := deepSeekForwardHTTPResponse(stream, "text/event-stream")
+	resp.Header.Set("X-Request-Id", "upstream-42")
+	upstream := &httpUpstreamRecorder{resp: resp}
+	svc := openAIClientToolsTestService(upstream)
+	svc.cache = &deepSeekForwardReplayCache{}
+	disableOpenAIForwardFixtureNormalization(svc)
+	body := []byte(`{"model":"deepseek-flash","stream":true,"input":[]}`)
+	c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+	c.Request = c.Request.WithContext(ctx)
+	result, err := svc.Forward(ctx, c, deepSeekForwardAccount(PlatformDeepseek, APIProtocolResponses, false, nil), body)
+	require.ErrorIs(t, err, errOpenAIReasoningOnly)
+	require.True(t, result.PartialResponse)
+	entries := logs.FilterMessage("deepseek.responses.replay_observed").All()
+	require.Len(t, entries, 1)
+	fields := entries[0].ContextMap()
+	require.Equal(t, "reasoning_only_incomplete", fields["completion_classification"])
+	require.EqualValues(t, len("先分析"), fields["reasoning_bytes_forwarded"])
+	require.Equal(t, false, fields["semantic_output_seen"])
+	require.Equal(t, true, fields["physical_output_started"])
+	require.Equal(t, "response.completed", fields["terminal_event"])
+	require.Equal(t, "upstream-42", fields["upstream_request_id"])
+	require.NotContains(t, fields, "encrypted_content")
+}
+
 func TestDeepSeekResponsesObservationDiagnostics(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	sources := map[string]string{
@@ -191,6 +220,8 @@ func TestDeepSeekResponsesObservationDiagnostics(t *testing.T) {
 				require.Equal(t, "observed-request", fields["request_id"])
 				require.Equal(t, sources[source], fields["identity_source"])
 				require.Equal(t, "completed", fields["observation_status"])
+				require.Equal(t, "tool_call", fields["completion_classification"])
+				require.Equal(t, true, fields["semantic_output_seen"])
 				require.Equal(t, int64(2), fields["observed_tool_calls"])
 				require.Equal(t, int64(1), fields["observed_reasoning_items"])
 				require.Positive(t, fields["observed_reasoning_bytes"])

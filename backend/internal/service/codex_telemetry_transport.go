@@ -40,7 +40,7 @@ func (c *codexTelemetryCompressor) close() {
 }
 
 func (s *CodexTelemetryService) enqueueAnalyticsLocked(profile codexTelemetryProfile, attemptID uint64, events []codexAnalyticsEvent) {
-	if len(events) == 0 {
+	if profile.input.AnalyticsDisabled || len(events) == 0 {
 		return
 	}
 	body, err := json.Marshal(map[string]any{"events": events})

@@ -40,6 +40,17 @@ func TestTelemetryObservationQueryAcceptsSystemSourceAndUnknownDelivery(t *testi
 	require.Equal(t, "unknown", query.Status)
 }
 
+func TestTelemetryObservationQueryAcceptsLocalHTTPEvents(t *testing.T) {
+	for kind, status := range map[string]string{"http": "in_flight", "remote_compaction_v2": "observed"} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodGet, "/?type="+kind+"&status="+status, nil)
+		query, ok := parseCodexTelemetryObservationQuery(c)
+		require.True(t, ok)
+		require.Equal(t, kind, query.Type)
+		require.Equal(t, status, query.Status)
+	}
+}
+
 func TestListTelemetryObservationsRemainsIndependentOfFingerprintCollection(t *testing.T) {
 	t.Setenv("CODEX_TELEMETRY_ENABLED", "false")
 	telemetry := service.NewCodexTelemetryService(nil)

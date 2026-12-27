@@ -45,14 +45,14 @@ func parseCodexTelemetryObservationQuery(c *gin.Context) (service.CodexTelemetry
 	}
 	query.Status = c.Query("status")
 	switch query.Status {
-	case "", "queued", "sent", "failed", "dropped", "cancelled", "skipped", "unknown":
+	case "", "queued", "sent", "failed", "dropped", "cancelled", "skipped", "unknown", "in_flight", "observed":
 	default:
 		response.Error(c, http.StatusBadRequest, "Invalid telemetry status")
 		return query, false
 	}
 	query.Type = c.Query("type")
 	switch query.Type {
-	case "", "analytics", "metrics":
+	case "", "analytics", "metrics", "http", "remote_compaction_v2":
 	default:
 		response.Error(c, http.StatusBadRequest, "Invalid telemetry type")
 		return query, false

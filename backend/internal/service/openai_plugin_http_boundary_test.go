@@ -138,6 +138,37 @@ func TestOpenAIPluginHTTPObserverAndOpaqueHeaders(t *testing.T) {
 	require.Empty(t, headers.Get("Cookie"))
 }
 
+func TestOpenAIPluginHTTPObservesOnlyDispatchedInference(t *testing.T) {
+	enableOpenAIIdentityPathFingerprintObservation(t)
+	account := pluginHTTPBoundaryAccount()
+	candidate := []byte(`{"model":"candidate"}`)
+	c, _ := newOpenAIIdentityPathContext(t, "/v1/responses", candidate, 12)
+	newRequest := func() *http.Request {
+		req, err := http.NewRequest(http.MethodPost, chatgptCodexURL, strings.NewReader(`{"model":"gpt-5","input":"not logged"}`))
+		require.NoError(t, err)
+		req.Header.Set("User-Agent", "boundary-client")
+		return req
+	}
+	s := &OpenAIGatewayService{pluginManager: &PluginManager{}}
+	s.pluginManager.route.Store(&pluginRoute{pluginID: 71, rolloutPercent: 100, unavailable: "unavailable"})
+	_, err := s.doOpenAIInferenceHTTP(c, newRequest(), "", account, candidate, nil)
+	require.Error(t, err)
+	require.Empty(t, SnapshotFingerprintObservations(0))
+
+	client := &pluginHTTPBoundaryClient{frames: pluginHTTPBoundaryFrames(t, openAICompatSSECompletedResponse("resp_test", "gpt-5"))}
+	s.pluginManager = pluginHTTPBoundaryManager(client)
+	resp, err := s.doOpenAIInferenceHTTP(c, newRequest(), "", account, candidate, nil)
+	require.NoError(t, err)
+	_, err = io.Copy(io.Discard, resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	entries := SnapshotFingerprintObservations(0)
+	require.Len(t, entries, 1)
+	require.Equal(t, FingerprintObservationEventHTTP, entries[0].EventKind)
+	require.Equal(t, "boundary-client", entries[0].UserAgent)
+	require.NotNil(t, entries[0].ResponseEvidence)
+}
+
 func TestOpenAIPluginHTTPUnadmittedDispatchDoesNotObserveSend(t *testing.T) {
 	for _, unavailable := range []bool{false, true} {
 		manager := &PluginManager{}

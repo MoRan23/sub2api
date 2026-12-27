@@ -928,9 +928,10 @@ func TestForwardAsChatCompletions_OAuthMissingInstructionsUsesDefault(t *testing
 	require.Nil(t, result)
 	require.NotNil(t, upstream.lastReq)
 	require.Equal(t, chatgptCodexURL, upstream.lastReq.URL.String())
-	require.True(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
-	require.Equal(t, defaultCodexSynthInstructions("gpt-5.4"), gjson.GetBytes(upstream.lastBody, "instructions").String())
-	require.NotContains(t, string(upstream.lastBody), "Communicate with the user by streaming thinking")
+	wireBody := upstream.decodedBody(t, 0)
+	require.True(t, gjson.GetBytes(wireBody, "instructions").Exists())
+	require.Equal(t, defaultCodexSynthInstructions("gpt-5.4"), gjson.GetBytes(wireBody, "instructions").String())
+	require.NotContains(t, string(wireBody), "Communicate with the user by streaming thinking")
 }
 
 func forwardOAuthChatCompletionsForUpstreamBody(t *testing.T, body []byte) []byte {

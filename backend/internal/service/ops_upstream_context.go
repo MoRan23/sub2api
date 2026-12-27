@@ -254,6 +254,8 @@ type OpsStreamError struct {
 	CountTowardsSLA bool
 	// Turn identifies a WebSocket turn. HTTP/SSE requests leave it at zero.
 	Turn int
+	// TurnResponseID matches the per-turn billing identity, not the WS handshake.
+	TurnResponseID string
 	// SkipMonitoring snapshots the rule decision for this visible failure.
 	SkipMonitoring  bool
 	AccountID       int64

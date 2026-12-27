@@ -303,6 +303,7 @@ type CodexWireProfile struct {
 	GuardianRecordedItems      *bool
 	GuardianRequestKind        string // Frozen explicit request header, never inferred from metadata.
 	AnalyticsEnabled           *bool
+	analyticsOptOutSeen        bool // Local delivery policy only; keep canonical wire precedence.
 	SubagentHeader             string
 	SubagentKind               string
 	Workspaces                 json.RawMessage
@@ -720,6 +721,10 @@ func appendUniqueCodexTurnCandidates(target []string, source []string) []string 
 	return target
 }
 
+func (profile *CodexWireProfile) analyticsDisabledForHTTP() bool {
+	return profile.analyticsOptOutSeen || (profile.AnalyticsEnabled != nil && !*profile.AnalyticsEnabled)
+}
+
 // mergeCodexWireProfileMissing applies a lower-priority carrier without
 // replacing fields already captured from a canonical carrier.
 func mergeCodexWireProfileMissing(target *CodexWireProfile, source CodexWireProfile) {
@@ -773,6 +778,9 @@ func mergeCodexWireProfileMissing(target *CodexWireProfile, source CodexWireProf
 	}
 	if target.GuardianRecordedItems == nil && source.GuardianRecordedItems != nil {
 		target.GuardianRecordedItems = boolPointer(*source.GuardianRecordedItems)
+	}
+	if source.analyticsOptOutSeen || (source.AnalyticsEnabled != nil && !*source.AnalyticsEnabled && target.AnalyticsEnabled != nil && *target.AnalyticsEnabled) {
+		target.analyticsOptOutSeen = true
 	}
 	if target.AnalyticsEnabled == nil && source.AnalyticsEnabled != nil {
 		target.AnalyticsEnabled = boolPointer(*source.AnalyticsEnabled)

@@ -244,7 +244,10 @@ func TestOpenAIWSHTTPBridgeSessionIsolationAcrossSameSessionHash(t *testing.T) {
 		payload := fmt.Sprintf(`{"type":"response.create","model":"gpt-5","prompt_cache_key":%q,"client_metadata":{"thread_id":%q},"input":%q}`, id+"-cache", id+"-thread", id)
 		require.NoError(t, conn.Write(ctx, coderws.MessageText, []byte(payload)))
 		readEvent(conn, "response.created")
-		readEvent(conn, "response.output_item.added")
+		start := readEvent(conn, "response.output_item.added")
+		require.Equal(t, "rs_test", gjson.GetBytes(start, "item.id").String())
+		require.NotContains(t, string(start), "encrypted_content")
+		require.NotContains(t, string(start), "opaque")
 	}
 	// Both HTTP streams are now in flight. Neither may replace the other.
 	release()

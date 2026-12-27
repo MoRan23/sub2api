@@ -724,6 +724,24 @@ func TestLogOpsStreamError_RecordsInBandConcurrencyLimit(t *testing.T) {
 	require.Equal(t, "Concurrency limit exceeded for account, please retry later", job.entry.ErrorMessage)
 }
 
+func TestLogOpsStreamError_PartialBridgeTurnUsesBillingIdentity(t *testing.T) {
+	setupOpsErrorLogTestQueue(t, 4)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
+	service.SetOpenAIClientTransport(c, service.OpenAIClientTransportWS)
+	service.BeginOpsStreamTurn(c, 2)
+	service.MarkOpsStreamErrorValue(c, service.OpsStreamError{
+		ErrType: "upstream_error", Code: "upstream_empty_completion", Message: "No answer",
+		IntendedStatus: http.StatusBadGateway, CountTowardsSLA: true, TurnResponseID: "resp_second",
+	})
+	ops := service.NewOpsService(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	logOpsStreamError(c, ops, http.StatusOK)
+	job := <-opsErrorLogQueue
+	require.Equal(t, http.StatusBadGateway, job.entry.StatusCode)
+	require.Equal(t, "resp_second", job.entry.RequestID)
+	require.Empty(t, job.entry.ClientRequestID)
+}
+
 func TestLogOpsStreamError_UpstreamFailureCountsTowardsSLA(t *testing.T) {
 	setupOpsErrorLogTestQueue(t, 4)
 

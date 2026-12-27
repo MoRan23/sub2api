@@ -48,6 +48,8 @@
             <option value="">{{ t('admin.fingerprintObservation.telemetry.allTypes') }}</option>
             <option value="analytics">{{ t('admin.fingerprintObservation.telemetry.types.analytics') }}</option>
             <option value="metrics">{{ t('admin.fingerprintObservation.telemetry.types.metrics') }}</option>
+            <option value="http">{{ t('admin.fingerprintObservation.telemetry.types.http') }}</option>
+            <option value="remote_compaction_v2">{{ t('admin.fingerprintObservation.telemetry.types.remote_compaction_v2') }}</option>
           </select>
         </label>
         <label class="min-w-0 flex-1 text-xs text-gray-500 sm:max-w-36 dark:text-gray-400">
@@ -84,6 +86,9 @@
               <span class="rounded-full bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">{{ t(`admin.fingerprintObservation.telemetry.types.${entry.type}`) }}</span>
               <span class="font-semibold" :class="statusClass(entry.status)">{{ t(`admin.fingerprintObservation.telemetry.status.${entry.status}`) }}</span>
               <span v-if="entry.http_status" class="font-mono text-gray-500 dark:text-gray-400">HTTP {{ entry.http_status }}</span>
+              <span v-if="entry.response_status">{{ t('admin.fingerprintObservation.telemetry.responseStatus', { status: entry.response_status }) }}</span>
+              <span v-if="entry.delivery_status">{{ t('admin.fingerprintObservation.telemetry.deliveryStatus', { status: entry.delivery_status }) }}</span>
+              <span v-if="entry.analytics_disabled">{{ t('admin.fingerprintObservation.telemetry.analyticsDisabled') }}</span>
               <span v-if="entry.os_family" class="text-gray-600 dark:text-gray-300">{{ t(`admin.fingerprintObservation.telemetry.systems.${entry.os_family}`) }}</span>
               <span v-if="entry.source" :class="entry.source === 'observed' ? 'text-blue-700 dark:text-blue-300' : 'text-amber-700 dark:text-amber-300'">{{ t(`admin.fingerprintObservation.telemetry.sources.${entry.source}`) }}</span>
               <span v-else-if="entry.contains_simulated" class="text-amber-700 dark:text-amber-300">{{ t('admin.fingerprintObservation.telemetry.simulated') }}</span>
@@ -162,7 +167,8 @@ const systems: CodexTelemetryOS[] = ['windows', 'macos', 'linux']
 const sources: CodexTelemetrySource[] = ['observed', 'simulated', 'mixed']
 const appliedFilters = ref<CodexTelemetryListParams>({})
 const openedDetails = ref(new Set<number>())
-const statuses: CodexTelemetryStatus[] = ['queued', 'sent', 'failed', 'dropped', 'cancelled', 'skipped', 'unknown']
+const deliveryStatuses = ['queued', 'sent', 'failed', 'dropped', 'cancelled', 'skipped', 'unknown'] as const
+const statuses: CodexTelemetryStatus[] = [...deliveryStatuses, 'in_flight', 'observed']
 const mode = computed(() => {
   const data = response.value
   if (typeof data?.simulation_enabled !== 'boolean' || typeof data.observation_enabled !== 'boolean') return ''
@@ -172,7 +178,7 @@ const mode = computed(() => {
 const items = computed(() => Array.isArray(response.value?.items) ? response.value.items : [])
 const metrics = computed(() => [
   { key: 'queueDepth', value: response.value?.queue_depth ?? 0 },
-  ...(['attempts', ...statuses] as const).map((key) => ({ key, value: response.value?.counters?.[key] ?? 0 })),
+  ...(['attempts', ...deliveryStatuses] as const).map((key) => ({ key, value: response.value?.counters?.[key] ?? 0 })),
 ])
 let controller: AbortController | null = null
 let disposed = false

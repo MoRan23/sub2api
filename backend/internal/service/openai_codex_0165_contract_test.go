@@ -271,10 +271,11 @@ func TestCodex0165ResponsesShapeChatWireContract(t *testing.T) {
 			require.Error(t, err)
 			require.NotNil(t, upstream.lastReq)
 			if oauth {
-				require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())
+				wireBody := upstream.decodedBody(t, 0)
+				require.False(t, gjson.GetBytes(wireBody, "prompt_cache_key").Exists())
 				require.NotEmpty(t, upstream.lastReq.Header.Get("session-id"))
-				require.Equal(t, "sequential_cutoff", gjson.GetBytes(upstream.lastBody, "stream_options.reasoning_summary_delivery").String())
-				require.False(t, gjson.GetBytes(upstream.lastBody, "stream_options.include_usage").Exists())
+				require.Equal(t, "sequential_cutoff", gjson.GetBytes(wireBody, "stream_options.reasoning_summary_delivery").String())
+				require.False(t, gjson.GetBytes(wireBody, "stream_options.include_usage").Exists())
 			} else {
 				require.False(t, gjson.GetBytes(upstream.lastBody, "stream_options").Exists())
 			}

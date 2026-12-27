@@ -416,8 +416,9 @@ func TestOpenAIOutboundIdentityPathsSynchronousResponsesAndCompactShareRootWithF
 
 			require.Len(t, upstream.requests, 2)
 			require.Len(t, upstream.bodies, 2)
-			responsesIdentity := requireOpenAIIdentityPathPair(t, upstream.requests[0].Header, upstream.bodies[0])
-			responsesContextWindowID := requireOpenAIIdentityPathContextWindowID(t, upstream.requests[0].Header, upstream.bodies[0])
+			wireBody := upstream.decodedBody(t, 0)
+			responsesIdentity := requireOpenAIIdentityPathPair(t, upstream.requests[0].Header, wireBody)
+			responsesContextWindowID := requireOpenAIIdentityPathContextWindowID(t, upstream.requests[0].Header, wireBody)
 			compactIdentity := OpenAIOutboundSessionIdentity{
 				SessionID: upstream.requests[1].Header.Get("session-id"),
 				ThreadID:  upstream.requests[1].Header.Get("thread-id"),
@@ -492,7 +493,7 @@ func TestOpenAIOutboundIdentityPathsResponsesAndCompactObserveFinalTransport(t *
 				require.NotEqual(t, identity.SessionID, identity.ThreadID)
 				requireOpenAIIdentityPathNoBodyPair(t, upstream.lastBody)
 			} else {
-				identity = requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
+				identity = requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.decodedBody(t, 0))
 			}
 			requireOpenAIIdentityPathSingleFingerprintObservation(t, identity, http.MethodPost+" "+tt.path)
 			require.Equal(t, 0, identityPathCacheCalls(cache), "synchronous requests use the selected OS sync root")
@@ -678,10 +679,11 @@ func TestOpenAIOutboundIdentityPlanReusedAcrossSameAccountTransportRetry(t *test
 
 			require.NoError(t, tt.invoke(svc, c, account, tt.body))
 			require.Len(t, upstream.requests, 1)
-			firstIdentity := tt.assertPair(t, upstream.requests[0], upstream.bodies[0])
+			firstBody := upstream.decodedBody(t, 0)
+			firstIdentity := tt.assertPair(t, upstream.requests[0], firstBody)
 			firstContextWindowID := ""
 			if tt.expectContextWindow {
-				firstContextWindowID = requireOpenAIIdentityPathContextWindowID(t, upstream.requests[0].Header, upstream.bodies[0])
+				firstContextWindowID = requireOpenAIIdentityPathContextWindowID(t, upstream.requests[0].Header, firstBody)
 			}
 			firstStoreCalls := identityPathCacheCalls(cache)
 			if tt.name == "responses" {
@@ -692,11 +694,12 @@ func TestOpenAIOutboundIdentityPlanReusedAcrossSameAccountTransportRetry(t *test
 
 			require.NoError(t, tt.invoke(svc, c, account, tt.body))
 			require.Len(t, upstream.requests, 2)
-			secondIdentity := tt.assertPair(t, upstream.requests[1], upstream.bodies[1])
+			secondBody := upstream.decodedBody(t, 1)
+			secondIdentity := tt.assertPair(t, upstream.requests[1], secondBody)
 			require.Equal(t, firstIdentity, secondIdentity)
 			if tt.expectContextWindow {
 				require.Equal(t, firstContextWindowID,
-					requireOpenAIIdentityPathContextWindowID(t, upstream.requests[1].Header, upstream.bodies[1]),
+					requireOpenAIIdentityPathContextWindowID(t, upstream.requests[1].Header, secondBody),
 					"same physical request retry must keep context_window_id",
 				)
 			}
@@ -748,13 +751,14 @@ func TestOpenAIOutboundIdentityPathsOAuthPassthroughObservesEachPhysicalSend(t *
 	result, err := svc.Forward(context.Background(), c, account, body)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	identity := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
+	wireBody := upstream.decodedBody(t, len(upstream.bodies)-1)
+	identity := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, wireBody)
 	entry := requireOpenAIIdentityPathSingleFingerprintObservation(t, identity, http.MethodPost+" /v1/responses")
 	require.True(t, entry.Pinned)
 	require.Equal(t, "client-body-installation", entry.ClientReportedInstallationID)
 	require.NotEqual(t, "client-body-installation", entry.OutboundInstallationID)
 	require.Empty(t, upstream.lastReq.Header.Get(codexInstallationIDKey))
-	require.Equal(t, gjson.GetBytes(upstream.lastBody, "client_metadata.x-codex-installation-id").String(), entry.OutboundInstallationID)
+	require.Equal(t, gjson.GetBytes(wireBody, "client_metadata.x-codex-installation-id").String(), entry.OutboundInstallationID)
 }
 
 func TestOpenAIOutboundIdentityPathsOAuthPassthroughUsesMetadataWithoutLegacySeed(t *testing.T) {
@@ -1001,7 +1005,7 @@ func TestOpenAIOutboundIdentityPathsChatAndMessagesUseOneFinalPair(t *testing.T)
 				require.NoError(t, err)
 				require.NotNil(t, upstream.lastReq)
 				if enabled {
-					identity := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
+					identity := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.decodedBody(t, 0))
 					requireOpenAIIdentityPathSingleFingerprintObservation(t, identity, http.MethodPost+" "+endpoint)
 				} else {
 					require.Equal(t, generateSessionUUID(isolateOpenAISessionID(apiKeyID, "compat-path-key")), upstream.lastReq.Header.Get("session_id"))
@@ -1051,7 +1055,7 @@ func TestOpenAIOutboundIdentityCompatUsesPreConversionTuple(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.NotNil(t, upstream.lastReq)
-			requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
+			requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.decodedBody(t, 0))
 
 			expected, keyErr := OpenAICodexSessionMappingKey(
 				"transport-identity-test-secret",
@@ -1096,7 +1100,7 @@ func TestOpenAIOutboundIdentityCompatUsesExplicitTupleWithoutPromptKey(t *testin
 			}
 			require.NoError(t, err)
 			require.NotNil(t, upstream.lastReq)
-			requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
+			requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.decodedBody(t, 0))
 			require.Equal(t, 2, identityPathCacheCalls(cache))
 		})
 	}
@@ -1164,7 +1168,7 @@ func TestOpenAIOutboundIdentityPathsDisabledCompatDoesNotObserveClientUUIDv7(t *
 	_, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, "client-observation-key", "gpt-4o")
 	require.NoError(t, err)
 	require.NotNil(t, upstream.lastReq)
-	require.Equal(t, fingerprintObserverThreadV7, gjson.GetBytes(upstream.lastBody, "client_metadata.thread_id").String())
+	require.Equal(t, fingerprintObserverThreadV7, gjson.GetBytes(upstream.decodedBody(t, 0), "client_metadata.thread_id").String())
 
 	entries := SnapshotFingerprintObservations(0)
 	require.Len(t, entries, 1)

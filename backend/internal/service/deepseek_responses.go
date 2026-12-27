@@ -205,7 +205,7 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 		return
 	}
 	wrapped.onObservation = func(observed deepSeekResponsesObservation) {
-		requestLogger.Info("deepseek.responses.replay_observed",
+		requestLogger.With(wrapped.deliveryFields...).Info("deepseek.responses.replay_observed",
 			zap.String("observation_status", observed.Status),
 			zap.String("store_status", storeStatus),
 			zap.Int("observed_tool_calls", observed.ToolCalls),
@@ -214,6 +214,19 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 			zap.Strings("tool_ref_fingerprints", storedRefs),
 		)
 	}
+}
+
+type deepSeekStreamDeliveryKey struct{}
+
+// The reader can reach EOF ahead of the SSE writer. Defer only the diagnostic
+// callback; protocol repair and replay storage must still run while reading.
+func withDeepSeekStreamDelivery(ctx context.Context, resp *http.Response, stream bool) context.Context {
+	body, ok := resp.Body.(*deepSeekResponsesBody)
+	if !stream || !ok || body.onObservation == nil {
+		return ctx
+	}
+	body.waitForDelivery = true
+	return context.WithValue(ctx, deepSeekStreamDeliveryKey{}, body)
 }
 
 func (state *deepSeekResponsesReplayState) logCacheFailure(ctx context.Context, operation string, err error) {

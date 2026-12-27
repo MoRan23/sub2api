@@ -73,6 +73,9 @@ type CodexTelemetryObservation struct {
 	Originator        string            `json:"originator"`
 	Version           string            `json:"version"`
 	HTTPStatus        int               `json:"http_status"`
+	ResponseStatus    string            `json:"response_status,omitempty"`
+	DeliveryStatus    string            `json:"delivery_status,omitempty"`
+	AnalyticsDisabled bool              `json:"analytics_disabled,omitempty"`
 	Error             string            `json:"error"`
 	// A missing field means no thread-initialization state was collected. An
 	// explicit JSON null records unknown client worktree state, never host state.
@@ -153,7 +156,7 @@ func (s *CodexTelemetryService) newObservationLocked(profile codexTelemetryProfi
 		}
 	}
 	entry.ContainsSimulated = entry.Source == "simulated" || entry.Source == "mixed"
-	if kind == "analytics" {
+	if kind == "analytics" || kind == "http" || kind == "remote_compaction_v2" {
 		entry.AttemptCount = profile.attemptCount
 		entry.SessionID, entry.ThreadID, entry.TurnID = profile.sessionID, profile.threadID, profile.turnID
 		entry.ParentThreadID, entry.ParentTurnID, entry.RootTurnID = profile.input.ParentThreadID, profile.input.ParentTurnID, profile.rootTurnID

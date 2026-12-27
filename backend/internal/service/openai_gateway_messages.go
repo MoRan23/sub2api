@@ -567,7 +567,6 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		if account.Platform == PlatformOpenAI {
 			upstreamReq = ApplyOpenAIRequestPolicy(upstreamReq, s.settingService)
 		}
-		s.recordFingerprintObservationFromContextWithBody(c, account, upstreamReq.Header, openAIUpstreamRequestBodySnapshot(upstreamReq, responsesBody), openAIDaybreakDecisionFromRequest(upstreamReq))
 		return upstreamReq, nil
 	}
 
@@ -589,8 +588,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		}
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		upstreamReq = markOpenAIResponseEvidenceHTTPRequest(upstreamReq, c)
-		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+		resp, err = s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, responsesBody), nil)
 		if err != nil {
 			if resp != nil && resp.Body != nil {
 				_ = resp.Body.Close()
@@ -740,7 +738,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		// Client wants JSON: buffer the streaming response and assemble a JSON reply.
 		result, handleErr = s.handleAnthropicBufferedStreamingResponse(resp, c, account, originalModel, billingModel, upstreamModel, startTime)
 	}
-	completeCodexTelemetryHTTPResponse(resp, handleErr)
+	completeCodexTelemetryHTTPStream(resp, handleErr, result != nil && result.ClientDisconnect)
 	if handleErr == nil && usesOpenAICodexIdentityProtocol(account) && promptCacheKey != "" {
 		// A successful response without turn-state explicitly retires the prior
 		// identity-scoped compat continuation. Otherwise the next request would

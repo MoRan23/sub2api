@@ -159,6 +159,11 @@ func (s *CodexTelemetryService) beginPersistentLocked(ctx context.Context, profi
 		profile.input.OSFamily = "unknown"
 	}
 	profile.simulationEnabled, profile.observationEnabled = s.simulationEnabled, s.observationEnabled
+	if profile.input.ObservedHTTP && !profile.observationEnabled {
+		s.skipLocked(profile, id, "observation_disabled")
+		s.mu.Unlock()
+		return nil
+	}
 	if profile.input.OSFamily == "unknown" {
 		profile.simulationEnabled = false
 		profile.reasons = append(profile.reasons, "unknown_operating_system")
@@ -186,6 +191,11 @@ func (s *CodexTelemetryService) beginPersistentLocked(ctx context.Context, profi
 		attempt.contextDone = ctx.Done()
 	}
 	s.mutationReservations += 2
+	if profile.input.ObservedHTTP {
+		attempt.httpObservation = s.newObservationLocked(profile, id, "http", []string{"responses"}, 0)
+		attempt.httpObservation.Status = "in_flight"
+		attempt.httpObservation.AnalyticsDisabled = profile.input.AnalyticsDisabled
+	}
 	s.runtimeAttempts[id] = attempt
 	s.mutations <- codexTelemetryMutation{attempt: attempt}
 	s.mu.Unlock()
@@ -194,6 +204,9 @@ func (s *CodexTelemetryService) beginPersistentLocked(ctx context.Context, profi
 }
 
 func codexTelemetryRuntimeSource(profile codexTelemetryProfile) string {
+	if profile.input.ObservedHTTP {
+		return "observed"
+	}
 	if profile.simulationEnabled && profile.observationEnabled {
 		return "mixed"
 	}
@@ -435,14 +448,14 @@ func beginCodexTelemetryRuntime(tx *CodexTelemetryPoolTransaction, a *CodexTelem
 	}
 	if !exists {
 		profile.firstThread = !thread.Initialized && profile.threadID != "" && profile.sessionID != ""
-		if profile.simulationEnabled && codexSimulatesClientBehavior(profile) {
+		if !profile.input.ObservedHTTP && profile.simulationEnabled && codexSimulatesClientBehavior(profile) {
 			seed := tx.Pool.Seed + ":" + key
 			profile.dynamicTool = simulatedInt(seed+":tool", 5) < 2
 			profile.command = profile.dynamicTool && simulatedInt(seed+":command", 2) == 0
 			profile.fileChange = simulatedInt(seed+":file", 5) == 0 && codexTelemetryWritablePolicy(profile.input.SandboxMode)
 		}
 		turn = codexTelemetryRuntimeTurn{Explicit: profile.threadID != "" && profile.turnID != "", ThreadID: profile.threadID, Inflight: map[string]time.Time{}, PendingTools: map[string]bool{}}
-		if profile.firstThread && profile.simulationEnabled {
+		if profile.firstThread && profile.simulationEnabled && !profile.input.ObservedHTTP && !profile.input.AnalyticsDisabled {
 			if err := appendRuntimeAnalytics(tx, profile, codexInitializationEvents(profile), now); err != nil {
 				return err
 			}
@@ -454,6 +467,9 @@ func beginCodexTelemetryRuntime(tx *CodexTelemetryPoolTransaction, a *CodexTelem
 			return err
 		}
 		profile.started, profile.firstThread = prior.started, prior.firstThread
+		// A retry or a tool continuation cannot opt a turn back into analytics.
+		profile.input.AnalyticsDisabled = profile.input.AnalyticsDisabled || prior.input.AnalyticsDisabled
+		profile.input.ObservedHTTP = profile.input.ObservedHTTP || prior.input.ObservedHTTP
 		profile.dynamicTool, profile.command, profile.fileChange = prior.dynamicTool, prior.command, prior.fileChange
 	}
 	if turn.Inflight == nil {
@@ -638,7 +654,12 @@ func sealCodexTelemetryRuntime(tx *CodexTelemetryPoolTransaction, key string, no
 	profile.reasons = append(profile.reasons, "next_explicit_turn_boundary")
 	profile.attemptCount, profile.samplingCount, profile.ended = turn.Attempts, turn.Samples, turn.Result.FinishedAt
 	terminal := codexTelemetryTerminalFromResult(turn.Result)
-	if profile.simulationEnabled {
+	if profile.input.ObservedHTTP {
+		if err := appendObservedHTTPTurn(tx, profile, terminal, now); err != nil {
+			return err
+		}
+	}
+	if profile.simulationEnabled && !profile.input.ObservedHTTP {
 		if err := appendRuntimeAnalytics(tx, profile, codexTerminalEvents(profile, terminal), now); err != nil {
 			return err
 		}
@@ -659,7 +680,7 @@ func sealCodexTelemetryRuntime(tx *CodexTelemetryPoolTransaction, key string, no
 }
 
 func appendRuntimeAnalytics(tx *CodexTelemetryPoolTransaction, profile codexTelemetryProfile, events []codexAnalyticsEvent, now time.Time) error {
-	if len(events) == 0 {
+	if profile.input.AnalyticsDisabled || len(events) == 0 {
 		return nil
 	}
 	profile = codexAnalyticsFieldSources(profile, events)

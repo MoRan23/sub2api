@@ -1662,6 +1662,10 @@ func applyOpsStreamErrorSnapshot(entry *service.OpsInsertErrorLogInput, streamEr
 	if entry == nil {
 		return
 	}
+	if id := strings.TrimSpace(streamErr.TurnResponseID); id != "" {
+		entry.RequestID = id
+		entry.ClientRequestID = ""
+	}
 	if streamErr.AccountID > 0 {
 		accountID := streamErr.AccountID
 		entry.AccountID = &accountID

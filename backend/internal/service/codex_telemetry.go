@@ -73,6 +73,8 @@ type CodexTelemetryInput struct {
 	Effort                  string
 	ServiceTier             string
 	WebSocket               bool
+	ObservedHTTP            bool
+	AnalyticsDisabled       bool
 	StartedAt               time.Time
 }
 
@@ -335,6 +337,7 @@ func (s *CodexTelemetryService) Stop() {
 }
 
 type CodexTelemetryAttempt struct {
+	httpObservation    *CodexTelemetryObservation
 	service            *CodexTelemetryService
 	turn               *codexTelemetryTurn
 	epoch              uint64
@@ -416,7 +419,9 @@ func (a *CodexTelemetryAttempt) Finish(result CodexTelemetryResult) {
 		if stop != nil {
 			stop()
 		}
-		a.service.finishAttempt(a, result)
+		if !a.finishHTTPObservation(result) {
+			a.service.finishAttempt(a, result)
+		}
 	})
 }
 
@@ -426,7 +431,11 @@ func (a *CodexTelemetryAttempt) Retry(result CodexTelemetryResult) {
 	if a == nil {
 		return
 	}
-	a.once.Do(func() { a.service.submitPersistentResult(a, result, true) })
+	a.once.Do(func() {
+		if !a.finishHTTPObservation(result) {
+			a.service.submitPersistentResult(a, result, true)
+		}
+	})
 }
 
 func (a *CodexTelemetryAttempt) finishOnContextEnd() {

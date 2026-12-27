@@ -306,6 +306,8 @@ type OpenAIForwardResult struct {
 	// UpstreamTerminalEvent is the normalized terminal event observed on an
 	// upstream Responses WebSocket turn. Empty preserves legacy/non-WS success.
 	UpstreamTerminalEvent string
+	// PartialResponse preserves billable usage without accepting the HTTP turn.
+	PartialResponse bool `json:"-"`
 	// Engine receipts can be claimed only after authoritative terminal usage,
 	// never from receipt headers alone or intermediate stream counters.
 	CodexEngineUsageFinalized       bool
@@ -353,10 +355,17 @@ type OpenAIForwardResult struct {
 	wsClientOutputDelivered bool
 }
 
+func (r *OpenAIForwardResult) HasPartialUsage() bool {
+	return r != nil && r.PartialResponse && openAIUsageHasTokens(&r.Usage)
+}
+
 // SucceededForScheduling reports whether this result is an upstream success
 // that may clear model-scoped transient state. The zero value remains a success
 // for existing non-WS callers.
 func (r *OpenAIForwardResult) SucceededForScheduling() bool {
+	if r != nil && r.PartialResponse {
+		return false
+	}
 	if r == nil || !r.OpenAIWSMode || r.UpstreamTerminalEvent == "" {
 		return true
 	}

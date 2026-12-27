@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/httpsendobserver"
+	"github.com/gin-gonic/gin"
 )
 
 type openAIPluginRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -25,6 +26,38 @@ func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
 // doOpenAIUpstream 只在 OpenAI OAuth 能力绑定已启用时把真实请求交给插件。
 // 插件返回标准 http.Response，响应解析、错误映射、SSE 和计费仍由现有核心链处理。
 func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL string, account *Account) (response *http.Response, err error) {
+	return s.doOpenAIUpstreamObserved(request, proxyURL, account, nil)
+}
+
+// A rejected build or an unadmitted plugin dispatch must not produce a wire
+// observation. Keep the response bound to the same attempt as the send.
+func (s *OpenAIGatewayService) doOpenAIInferenceHTTP(c *gin.Context, request *http.Request, proxyURL string, account *Account, body []byte, tier *FingerprintServiceTierPolicy) (*http.Response, error) {
+	if tier == nil {
+		tier = fingerprintServiceTierPolicyFromContext(c, account, len(body) > 0)
+	}
+	if !account.IsOpenAIOAuth() || !isCodexResponsesUpstreamRequest(request) {
+		s.recordFingerprintObservationFromContextWithBodyAndTierPolicy(c, account, request.Header, body, tier, openAIDaybreakDecisionFromRequest(request))
+		return s.doOpenAIUpstream(markOpenAIResponseEvidenceHTTPRequest(request, c), proxyURL, account)
+	}
+	evidence := beginOpenAIResponseEvidence(c, responseEvidenceModelFromBody(body))
+	request = markOpenAIResponseEvidenceHTTPRequest(request, c)
+	if isOpenAICandyTestContext(c) || !shouldRecordFingerprintObservationRequest(c, account) {
+		return s.doOpenAIUpstream(request, proxyURL, account)
+	}
+	pin := installationIDResolutionFromContext(c, account)
+	return s.doOpenAIUpstreamObserved(request, proxyURL, account, func(outbound *http.Request) {
+		finalBody, err := readOpenAIUpstreamRequestBodySnapshot(outbound)
+		if err != nil {
+			return
+		}
+		evidence.mu.Lock()
+		evidence.sentModel = responseEvidenceModelFromBody(finalBody)
+		evidence.mu.Unlock()
+		s.recordOpenAIFinalHTTPObservation(c, account, pin, outbound.Header, finalBody, tier, evidence, openAIDaybreakDecisionFromRequest(outbound))
+	})
+}
+
+func (s *OpenAIGatewayService) doOpenAIUpstreamObserved(request *http.Request, proxyURL string, account *Account, observeSend func(*http.Request)) (response *http.Response, err error) {
 	if account != nil && account.IsGrok() {
 		request = PrepareGrokSafetyRequest(request)
 		defer func() {
@@ -56,7 +89,13 @@ func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL 
 	if !isOpenAICandyTest(request.Context()) {
 		recordOpenAIGuardianSourceHTTPRequest(request, account)
 		request = request.WithContext(httpsendobserver.WithObserver(request.Context(), func(outbound *http.Request) {
-			telemetryStart.Do(func() { telemetryAttempt = s.beginCodexTelemetryHTTPRequest(outbound, proxyURL, account) })
+			telemetryStart.Do(func() {
+				if observeSend != nil {
+					observeSend(outbound)
+					observeSend = nil
+				}
+				telemetryAttempt = s.beginCodexTelemetryHTTPRequest(outbound, proxyURL, account)
+			})
 		}))
 	}
 	defer func() {

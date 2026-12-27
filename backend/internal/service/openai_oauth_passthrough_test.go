@@ -16,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httpsendobserver"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
@@ -98,6 +99,7 @@ func (r passthroughErrReadCloser) Close() error {
 }
 
 func (u *httpUpstreamRecorder) Do(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
+	httpsendobserver.Notify(req)
 	u.lastReq = req
 	u.lastProxyURL = proxyURL
 	if req != nil && req.Body != nil {
@@ -1414,7 +1416,7 @@ func TestCommitDeliveredOpenAIPassthroughCompactWindowSurvivesPostDeliveryCancel
 	workCtx, cancelWork := context.WithCancel(context.Background())
 	cancelWork()
 
-	svc.commitDeliveredOpenAIPassthroughCompactWindow(workCtx, c, account, http.StatusOK, &delivery, "")
+	svc.commitDeliveredOpenAIPassthroughCompactWindow(workCtx, c, account, &http.Response{StatusCode: http.StatusOK}, &delivery, "")
 	require.Equal(t, 1, cache.commitCalls)
 	require.Equal(t, uint64(1), cache.lastResult.Snapshot.Number)
 	require.Equal(t, cache.lastProposedContextWindowID, cache.lastResult.Snapshot.ContextWindowID)

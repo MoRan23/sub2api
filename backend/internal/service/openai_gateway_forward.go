@@ -83,6 +83,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return s.forwardOpenAICodexVideoRead(ctx, c, account, body)
 	}
 	beginUpstreamResponseModelObservation(c)
+	c.Set(openAIStreamFailureLogFieldsKey, nil)
 	ClearActualOpenAIUpstreamEndpoint(c)
 	rawChat := shouldForwardOpenAIResponsesViaRawChatCompletions(account)
 	if rawChat {
@@ -1250,7 +1251,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			upstreamReq = ApplyOpenAIRequestPolicy(upstreamReq, s.settingService)
 		}
 		syncOpenAIResponsesInstructionsEcho(c, openAIUpstreamRequestBodySnapshot(upstreamReq, body))
-		s.recordFingerprintObservationFromContextWithBody(c, account, upstreamReq.Header, openAIUpstreamRequestBodySnapshot(upstreamReq, body), openAIDaybreakDecisionFromRequest(upstreamReq))
 
 		// Get proxy URL
 		proxyURL := OpenAIOutboundRouteForAccount(c, account).ProxyURL
@@ -1259,13 +1259,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		upstreamStart := time.Now()
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		upstreamReq = markOpenAIResponseEvidenceHTTPRequest(upstreamReq, c)
 		// Snapshot the client-visible byte count before the attempt so the reset
 		// retry below can prove this attempt wrote nothing (keepalive comments are
 		// excluded, matching the first-output failover accounting).
 		attemptOutputSizeBefore := OpenAICompactKeepaliveAdjustedWrittenSize(c)
 
-		resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+		resp, err := s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, body), nil)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		// A plugin may report an uncertain physical send at the same instant the
 		// response-header deadline fires. Preserve that stronger no-replay signal
@@ -1439,6 +1438,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		defer func() { _ = resp.Body.Close() }()
 
 		deepSeekReplay.wrap(ctx, resp)
+		streamCtx := withDeepSeekStreamDelivery(ctx, resp, reqStream)
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
 			maxLineSize := defaultMaxLineSize
 			if s.cfg != nil && s.cfg.Gateway.MaxLineSize > 0 {
@@ -1452,6 +1452,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		reqBody = nil
 
 		// Handle normal response
+		var partialErr error
+		var disconnected bool
 		var usage *OpenAIUsage
 		var firstTokenMs *int
 		responseID := ""
@@ -1460,9 +1462,12 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		var imageOutputSizes []string
 		beginCodexTelemetryHTTPParsing(resp)
 		if reqStream {
-			streamResult, err := s.handleStreamingResponseWithReasoning(ctx, resp, c, account, startTime, originalModel, upstreamModel, reasoningEffortValue)
-			completeCodexTelemetryHTTPResponse(resp, err)
-			if err != nil {
+			streamResult, err := s.handleStreamingResponseWithReasoning(streamCtx, resp, c, account, startTime, originalModel, upstreamModel, reasoningEffortValue)
+			completeCodexTelemetryHTTPStream(resp, err, streamResult != nil && streamResult.clientDisconnected)
+			if errors.Is(err, errOpenAIReasoningOnly) && streamResult != nil && openAIUsageHasTokens(streamResult.usage) {
+				partialErr = err
+			}
+			if err != nil && partialErr == nil {
 				if isAttributionExecution(ctx) && streamResult != nil {
 					return attributionPartialForwardResult(originalModel, upstreamModel, streamResult.usage, resp.Header), err
 				}
@@ -1519,6 +1524,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				return nil, err
 			}
 			usage = streamResult.usage
+			disconnected = streamResult.clientDisconnected
 			firstTokenMs = streamResult.firstTokenMs
 			responseID = strings.TrimSpace(streamResult.responseID)
 			imageCount = streamResult.imageCount
@@ -1549,7 +1555,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			imageOutputSizes = nonStreamResult.imageOutputSizes
 			searchCount = nonStreamResult.searchCount
 		}
-		s.bindHTTPResponseAccount(ctx, c, account, responseID)
+		if partialErr == nil {
+			s.bindHTTPResponseAccount(ctx, c, account, responseID)
+		}
 
 		// Extract and save Codex usage snapshot from response headers (for OAuth accounts).
 		// 排除 spark 影子:其 codex_* 仅由 QueryUsage(/wham/usage bengalfox)更新(外审第7轮 P1)。
@@ -1566,6 +1574,8 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 
 		forwardResult := &OpenAIForwardResult{
+			PartialResponse:               partialErr != nil,
+			ClientDisconnect:              disconnected,
 			RequestID:                     resp.Header.Get("x-request-id"),
 			UpstreamHeaders:               resp.Header,
 			ResponseID:                    responseID,
@@ -1597,7 +1607,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			forwardResult.SearchCount = searchCount
 		}
 		stampOpenAIResponsesUpstreamEndpoint(c, forwardResult)
-		return forwardResult, nil
+		return forwardResult, partialErr
 	}
 }
 

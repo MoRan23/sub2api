@@ -24,6 +24,16 @@ func (u *codexTelemetryBoundaryUpstream) Do(request *http.Request, proxy string,
 	})).RoundTrip(request)
 }
 
+func TestCodexTelemetryHTTPExplicitOptOutAcrossCarriers(t *testing.T) {
+	headers := http.Header{}
+	headers.Set(openAIWSTurnMetadataHeader, `{"analytics_enabled":false}`)
+	body := []byte(`{"client_metadata":{"x-codex-turn-metadata":"{\"analytics_enabled\":true}"}}`)
+	profile := finalFingerprintCodexWireProfile(headers, body)
+	require.NotNil(t, profile.AnalyticsEnabled)
+	require.True(t, *profile.AnalyticsEnabled)
+	require.True(t, profile.analyticsDisabledForHTTP())
+}
+
 func TestCodexTelemetryHTTPStartsAtPhysicalSendWithoutCookieFeature(t *testing.T) {
 	telemetry, sent := telemetryCaptureService(t)
 	owner := osIdentityTestAccount(t, 741)
@@ -37,6 +47,7 @@ func TestCodexTelemetryHTTPStartsAtPhysicalSendWithoutCookieFeature(t *testing.T
 	request.Header.Set("User-Agent", owner.OpenAIOAuthOSProfiles.Profiles[OpenAIOSWindows].UserAgent)
 	request.Header.Set("Authorization", "Bearer fixture-token")
 	request.Header.Set("Chatgpt-Account-Id", "fixture-account")
+	request.Header.Set(openAIWSTurnMetadataHeader, `{"analytics_enabled":false}`)
 	request.Header.Set("Session_id", "018f5c3c-6e3a-7abf-8def-1234567890ae")
 	request.Header.Set("Thread_id", "018f5c3c-6e3a-7abf-8def-1234567890ae")
 	request = markCodexTelemetryHTTPRequest(request, context.Background())
@@ -51,14 +62,18 @@ func TestCodexTelemetryHTTPStartsAtPhysicalSendWithoutCookieFeature(t *testing.T
 	require.NoError(t, err)
 	require.NotNil(t, response)
 	require.NoError(t, response.Body.Close())
-	telemetryWaitDrained(t, telemetry)
+	telemetryFlushMetrics(t, telemetry)
 	telemetry.mu.Lock()
 	attempts := telemetry.counters.Attempts
 	telemetry.mu.Unlock()
 	require.EqualValues(t, 1, attempts, "unhandled plugin fallback cannot count a second send")
+	rows := telemetry.Observations(CodexTelemetryObservationQuery{Type: "http"}).Items
+	require.Len(t, rows, 1)
+	require.True(t, rows[0].AnalyticsDisabled)
 	calls := sent()
 	require.NotEmpty(t, calls, "telemetry observations: %+v", telemetry.Observations(CodexTelemetryObservationQuery{}))
 	for _, call := range calls {
+		require.True(t, call.metrics)
 		require.Empty(t, call.input.ProxyURL)
 	}
 }

@@ -718,8 +718,6 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		if identityPlan != nil && identityPlan.TurnIdentityEnabled {
 			setFingerprintObservationOutboundIdentity(c, identityPlan.TurnIdentity)
 		}
-		observationBody := openAIUpstreamRequestBodySnapshot(upstreamReq, requestBody)
-		s.recordFingerprintObservationFromContextWithBodyAndTierPolicy(c, account, upstreamReq.Header, observationBody, snapshotOpenAIServiceTierPolicy(ctx, account), openAIDaybreakDecisionFromRequest(upstreamReq))
 		return upstreamReq, nil
 	}
 	if account.Platform == PlatformGrok {
@@ -753,7 +751,8 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	turnStart := time.Now()
 	rejectedFieldRetryState := newOpenAIResponsesRejectedFieldRetryState(body)
 	var resp *http.Response
-	defer func() { completeCodexTelemetryHTTPResponse(resp, returnErr) }()
+	clientDisconnected := false
+	defer func() { completeCodexTelemetryHTTPStream(resp, returnErr, clientDisconnected) }()
 	for {
 		upstreamReq, buildErr := buildUpstreamRequest(body)
 		if buildErr != nil {
@@ -761,8 +760,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		}
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(telemetryTurnCtx, c, account, fmt.Sprintf("ws:%d", turn), identityPlan))
-		upstreamReq = markOpenAIResponseEvidenceHTTPRequest(upstreamReq, c)
-		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+		resp, err = s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, body), snapshotOpenAIServiceTierPolicy(ctx, account))
 		if err != nil {
 			if readErr := openAIWSHTTPBridgeReadError(ctx); readErr != nil {
 				return nil, readErr
@@ -901,12 +899,19 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	pendingClientMessages := make([][]byte, 0, 4)
 	pendingClientMessageBytes := int64(0)
 	capacityFailoverSuppressedLogged := false
-	clientDisconnected := false
 	var compactionDelivery *openAICodexWSCompactionDelivery
 	if identityPlan != nil {
 		compactionDelivery = openAICodexWSCompactionDeliveryForPlan(account, *identityPlan)
 	}
 	officialOpenAIResponses := account != nil && account.Platform == PlatformOpenAI
+	checkCompletion := account.IsOpenAIOAuth() && compactionDelivery == nil && !IsOpenAINativeCompactionV2(c)
+	var completion responsesStreamCompletion
+	if checkCompletion {
+		defer func() {
+			completion.physicalOutputStarted = wroteDownstream
+			completion.finish(ctx, c, resp.Header.Get("X-Request-Id"), returnErr, clientDisconnected)
+		}()
+	}
 	bareErrorPending := false
 	var bareErrorPayload []byte
 	var createdAtStamper responsesCreatedAtStamper
@@ -977,6 +982,23 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 	defer putSSEScannerBuf64K(scanBuf)
 
 	pendingSSEEventType := ""
+	failEmptyCompletion := func(terminal []byte) (*OpenAIForwardResult, error) {
+		if !wroteDownstream && !clientDisconnected {
+			return nil, newOpenAIResponsesEmptyCompletedFailoverError(c, account, resp.Header.Get("X-Request-Id"))
+		}
+		upstreamTerminalEvent = "response.failed"
+		if !clientDisconnected {
+			message := buildOpenAIWSHTTPBridgeFailedEvent(responseID, originalModel, createdAtStamper.Value(), completion.failureSource(terminal), openAIEmptyCompletionMessage)
+			s.markReasoningOnlyFailure(c, account, false, resp.Header.Get("X-Request-Id"), responseID)
+			if err := writeClientMessage(message); err != nil {
+				clientDisconnected = true
+				beginDisconnectCleanup()
+			}
+		}
+		result := resultWithUsage()
+		result.PartialResponse = true
+		return result, errOpenAIReasoningOnly
+	}
 	finalizeBareError := func() error {
 		if !bareErrorPending {
 			return nil
@@ -1059,6 +1081,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			continue
 		}
 		if trimmedData == "[DONE]" {
+			if checkCompletion && !bareErrorPending && completion.inspect([]byte(trimmedData), "[DONE]", true).empty {
+				return failEmptyCompletion(nil)
+			}
 			sawDone = true
 			continue
 		}
@@ -1258,6 +1283,19 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		// 重试。账号状态与终止事件判定（下方 handleOpenAIWSTerminalTransientFailure）
 		// 仍使用未改写的 upstreamMessage。
 		clientMessage := upstreamMessage
+		var delivery responsesDeliveryEvent
+		if checkCompletion {
+			delivery = completion.inspect(upstreamMessage, eventType, true)
+			if delivery.empty {
+				return failEmptyCompletion(upstreamMessage)
+			}
+			if delivery.suppress {
+				continue
+			}
+			if delivery.projected != nil {
+				clientMessage = delivery.projected
+			}
+		}
 		if eventType == "error" || eventType == "response.failed" {
 			if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(clientMessage); changed {
 				clientMessage = rewritten
@@ -1270,7 +1308,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			isKeepalive := eventType == "keepalive"
 			stageBeforeSemanticOutput := turn == 1 && account.Platform == PlatformOpenAI && !wroteDownstream
 			commitStagedMessages := !stageBeforeSemanticOutput ||
-				openAIStreamDataStartsClientOutput(string(clientMessage), eventType) ||
+				(!delivery.hidden && openAIStreamDataStartsClientOutput(string(upstreamMessage), eventType)) ||
 				isOpenAIWSTerminalEvent(eventType)
 			if stageBeforeSemanticOutput && !commitStagedMessages && !isKeepalive {
 				if pendingClientMessageBytes+int64(len(clientMessage)) > openAIFirstOutputStageMaxBytes {
@@ -1296,7 +1334,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 					pendingClientMessageBytes = 0
 				}
 				messages = append(messages, clientMessage)
-				for _, message := range messages {
+				for index, message := range messages {
 					if err := writeClientMessage(message); err != nil {
 						if isOpenAIWSClientDisconnectError(err) {
 							clientDisconnected = true
@@ -1319,6 +1357,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 					}
 					if !isKeepalive {
 						wroteDownstream = true
+						if index == len(messages)-1 {
+							completion.reasoningBytesForwarded += delivery.reasoningBytes
+						}
 						observeOpenAICodexWSCompactionDelivery(compactionDelivery, message)
 					}
 				}
@@ -1338,6 +1379,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 				upstreamTerminalEvent = s.handleOpenAIWSTerminalTransientFailure(ctx, account, mappedModel, resp.Header, upstreamMessage)
 			}
 			terminalEventCount++
+			if compactionDelivery != nil {
+				confirmCodexHTTPCompactionDelivery(resp, &compactionDelivery.delivery)
+			}
 			if identityPlan != nil {
 				s.commitOpenAICodexWSCompactionAfterDelivery(
 					ctx,

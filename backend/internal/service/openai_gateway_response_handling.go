@@ -34,12 +34,13 @@ var errOpenAISSEPanic = errors.New("openai SSE reader panicked")
 
 // openaiStreamingResult streaming response result
 type openaiStreamingResult struct {
-	usage            *OpenAIUsage
-	firstTokenMs     *int
-	responseID       string
-	imageCount       int
-	imageOutputSizes []string
-	searchCount      int
+	clientDisconnected bool
+	usage              *OpenAIUsage
+	firstTokenMs       *int
+	responseID         string
+	imageCount         int
+	imageOutputSizes   []string
+	searchCount        int
 }
 
 type openaiNonStreamingResult struct {
@@ -181,9 +182,9 @@ func openAICodexSuccessfulJSONCompactionResponse(body []byte) bool {
 }
 
 func (s *OpenAIGatewayService) commitOpenAICodexJSONCompactionAfterDelivery(
-	ctx context.Context, c *gin.Context, account *Account, statusCode int, body []byte, deliveryOverrides ...*openAICodexCompactionDelivery,
+	ctx context.Context, c *gin.Context, account *Account, resp *http.Response, body []byte, deliveryOverrides ...*openAICodexCompactionDelivery,
 ) {
-	if statusCode < 200 || statusCode >= 300 {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return
 	}
 	plan, mode, ok := openAICodexCompactionPlanForResponse(c, account)
@@ -194,6 +195,7 @@ func (s *OpenAIGatewayService) commitOpenAICodexJSONCompactionAfterDelivery(
 	if len(deliveryOverrides) > 0 && deliveryOverrides[0] != nil {
 		delivery = *deliveryOverrides[0]
 	}
+	confirmCodexHTTPCompactionDelivery(resp, &delivery)
 	s.commitOpenAICodexCompactionAfterDelivery(ctx, c, account, plan, mode, &delivery)
 }
 
@@ -201,7 +203,7 @@ func (s *OpenAIGatewayService) handleStreamingResponse(ctx context.Context, resp
 	return s.handleStreamingResponseWithReasoning(ctx, resp, c, account, startTime, originalModel, mappedModel, "")
 }
 
-func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.Context, resp *http.Response, c *gin.Context, account *Account, startTime time.Time, originalModel, mappedModel, reasoningEffort string) (*openaiStreamingResult, error) {
+func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.Context, resp *http.Response, c *gin.Context, account *Account, startTime time.Time, originalModel, mappedModel, reasoningEffort string) (result *openaiStreamingResult, streamErr error) {
 	compactionPlan, compactionMode, compactionEligible := openAICodexCompactionPlanForResponse(c, account)
 	if resp == nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		compactionEligible = false
@@ -316,6 +318,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		}
 		return int64(bufferedWriter.Buffered())
 	}
+	var completion responsesStreamCompletion
 	flushBuffered := func() error {
 		if firstOutputStage != nil && !firstOutputStage.closed {
 			if err := firstOutputStage.CommitTo(w); err != nil {
@@ -327,6 +330,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			}
 		}
 		flusher.Flush()
+		completion.flushed()
 		if compactionDelivery != nil {
 			compactionDelivery.flushDelivered()
 		}
@@ -428,12 +432,13 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	sawBareError := false
 	sawResponseFailed := false
 	terminalEventType := ""
-	responsesSemanticOutputSeen := false
 	capacityFailoverSuppressedLogged := false
 	failedMessage := ""
 	clientOutputStarted := false
 	codexFailureTerminal := account != nil && account.IsOpenAIOAuthLike()
 	upstreamRequestID := strings.TrimSpace(resp.Header.Get("x-request-id"))
+	defer func() { completion.finish(ctx, c, upstreamRequestID, streamErr, clientDisconnected) }()
+	checkCompletion := compactionMode == CodexCompactionModeNone && !IsOpenAINativeCompactionV2(c)
 	var streamEarlyErr error
 	terminalFailurePending := false
 	failureDelivered := false
@@ -442,6 +447,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	bareErrorAccountSideEffectsPending := false
 	afterOutputFailureRecorded := false
 	pendingSSEEventType := ""
+	var pendingEventHeader strings.Builder
 	eventInProgress := false
 	eventStartsClientOutput := false
 	eventStartsTTFTOutput := false
@@ -530,12 +536,13 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	var searchCounter grokSearchCounter
 	resultWithUsage := func() *openaiStreamingResult {
 		return &openaiStreamingResult{
-			usage:            usage,
-			firstTokenMs:     firstTokenMs,
-			responseID:       responseID,
-			imageCount:       imageCounter.Count(),
-			imageOutputSizes: imageCounter.Sizes(),
-			searchCount:      searchCounter.total,
+			clientDisconnected: clientDisconnected,
+			usage:              usage,
+			firstTokenMs:       firstTokenMs,
+			responseID:         responseID,
+			imageCount:         imageCounter.Count(),
+			imageOutputSizes:   imageCounter.Sizes(),
+			searchCount:        searchCounter.total,
 		}
 	}
 	flushPending := func(disconnectMessage string) {
@@ -589,6 +596,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		}
 		flushPending("Client disconnected during final flush, returning collected usage")
 		if compactionEligible && compactionDelivery != nil && compactionDelivery.delivery.ValidForMode(compactionMode) {
+			confirmCodexHTTPCompactionDelivery(resp, compactionDelivery.delivery)
 			s.commitOpenAICodexCompactionAfterDelivery(ctx, c, account, compactionPlan, compactionMode, compactionDelivery.delivery)
 			// A compact response binds returned turn state to the next window. The
 			// commit updates the context plan first; rebinding here prevents the
@@ -721,12 +729,29 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				writeKeepaliveDirect(line + "\n")
 				return
 			}
+			// Keep the event name with its payload: the terminal may be replaced.
+			if pendingEventHeader.Len() > 0 {
+				pendingEventHeader.WriteByte('\n')
+			}
+			pendingEventHeader.WriteString(line)
+			eventInProgress = true
+			return
+		}
+		if pendingEventHeader.Len() > 0 && line != "" && !strings.HasPrefix(line, "data:") {
+			pendingEventHeader.WriteByte('\n')
+			pendingEventHeader.WriteString(line)
+			return
 		}
 		// Extract data from SSE line (supports both "data: " and "data:" formats)
 		if data, ok := extractOpenAISSEDataLine(line); ok {
+			eventHeader := pendingEventHeader.String()
+			pendingEventHeader.Reset()
 			dataBytes := []byte(data)
 			eventType := effectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
 			observeCodexTelemetryHTTPPayload(resp, dataBytes, eventType)
+			if openAIStreamEventTypeIsTerminal(eventType) {
+				completion.terminalEvent = eventType
+			}
 			if keepaliveEventDirect || forwardsKeepaliveDirect(eventType) {
 				keepaliveEventDirect = true
 				eventInProgress = true
@@ -932,13 +957,45 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				data = string(stampedData)
 				line = "data: " + data
 			}
+			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
+			event := completion.inspect(dataBytes, eventType, checkCompletion)
+			if event.empty && !sawFailedEvent && clientDisconnected {
+				streamEarlyErr = errOpenAIReasoningOnly
+				return
+			}
+			if event.empty && !sawFailedEvent {
+				if !openAIStreamClientOutputStarted(c, clientOutputStarted) && completion.pendingReasoningBytes == 0 {
+					streamEarlyErr = newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
+					return
+				}
+				streamEarlyErr = errOpenAIReasoningOnly
+				applyAttemptResponseHeaders()
+				flushPending("Client disconnected while flushing partial reasoning")
+				if !clientDisconnected {
+					s.markReasoningOnlyFailure(c, account, false, upstreamRequestID, "")
+					if _, err := writePendingString(completion.failureSSE(responseID, originalModel, createdAtStamper.Value(), dataBytes)); err != nil {
+						clientDisconnected = true
+						return
+					}
+					flushPending("Client disconnected while sending response.failed")
+				}
+				return
+			}
+			if event.suppress {
+				suppressCurrentEvent = true
+				return
+			}
+			if event.projected != nil {
+				data = string(event.projected)
+				line = "data: " + data
+			}
 			// Replace model in response if needed.
 			if needModelReplace {
 				line = s.replaceModelInSSELine(line, mappedModel, originalModel)
 			}
-			startsClientOutput := forceFlushFailedEvent || openAIStreamDataStartsClientOutput(data, eventType)
-			startsVisibleOutput := openAIStreamDataStartsVisibleOutput(data, eventType)
-			startsTTFTOutput := openAIStreamDataStartsTTFT(data, eventType, forceFlushFailedEvent, ttftMode)
+			startsClientOutput := forceFlushFailedEvent || (!event.hidden && openAIStreamDataStartsClientOutput(data, eventType))
+			startsVisibleOutput := !event.hidden && openAIStreamDataStartsVisibleOutput(data, eventType)
+			startsTTFTOutput := !event.hidden && openAIStreamDataStartsTTFT(data, eventType, forceFlushFailedEvent, ttftMode)
 			if compactionMode == CodexCompactionModeLocalResponses &&
 				(eventType == "response.completed" || eventType == "response.done") {
 				// Local compact can legitimately produce no semantic output. Treat
@@ -953,9 +1010,6 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 					firstOutputScanGuard.Store(false)
 				}
 			}
-			if startsClientOutput && !openAIStreamEventTypeIsTerminal(eventType) {
-				responsesSemanticOutputSeen = true
-			}
 			// OpenAI Responses streams that terminate with a
 			// response.completed carrying no visible output (no message text,
 			// no tool call, possibly reasoning items only) are silent upstream
@@ -968,7 +1022,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			if account != nil && (account.Platform == PlatformOpenAI || account.Platform == PlatformGrok) &&
 				compactionMode != CodexCompactionModeLocalResponses &&
 				(eventType == "response.completed" || eventType == "response.done") &&
-				!sawFailedEvent && !responsesSemanticOutputSeen && !clientOutputStarted &&
+				!sawFailedEvent && !completion.semanticOutputSeen && !clientOutputStarted &&
 				openAIResponsesCompletedEventIsEmpty(dataBytes, usage) {
 				sawTerminalEvent = true
 				streamEarlyErr = newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
@@ -977,17 +1031,24 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 
 			// 写入客户端（客户端断开后继续 drain 上游）
 			if !clientDisconnected && !failureDelivered && !suppressCurrentEvent {
-				shouldFlush := queueDrained && (clientOutputStarted || startsClientOutput)
+				shouldFlush := event.reasoningBytes > 0 || (queueDrained && (clientOutputStarted || startsClientOutput))
 				if firstTokenMs == nil && startsVisibleOutput {
 					// 保证首个 token 事件尽快出站，避免影响 TTFT。
 					shouldFlush = true
 				}
 				eventShouldFlush = eventShouldFlush || shouldFlush
+				if eventHeader != "" {
+					if _, err := writePendingString(eventHeader + "\n"); err != nil {
+						handlePendingWriteError(err)
+						return
+					}
+				}
 				if _, err := writePendingString(line); err != nil {
 					handlePendingWriteError(err)
 				} else if _, err := writePendingString("\n"); err != nil {
 					handlePendingWriteError(err)
 				} else {
+					completion.pendingReasoningBytes += event.reasoningBytes
 					if compactionDelivery != nil {
 						compactionDelivery.enqueue(dataBytes)
 					}
@@ -1001,10 +1062,12 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				firstTokenMs = &ms
 				stopFirstOutputTimer()
 			}
-			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
 			return
 		}
 
+		if line == "" {
+			pendingEventHeader.Reset()
+		}
 		// A blank line dispatches a guarded event from the attempt-local stage.
 		if stageFirstOutput && line == "" {
 			pendingSSEEventType = ""
@@ -1867,6 +1930,8 @@ func openAIResponsesMessageItemHasVisibleText(item gjson.Result) bool {
 	}
 	for _, part := range content.Array() {
 		switch strings.TrimSpace(part.Get("type").String()) {
+		case "reasoning", "reasoning_text", "summary_text":
+			continue
 		case "output_text", "text":
 			if strings.TrimSpace(part.Get("text").String()) != "" {
 				return true
@@ -2216,7 +2281,7 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 	_, _, trackCompactDelivery := openAICodexCompactionPlanForResponse(c, account)
 	delivered := writeOpenAIResponseWithOptionalDeliveryTracking(c, resp.StatusCode, contentType, body, trackCompactDelivery)
 	if delivered {
-		s.commitOpenAICodexJSONCompactionAfterDelivery(ctx, c, account, resp.StatusCode, body)
+		s.commitOpenAICodexJSONCompactionAfterDelivery(ctx, c, account, resp, body)
 	}
 	if turnStateCanCommit && delivered {
 		s.noteOpenAICodexTurnStateProvenance(c, account, turnState)
@@ -2357,7 +2422,7 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 	delivered := writeOpenAIResponseWithOptionalDeliveryTracking(c, resp.StatusCode, contentType, body, trackCompactDelivery)
 	if delivered {
 		delivery := openAIJSONCompactionDeliveryFromSSE(bodyText, body, terminalType)
-		s.commitOpenAICodexJSONCompactionAfterDelivery(context.Background(), c, account, resp.StatusCode, body, &delivery)
+		s.commitOpenAICodexJSONCompactionAfterDelivery(context.Background(), c, account, resp, body, &delivery)
 	}
 	if turnStateCanCommit && delivered {
 		s.noteOpenAICodexTurnStateProvenance(c, account, turnState)

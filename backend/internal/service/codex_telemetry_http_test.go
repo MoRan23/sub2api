@@ -24,8 +24,134 @@ func (r *codexTelemetryHTTPRecorder) Finish(result CodexTelemetryResult) {
 	r.finished = append(r.finished, result)
 }
 
+func TestCodexTelemetryHTTPOnlyReportsObservedDeliveredTurns(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		firstDisabled, lastDisabled bool
+		end                         *bool
+		want                        int
+	}{
+		{"confirmed", false, false, boolPointer(true), 1},
+		{"disabled_on_retry", false, true, boolPointer(true), 0},
+		{"disabled_at_start", true, false, boolPointer(true), 0},
+		{"no_turn_boundary", false, false, nil, 0},
+		{"not_finished", false, false, boolPointer(false), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sent := telemetryCaptureService(t)
+			in := telemetryTestInput()
+			in.ObservedHTTP, in.AnalyticsDisabled = true, tc.firstDisabled
+			in.SamplingID = "one-sampling"
+			a := s.Begin(context.Background(), in)
+			require.NotNil(t, a)
+			a.Retry(CodexTelemetryResult{Status: "failed", HTTPStatus: 503, DeliveryStatus: "incomplete"})
+			in.AnalyticsDisabled = tc.lastDisabled
+			b := s.Begin(context.Background(), in)
+			require.NotNil(t, b)
+			b.Finish(CodexTelemetryResult{Status: "completed", DeliveryStatus: "delivered", HTTPStatus: 200, EndTurn: tc.end, InputTokens: 3, OutputTokens: 5})
+			telemetryNextTurn(t, s, in)
+			analytics := 0
+			for _, call := range sent() {
+				if call.metrics {
+					continue
+				}
+				events := gjson.GetBytes(call.body, "events").Array()
+				require.Len(t, events, 1)
+				require.Equal(t, "codex_turn_event", events[0].Get("event_type").String())
+				require.EqualValues(t, 8, events[0].Get("event_params.total_tokens").Int())
+				require.EqualValues(t, 1, events[0].Get("event_params.sampling_request_count").Int())
+				require.False(t, events[0].Get("event_params.shell_command_count").Exists())
+				analytics++
+			}
+			require.Equal(t, tc.want, analytics)
+			rows := s.Observations(CodexTelemetryObservationQuery{Type: "http", AccountID: in.AccountID}).Items
+			require.Len(t, rows, 3)
+			require.Equal(t, "failed", rows[2].ResponseStatus)
+			require.Equal(t, "completed", rows[1].ResponseStatus)
+			require.Empty(t, s.Observations(CodexTelemetryObservationQuery{Type: "http", AccountID: in.AccountID + 1}).Items)
+		})
+	}
+}
+
+func TestCodexTelemetryHTTPDisconnectedDrainIsNotDelivered(t *testing.T) {
+	recorder := &codexTelemetryHTTPRecorder{}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}
+	observeCodexTelemetryHTTPResponse(recorder, resp, nil)
+	beginCodexTelemetryHTTPParsing(resp)
+	observeCodexTelemetryHTTPPayload(resp, []byte(`{"type":"response.completed","response":{"status":"completed","usage":{"output_tokens":4}}}`), "response.completed")
+	completeCodexTelemetryHTTPStream(resp, nil, true)
+	require.NoError(t, resp.Body.Close())
+	require.Empty(t, recorder.finished)
+	require.Len(t, recorder.retried, 1)
+	require.Equal(t, "completed", recorder.retried[0].Status)
+	require.Equal(t, "incomplete", recorder.retried[0].DeliveryStatus)
+	require.EqualValues(t, 4, recorder.retried[0].OutputTokens)
+}
+
+func TestCodexTelemetryHTTPReasoningOnlyRejectsSuccessWithUsage(t *testing.T) {
+	recorder := &codexTelemetryHTTPRecorder{}
+	resp := &http.Response{StatusCode: 200, Body: http.NoBody}
+	observeCodexTelemetryHTTPResponse(recorder, resp, nil)
+	beginCodexTelemetryHTTPParsing(resp)
+	observeCodexTelemetryHTTPPayload(resp, []byte(`{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":5,"output_tokens":2}}}`), "response.completed")
+	completeCodexTelemetryHTTPResponse(resp, errOpenAIReasoningOnly)
+	require.NoError(t, resp.Body.Close())
+	require.Empty(t, recorder.finished)
+	require.Len(t, recorder.retried, 1)
+	require.Equal(t, "incomplete", recorder.retried[0].Status)
+	require.Equal(t, "rejected", recorder.retried[0].DeliveryStatus)
+	require.EqualValues(t, 5, recorder.retried[0].InputTokens)
+	require.EqualValues(t, 2, recorder.retried[0].OutputTokens)
+}
+
 func (r *codexTelemetryHTTPRecorder) Retry(result CodexTelemetryResult) {
 	r.retried = append(r.retried, result)
+}
+
+func TestCodexTelemetryHTTPRemoteV2RequiresDeliveredCompaction(t *testing.T) {
+	for _, n := range []int{0, 1, 2} {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			telemetry, sent := telemetryCaptureService(t)
+			account := pluginHTTPBoundaryAccount()
+			gateway := &OpenAIGatewayService{codexTelemetry: telemetry}
+			body := []byte(`{"model":"gpt-5","input":[{"type":"compaction_trigger"}]}`)
+			c, _ := newOpenAIIdentityPathContext(t, "/v1/responses", body, 12)
+			MarkOpenAINativeCompactionV2(c)
+			req, err := http.NewRequest(http.MethodPost, chatgptCodexURL, bytes.NewReader(body))
+			require.NoError(t, err)
+			req = markCodexTelemetryHTTPRequest(req, withCodexTelemetryGatewayContext(context.Background(), c, account, "http"))
+			a := gateway.beginCodexTelemetryHTTPRequest(req, "", account)
+			require.NotNil(t, a)
+			resp := &http.Response{StatusCode: 200, Body: http.NoBody}
+			observeCodexTelemetryHTTPResponse(a, resp, nil)
+			beginCodexTelemetryHTTPParsing(resp)
+			var delivery openAICodexCompactionDelivery
+			for i := 0; i < n; i++ {
+				payload := []byte(`{"type":"response.output_item.done","item":{"type":"compaction","id":"ci_1","encrypted_content":"opaque"}}`)
+				delivery.ObserveDeliveredEvent(payload)
+				observeCodexTelemetryHTTPPayload(resp, payload, "response.output_item.done")
+			}
+			terminal := []byte(`{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":9}}}`)
+			delivery.ObserveDeliveredEvent(terminal)
+			observeCodexTelemetryHTTPPayload(resp, terminal, "response.completed")
+			confirmCodexHTTPCompactionDelivery(resp, &delivery)
+			completeCodexTelemetryHTTPResponse(resp, nil)
+			require.NoError(t, resp.Body.Close())
+			rows := telemetry.Observations(CodexTelemetryObservationQuery{Type: "remote_compaction_v2", AccountID: account.ID}).Items
+			require.Len(t, rows, 1)
+			require.Equal(t, "observed", rows[0].Status)
+			if n == 1 {
+				require.Equal(t, "completed", rows[0].ResponseStatus)
+				require.Equal(t, "delivered", rows[0].DeliveryStatus)
+			}
+			if n != 1 {
+				require.Equal(t, "incomplete", rows[0].ResponseStatus)
+				require.Equal(t, "incomplete", rows[0].DeliveryStatus)
+			}
+			require.Empty(t, telemetry.Observations(CodexTelemetryObservationQuery{Type: "http"}).Items)
+			require.Empty(t, sent())
+		})
+	}
 }
 
 type codexTelemetryHTTPChunkReader struct {
@@ -294,21 +420,25 @@ func TestCodexTelemetryHTTPGatewayUsesActualWireWithFingerprintCollectionOff(t *
 					}
 					require.NoError(t, err)
 					require.NotNil(t, upstream.lastReq)
-					telemetryWaitDrained(t, telemetry)
+					telemetryFlushMetrics(t, telemetry)
 					calls := sent()
 					require.NotEmpty(t, calls)
-					wire := codexTelemetryInputFromWire(account, upstream.lastReq.Header, upstream.lastBody, "", false, finalFingerprintCodexWireProfile(upstream.lastReq.Header, upstream.lastBody))
+					wireBody := upstream.decodedBody(t, len(upstream.bodies)-1)
+					wire := codexTelemetryInputFromWire(account, upstream.lastReq.Header, wireBody, "", false, finalFingerprintCodexWireProfile(upstream.lastReq.Header, wireBody))
+					rows := telemetry.Observations(CodexTelemetryObservationQuery{Type: "http"}).Items
+					require.Len(t, rows, 1)
+					require.Equal(t, wire.SessionID, rows[0].SessionID)
+					require.Equal(t, wire.ThreadID, rows[0].ThreadID)
+					require.Equal(t, wire.TurnID, rows[0].TurnID)
+					require.Equal(t, wire.Model, rows[0].Model)
+					require.Equal(t, "completed", rows[0].ResponseStatus)
+					require.Equal(t, "delivered", rows[0].DeliveryStatus)
+					require.False(t, rows[0].ContainsSimulated)
 					for _, call := range calls {
-						if call.metrics {
-							require.Empty(t, call.input.SessionID, "aggregate metrics must not inherit one request's identity")
-							require.Empty(t, call.input.ThreadID)
-							require.Empty(t, call.input.TurnID)
-							continue
-						}
-						require.Equal(t, wire.SessionID, call.input.SessionID)
-						require.Equal(t, wire.ThreadID, call.input.ThreadID)
-						require.Equal(t, wire.TurnID, call.input.TurnID)
-						require.Equal(t, wire.Model, call.input.Model)
+						require.True(t, call.metrics, "no client activity may be invented at HTTP send")
+						require.Empty(t, call.input.SessionID, "aggregate metrics must not inherit one request's identity")
+						require.Empty(t, call.input.ThreadID)
+						require.Empty(t, call.input.TurnID)
 						require.False(t, call.input.WebSocket)
 					}
 					if daily {
@@ -316,7 +446,7 @@ func TestCodexTelemetryHTTPGatewayUsesActualWireWithFingerprintCollectionOff(t *
 						// Compatibility conversions select their streaming Responses
 						// identity, while Responses retains the original sync request kind.
 						if route != "responses" {
-							require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+							require.True(t, gjson.GetBytes(wireBody, "stream").Bool())
 						}
 						if stream || route != "responses" {
 							expected = root
