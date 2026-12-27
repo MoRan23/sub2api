@@ -59,6 +59,7 @@ func ResponsesToChatCompletionsRequestWithOptions(req *ResponsesRequest, opts *R
 	}
 
 	out := &ChatCompletionsRequest{
+		fromResponses:       true,
 		Model:               req.Model,
 		Messages:            messages,
 		MaxCompletionTokens: req.MaxOutputTokens,

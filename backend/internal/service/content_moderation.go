@@ -41,7 +41,7 @@ const (
 	ContentModerationActionHashBlock       = "hash_block"
 	ContentModerationActionKeywordBlock    = "keyword_block"
 	ContentModerationActionError           = "error"
-	ContentModerationActionCyberPolicy     = "cyber_policy"     // cyber_policy 硬阻断的风控日志 action（封号计数排除按此值过滤）
+	ContentModerationActionCyberPolicy     = "cyber_policy"     // cyber_policy 硬阻断的风控日志 action（与其余上游拒绝统一参与封号计数及排除策略）
 	ContentModerationActionClaudeSafeguard = "claude_safeguard" // Claude Safeguard / refusal 风控日志 action（与 cyber_policy 同口径处置）
 	ContentModerationActionOpenAISafety    = "openai_safety"    // 普通 OpenAI 模型非 cyber 上游安全拒绝留证 action
 	ContentModerationActionWhitelistAllow  = "whitelist_allow"
@@ -180,9 +180,7 @@ type ContentModerationConfig struct {
 	ModelFilter                       ContentModerationModelFilter `json:"model_filter"`
 	ContentModerationWhitelistUserIDs []int64                      `json:"content_moderation_whitelist_user_ids"`
 	ExcludedAccountIDs                []int64                      `json:"excluded_account_ids,omitempty"`
-	// CyberPolicyExcludeFromBanCount 为 true 时，cyber_policy 命中不参与自动封号计数：
-	// 当次不判定封号，且历史 cyber 行在 CountFlaggedByUserSince 中被排除。
-	// 默认 false（计入，与历史行为一致；旧配置 JSON 无此字段时反序列化为 false）。
+	// 仅控制 cyber_policy 和 claude_safeguard 计数，普通 OpenAI 拒答和生图安全事件始终只留证。
 	CyberPolicyExcludeFromBanCount bool     `json:"cyber_policy_exclude_from_ban_count"`
 	CyberPolicyWhitelistUserIDs    []int64  `json:"cyber_policy_whitelist_user_ids"`
 	CyberPolicyNotificationEmails  []string `json:"cyber_policy_notification_emails"`
@@ -507,8 +505,7 @@ type ContentModerationClearHashesResult struct {
 type ContentModerationRepository interface {
 	CreateLog(ctx context.Context, log *ContentModerationLog) error
 	ListLogs(ctx context.Context, filter ContentModerationLogFilter) ([]ContentModerationLog, *pagination.PaginationResult, error)
-	// CountFlaggedByUserSince 统计窗口内计入封号的违规次数（排除 hash_block 和 whitelist_allow；
-	// excludeCyberPolicy 为 true 时额外排除 cyber_policy 行）。
+	// CountFlaggedByUserSince 排除哈希拦截、白名单放行和仅留证事件；可额外排除 Cyber 和 Claude 护栏命中。
 	CountFlaggedByUserSince(ctx context.Context, userID int64, since time.Time, excludeCyberPolicy bool) (int, error)
 	CleanupExpiredLogs(ctx context.Context, hitBefore time.Time, nonHitBefore time.Time) (*ContentModerationCleanupResult, error)
 	// UpdateLogEmailSent 回写邮件发送结果（F7：CreateLog 先行后补 EmailSent）。
@@ -3766,12 +3763,13 @@ func (s *ContentModerationService) RecordCyberPolicyEvent(ctx context.Context, i
 		CreatedAt:       time.Now(),
 	}
 	whitelisted := contentModerationCyberPolicyWhitelisted(cfg, in.UserID)
-	// 白名单用户始终排除 cyber_policy 封号计数；全局开关则继续控制其他用户。
+	_, allowlisted := runtimeSnapshot.allowlistedUsers[in.UserID]
+	logOnly := in.LogOnly || allowlisted
 	autoBanned := false
-	if in.LogOnly {
+	if logOnly {
 		log.Mode = ContentModerationModeCyberLogOnly
 	}
-	if !in.LogOnly && !whitelisted && !cfg.CyberPolicyExcludeFromBanCount {
+	if !logOnly && !whitelisted && !cfg.CyberPolicyExcludeFromBanCount {
 		autoBanned = s.applyFlaggedAccountSideEffects(ctx, cfg, log)
 	}
 	log.EmailSent = false
@@ -3781,7 +3779,7 @@ func (s *ContentModerationService) RecordCyberPolicyEvent(ctx context.Context, i
 		slog.Warn("content_moderation.cyber_create_log_failed", "user_id", in.UserID, "error", err)
 	}
 	emailSent := false
-	if !in.LogOnly && s.emailService != nil {
+	if !logOnly && s.emailService != nil {
 		for _, recipient := range s.cyberPolicyRecipients(log, cfg, whitelisted) {
 			if err := s.sendCyberPolicyEmail(ctx, log, recipient); err != nil {
 				slog.Warn("content_moderation.cyber_email_failed", "user_id", in.UserID, "recipient_hash", notificationEmailHash(recipient), "error_type", fmt.Sprintf("%T", err))

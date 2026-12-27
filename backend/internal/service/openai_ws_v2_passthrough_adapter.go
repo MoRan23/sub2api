@@ -34,6 +34,64 @@ type openAIWSClientFrameConn struct {
 	rewriteModelsETag func([]byte) []byte
 }
 
+// openAIWSPassthroughImageTracker tracks image_generation_call outputs per WS
+// passthrough turn and across the full connection so BillingModeImage turns
+// never under-bill as zero images.
+type openAIWSPassthroughImageTracker struct {
+	mu         sync.Mutex
+	turn       *openAIImageOutputCounter
+	totalCount int
+	totalSizes []string
+}
+
+func newOpenAIWSPassthroughImageTracker() *openAIWSPassthroughImageTracker {
+	return &openAIWSPassthroughImageTracker{
+		turn: newOpenAIImageOutputCounter(),
+	}
+}
+
+func (t *openAIWSPassthroughImageTracker) Observe(msgType coderws.MessageType, payload []byte) {
+	if t == nil || msgType != coderws.MessageText || len(payload) == 0 {
+		return
+	}
+	t.mu.Lock()
+	t.turn.AddSSEData(payload)
+	t.mu.Unlock()
+}
+
+func (t *openAIWSPassthroughImageTracker) CompleteTurn() (int, []string) {
+	if t == nil {
+		return 0, nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	count := t.turn.Count()
+	sizes := t.turn.Sizes()
+	if count > 0 {
+		t.totalCount += count
+		t.totalSizes = append(t.totalSizes, sizes...)
+	}
+	t.turn = newOpenAIImageOutputCounter()
+	return count, sizes
+}
+
+func (t *openAIWSPassthroughImageTracker) Finish() (int, []string) {
+	if t == nil {
+		return 0, nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	finalCount := t.totalCount + t.turn.Count()
+	var finalSizes []string
+	if len(t.totalSizes) > 0 {
+		finalSizes = append(finalSizes, t.totalSizes...)
+	}
+	if rem := t.turn.Sizes(); len(rem) > 0 {
+		finalSizes = append(finalSizes, rem...)
+	}
+	return finalCount, finalSizes
+}
+
 // openAIWSPolicyEnforcingFrameConn wraps a client-side FrameConn and runs
 // every client→upstream frame through the OpenAI Fast Policy. It is the
 // passthrough-relay equivalent of the parseClientPayload integration in the
@@ -235,12 +293,12 @@ func (m *openAIWSPassthroughUsageMeta) initFromFirstFrame(policyOutput []byte, m
 	m.storeTurnModels(m.sessionRequestModel, policyOutput)
 }
 
-func (m *openAIWSPassthroughUsageMeta) captureRequestedReasoningEffort(originalBody []byte, modelCandidates ...string) {
+func (m *openAIWSPassthroughUsageMeta) captureRequestedReasoningEffort(originalBody []byte, effectiveTargetModel string, clientModelCandidates ...string) {
 	if m == nil {
 		return
 	}
-	candidates := append([]string{m.sessionRequestModel}, modelCandidates...)
-	m.requestedReasoningEffort.Store(CanonicalRequestedReasoningEffort(originalBody, candidates...))
+	clientModel := firstNonEmpty(append(clientModelCandidates, m.sessionRequestModel)...)
+	m.requestedReasoningEffort.Store(ResolveRequestedReasoningEffort(originalBody, clientModel, effectiveTargetModel))
 }
 
 func (m *openAIWSPassthroughUsageMeta) updateSessionRequestModel(payload []byte) {
@@ -921,10 +979,9 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	// goroutine）和 OnTurnComplete / final result（runUpstreamToClient
 	// goroutine）之间同步当前 turn 的 usage metadata。
 	usageMeta.initFromFirstFrame(firstClientMessage, capturedSessionModel)
-	usageMeta.captureRequestedReasoningEffort(originalFirstClientMessage, capturedSessionModel)
 	usageMeta.effortState.Store(currentOpenAIEffortState(ctx))
 	usageMeta.reasoningEffort.Store(effectiveOpenAIEffortForBody(ctx, firstClientMessage, capturedSessionModel))
-	usageMeta.requestedReasoningEffort.Store(RequestedReasoningEffortFromContext(ctx))
+	usageMeta.captureRequestedReasoningEffort(originalFirstClientMessage, capturedSessionModel, initialRequestModel)
 	outboundIdentityEnabled := false
 	outboundIdentityModeEnabled := false
 	var outboundLogicalIdentity OpenAICodexLogicalTurnIdentity
@@ -1373,6 +1430,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				}
 				payload = litePayload
 			}
+			var originalResponseCreate []byte
 			if isResponseCreate {
 				// OAuth-like follow-up payloads remain in their non-Lite shape until
 				// the same final capability decision used by the first physical write.
@@ -1381,6 +1439,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 						payload = s.ReplaceModelInBody(payload, model)
 					}
 				}
+				originalResponseCreate = payload
 				nextEffortCtx, next, policyErr := s.prepareOpenAIWSEffort(ctx, c, payload, account, hooks)
 				if policyErr != nil {
 					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
@@ -1388,7 +1447,6 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					payload = next
 				}
 				usageMeta.effortState.Store(currentOpenAIEffortState(nextEffortCtx))
-				usageMeta.requestedReasoningEffort.Store(RequestedReasoningEffortFromContext(nextEffortCtx))
 			}
 			turnNo := int(completedTurns.Load()) + 1
 			if turnNo < 2 {
@@ -1474,6 +1532,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			//     覆盖（Store(nil)），因为 OpenAI 上游对该帧实际不传
 			//     service_tier 时按 default 处理，billing 应如实反映。
 			if policyErr == nil && blocked == nil && isResponseCreate {
+				usageMeta.captureRequestedReasoningEffort(originalResponseCreate, model, requestModelForThisFrame)
 				usageMeta.updateFromResponseCreate(out, model, requestModelForThisFrame)
 				turnEffortCtx := context.WithValue(ctx, openAIEffortContextKey{}, usageMeta.effortState.Load())
 				usageMeta.reasoningEffort.Store(effectiveOpenAIEffortForBody(turnEffortCtx, out, model, requestModelForThisFrame))
@@ -1565,6 +1624,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	if hooks != nil {
 		firstTurnStartedAt = hooks.InitialTurnStartedAt
 	}
+	imageTracker := newOpenAIWSPassthroughImageTracker()
 	failureAccountSideEffectsApplied := false
 	activeResponseID := ""
 	relayResult, relayExit := openaiwsv2.RunEntry(openaiwsv2.EntryInput{
@@ -1605,6 +1665,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					hooks.TurnStarted(turnNo, turn.StartedAt)
 				}
 				turnRequestModel, turnUpstreamModel := usageMeta.turnModels(turn.RequestModel)
+				turnImageCount, turnImageSizes := imageTracker.CompleteTurn()
 				turnResult := &OpenAIForwardResult{
 					RequestID: turn.RequestID,
 					Usage: OpenAIUsage{
@@ -1631,6 +1692,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					ResponseHeaders:               cloneHeader(handshakeHeaders),
 					Duration:                      turn.Duration,
 					FirstTokenMs:                  turn.FirstTokenMs,
+					ImageCount:                    turnImageCount,
+					ImageOutputSizes:              turnImageSizes,
 				}
 				logOpenAIWSV2Passthrough(
 					"relay_turn_completed account_id=%d turn=%d request_id=%s terminal_event=%s turn_requested_model=%s turn_upstream_model=%s duration_ms=%d first_token_ms=%d input_tokens=%d output_tokens=%d cache_read_tokens=%d",
@@ -1743,6 +1806,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if msgType != coderws.MessageText {
 					return nil
 				}
+				imageTracker.Observe(msgType, payload)
 				eventType, eventResponseID, _ := parseOpenAIWSEventEnvelope(payload)
 				if cyberPolicyRejected.Load() && activeResponseID != "" && eventResponseID != "" && eventResponseID != activeResponseID {
 					return NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "request rejected by cyber-security policy", errOpenAIWSCyberPolicyStop)
@@ -1763,7 +1827,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if cyberPolicyRejected.Load() {
 					return nil
 				}
-				if eventType == "response.incomplete" {
+				if eventType == "response.incomplete" || IsOpenAIRefusalStreamEvent(eventType, payload) {
 					MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, payload, "")
 				}
 				errCodeRaw, errTypeRaw, errMsgRaw := parseOpenAIWSErrorEventFields(payload)
@@ -1831,6 +1895,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 
 	resultRequestModel, resultUpstreamModel := usageMeta.turnModels(relayResult.RequestModel)
+	finalImageCount, finalImageSizes := imageTracker.Finish()
 	result := &OpenAIForwardResult{
 		RequestID: relayResult.RequestID,
 		Usage: OpenAIUsage{
@@ -1857,6 +1922,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		ResponseHeaders:               cloneHeader(handshakeHeaders),
 		Duration:                      relayResult.Duration,
 		FirstTokenMs:                  relayResult.FirstTokenMs,
+		ImageCount:                    finalImageCount,
+		ImageOutputSizes:              finalImageSizes,
 	}
 
 	turnCount := int(completedTurns.Load())

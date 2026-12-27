@@ -914,7 +914,7 @@ readLoop:
 				return result, nil
 			}
 		}
-		if eventType == "error" || eventType == "response.failed" || eventType == "response.incomplete" {
+		if eventType == "error" || eventType == "response.failed" || eventType == "response.incomplete" || IsOpenAIRefusalStreamEvent(eventType, message) {
 			MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, message, "")
 		}
 

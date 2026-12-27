@@ -170,6 +170,7 @@ describe('admin AccountsView select all filtered results', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -241,12 +242,19 @@ describe('admin AccountsView select all filtered results', () => {
     expect(candyModal.props('accountIds')).toEqual(allAccounts.map(account => account.id))
     expect(candyModal.props('show')).toBe(true)
 
+    vi.useFakeTimers()
+    listAccounts.mockResolvedValueOnce({ items: makeAccounts(1), total: 1, page: 1, page_size: 20, pages: 1 })
     await wrapper.get('[data-test="change-filter"]').trigger('click')
 
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('0')
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
     // The submitted selection is frozen; later filters cannot reduce the batch to one page.
     expect(candyModal.props('accountIds')).toHaveLength(45)
+
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.get('[data-test="total-results"]').text()).toBe('1')
+    wrapper.unmount()
   })
 
   it('keeps the original page selection when loading all results fails', async () => {
@@ -276,5 +284,6 @@ describe('admin AccountsView select all filtered results', () => {
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('20')
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
     expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.selectAllFailed')
+    wrapper.unmount()
   })
 })

@@ -57,21 +57,29 @@ func openAICompactClientWantsStream(c *gin.Context) bool {
 // 必须接管一切写回：非 2xx 或不可合成的响应降级为 response.failed 终止事件，
 // 不能再返回 false（否则调用方的 JSON 写回会与已提交的 SSE 流交错）。
 func writeOpenAICompactSSEBridge(c *gin.Context, statusCode int, finalResponse []byte) bool {
-	handled, _ := writeOpenAICompactSSEBridgeWithDelivery(c, statusCode, finalResponse)
+	handled, _ := writeOpenAICompactSSEBridgeWithDelivery(c, statusCode, finalResponse, false)
 	return handled
+}
+
+func isOpenAISSEStreamCommitted(c *gin.Context) bool {
+	if StopOpenAICompactSSEKeepaliveCommitted(c) {
+		return true
+	}
+	return c != nil && c.Writer != nil && c.Writer.Written() &&
+		strings.HasPrefix(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream")
 }
 
 // writeOpenAICompactSSEBridgeWithDelivery is the delivery-aware form used by
 // compact window advancement. handled means this function owned the response;
 // delivered is true only when the complete terminal payload was accepted by
 // the downstream writer. A committed header alone is not delivery.
-func writeOpenAICompactSSEBridgeWithDelivery(c *gin.Context, statusCode int, finalResponse []byte) (handled bool, delivered bool) {
-	if c == nil || !openAICompactClientWantsStream(c) {
+func writeOpenAICompactSSEBridgeWithDelivery(c *gin.Context, statusCode int, finalResponse []byte, forceStream bool) (handled bool, delivered bool) {
+	if c == nil || (!forceStream && !openAICompactClientWantsStream(c)) {
 		return false, false
 	}
 	// 先停心跳再写回，避免注释行与最终事件交错；停止后经互斥锁与心跳
 	// goroutine 建立 happens-before，可安全接管 ResponseWriter。
-	committed := StopOpenAICompactSSEKeepaliveCommitted(c)
+	committed := isOpenAISSEStreamCommitted(c)
 	if statusCode < 200 || statusCode >= 300 {
 		if committed {
 			_ = writeOpenAICompactSSEFailure(c, statusCode, finalResponse)
@@ -229,15 +237,15 @@ func writeOpenAIResponseWithOptionalDeliveryTracking(
 	statusCode int,
 	contentType string,
 	body []byte,
-	trackDelivery bool,
+	trackDelivery, forceStream bool,
 ) bool {
 	if !trackDelivery {
-		if !writeOpenAICompactSSEBridge(c, statusCode, body) {
-			// SSE aggregation may have copied the upstream event-stream header;
-			// Gin's Data helper does not replace an already populated Content-Type.
-			c.Writer.Header().Set("Content-Type", contentType)
-			c.Data(statusCode, contentType, body)
+		if handled, delivered := writeOpenAICompactSSEBridgeWithDelivery(c, statusCode, body, forceStream); handled {
+			return delivered
 		}
+		// Gin's Data helper does not replace a copied event-stream header.
+		c.Writer.Header().Set("Content-Type", contentType)
+		c.Data(statusCode, contentType, body)
 		return c != nil && c.Writer.Written()
 	}
 	deliveryEligible := c != nil
@@ -247,7 +255,7 @@ func writeOpenAIResponseWithOptionalDeliveryTracking(
 		// after a successful write is handled by the detached commit context.
 		deliveryEligible = c.Request.Context().Err() == nil
 	}
-	handled, delivered := writeOpenAICompactSSEBridgeWithDelivery(c, statusCode, body)
+	handled, delivered := writeOpenAICompactSSEBridgeWithDelivery(c, statusCode, body, forceStream)
 	if !handled {
 		delivered = writeOpenAIResponseDataWithDelivery(c, statusCode, contentType, body)
 	}

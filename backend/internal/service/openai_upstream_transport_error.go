@@ -110,12 +110,13 @@ func IsUpstreamNetworkError(err error) bool {
 	if message == "eof" || message == "unexpected eof" || message == "i/o timeout" ||
 		message == "connection reset by peer" || message == "connection reset" ||
 		message == "broken pipe" || message == "use of closed network connection" ||
-		message == "proxy authentication required" ||
+		message == "proxy authentication required" || message == "socks5 authentication failed" ||
+		(strings.HasPrefix(message, "lookup ") && strings.HasSuffix(message, ": no such host")) ||
 		message == "context deadline exceeded (client.timeout exceeded while awaiting headers)" ||
 		strings.HasPrefix(message, "stream error: stream id ") {
 		return true
 	}
-	for _, operation := range []string{"dial tcp", "read tcp", "write tcp", "proxyconnect tcp:", "socks connect tcp", "tls: "} {
+	for _, operation := range []string{"dial tcp", "read tcp", "write tcp", "proxyconnect tcp:", "socks connect tcp", "socks5 connect:", "tls: "} {
 		if strings.HasPrefix(message, operation) {
 			return true
 		}

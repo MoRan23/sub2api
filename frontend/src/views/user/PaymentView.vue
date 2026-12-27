@@ -151,7 +151,7 @@ import { paymentAPI } from '@/api/payment'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
 import type { CheckoutInfoResponse, CreateOrderResult, OrderType } from '@/types/payment'
-import { formatBalanceRechargeMultiplier } from '@/utils/paymentMultiplier'
+import { formatBalanceRechargeMultiplier, roundBalanceAmount } from '@/utils/paymentMultiplier'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
@@ -415,19 +415,14 @@ const balanceGiftRatio = computed(() => {
   const ratio = Number(checkout.value.balance_gift_ratio)
   return Number.isFinite(ratio) ? Math.min(100, Math.max(0, ratio)) : 0
 })
-function roundBalanceAmount(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.round((value + Number.EPSILON) * 1e8) / 1e8
-}
-
 const ordinaryCreditedAmount = computed(() =>
-  roundBalanceAmount(validAmount.value * balanceRechargeMultiplier.value)
+  roundBalanceAmount(validAmount.value * balanceRechargeMultiplier.value, 2)
 )
 const giftCreditedAmount = computed(() =>
-  roundBalanceAmount((ordinaryCreditedAmount.value * balanceGiftRatio.value) / 100)
+  roundBalanceAmount((ordinaryCreditedAmount.value * balanceGiftRatio.value) / 100, 8)
 )
 const totalCreditedAmount = computed(() =>
-  roundBalanceAmount(ordinaryCreditedAmount.value + giftCreditedAmount.value)
+  roundBalanceAmount(ordinaryCreditedAmount.value + giftCreditedAmount.value, 8)
 )
 
 // Check if an amount fits a method's [min, max]. 0 = no limit.

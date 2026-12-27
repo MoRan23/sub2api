@@ -146,6 +146,9 @@ func selectOpenAIEffortForModel(body []byte, state *openAIEffortRequestState, re
 	}
 	for _, path := range []string{"reasoning.effort", "reasoning_effort", "output_config.effort"} {
 		field := view.Get(path)
+		if field.Type == gjson.String && field.Str == "" {
+			continue
+		}
 		if field.Exists() {
 			value, ok := effortScalar(field)
 			return openAIEffortSelection{value: value, path: path, unknown: !ok, oversized: field.Type == gjson.String && len(field.Str) > maxReasoningEffortValueLen}
@@ -180,11 +183,10 @@ func forwardedOpenAIEffortValue(value OpenAIEffortValue, model string) string {
 	if value.Type == "number" {
 		return value.Value
 	}
-	if normalized := normalizeOpenAIReasoningEffortForModel(value.Value, model); normalized != "" {
+	if normalized := normalizeOpenAIUsageReasoningEffort(value.Value, model); normalized != "" {
 		return normalized
 	}
-	// Persistent mode has no fixed effort. Keep other provider-specific values.
-	if isGPT63PersistentEffort(model, value.Value) {
+	if strings.EqualFold(strings.TrimSpace(value.Value), "disabled") {
 		return ""
 	}
 	return value.Value
@@ -195,6 +197,10 @@ func effectiveOpenAIEffortForBody(ctx context.Context, body []byte, models ...st
 		value := state.effective
 		if len(body) > 0 {
 			selected := selectOpenAIEffort(body, state)
+			if !selected.override && openai.GPT63ModelID(firstNonEmpty(models...)) != "" && hasResponsesExperimentalPersistent(body) {
+				persistent := ReasoningEffortPersistent
+				return &persistent
+			}
 			value = selected.value
 		}
 		if !value.valid() {
@@ -224,7 +230,7 @@ func freezeOpenAIForwardRequestedReasoningEffort(result *OpenAIForwardResult, ct
 	if result == nil || !OpenAIReasoningEffortContextResolved(ctx) {
 		return
 	}
-	result.RequestedReasoningEffort = RequestedReasoningEffortFromContext(ctx)
+	result.RequestedReasoningEffort = RequestedReasoningEffortFromContextForModels(ctx, result.UpstreamModel, result.BillingModel, result.Model)
 	result.RequestedReasoningEffortResolved = true
 }
 
@@ -287,9 +293,12 @@ func applyEffectiveOpenAIEffortPolicy(body []byte, state *openAIEffortRequestSta
 	if !hasMax && len(policy.mappings) == 0 {
 		return body, false, nil
 	}
-	requestModel := strings.TrimSpace(gjson.GetBytes(body, "model").Str)
+	requestModel := policy.model
+	if requestModel == "" {
+		requestModel = strings.TrimSpace(gjson.GetBytes(body, "model").Str)
+	}
 	if resolvedModel == "" {
-		resolvedModel = requestModel
+		resolvedModel = firstNonEmpty(strings.TrimSpace(gjson.GetBytes(body, "model").Str), requestModel)
 	}
 	original := selected.value
 	effective := original.Value
@@ -326,7 +335,7 @@ func applyEffectiveOpenAIEffortPolicy(body []byte, state *openAIEffortRequestSta
 		effective = NormalizeMaxReasoningEffort(effective)
 		if hasMax && rank > maxRank {
 			if NormalizeMaxReasoningEffortOverLimit(policy.overLimit) == ReasoningEffortOverLimitDeny {
-				return body, false, &ReasoningEffortOverLimitError{Requested: effective, Max: NormalizeMaxReasoningEffort(policy.maxEffort)}
+				return body, false, &ReasoningEffortOverLimitError{Requested: original.Value, Max: NormalizeMaxReasoningEffort(policy.maxEffort)}
 			}
 			effective = NormalizeMaxReasoningEffort(policy.maxEffort)
 		}
@@ -414,7 +423,7 @@ func capGPT63Persistent(body []byte, selected openAIEffortSelection, state *open
 	return out, true, nil
 }
 
-func explicitOpenAIEffortFromMap(body map[string]any) (OpenAIEffortValue, bool) {
+func explicitOpenAIEffortFromMap(body map[string]any, model string) (OpenAIEffortValue, bool) {
 	var selected OpenAIEffortValue
 	present := false
 	if input, ok := body["input"].([]any); ok {
@@ -423,9 +432,12 @@ func explicitOpenAIEffortFromMap(body map[string]any) (OpenAIEffortValue, bool) 
 				if reasoning, ok := item["reasoning"].(map[string]any); ok {
 					if field, exists := reasoning["effort"]; exists {
 						value, _ := effortScalarAny(field)
+						if strings.EqualFold(strings.TrimSpace(value.Value), "disabled") && openai.GPT63ModelID(model) == "" {
+							continue
+						}
 						if raw, ok := field.(string); ok && selected.valid() && len(raw) <= maxReasoningEffortValueLen &&
 							!strings.EqualFold(raw, "disabled") && normalizeReasoningEffortMappingSource(raw) == "" {
-							if model, _ := body["model"].(string); openai.GPT63ModelID(model) != "" {
+							if openai.GPT63ModelID(model) != "" {
 								continue
 							}
 						}
@@ -438,6 +450,9 @@ func explicitOpenAIEffortFromMap(body map[string]any) (OpenAIEffortValue, bool) 
 	}
 	if present {
 		return selected, true
+	}
+	if openai.GPT63ModelID(model) != "" && hasExperimentalPersistentInMap(body) {
+		return OpenAIEffortValue{Type: "string", Value: ReasoningEffortPersistent}, true
 	}
 	if previous, ok := body["previous_response_id"].(string); ok && strings.TrimSpace(previous) != "" {
 		return OpenAIEffortValue{}, true

@@ -148,9 +148,14 @@ func (s *OpenAIGatewayService) PrepareOpenAIReasoningEffortContext(ctx context.C
 	}
 	state := currentOpenAIEffortState(ctx)
 	created := state == nil || state.previousID != previous
+	// On a first turn the handler may already have mapped the request body.
+	// Only a continuation needs to replace that snapshot with its inherited effort.
+	keepInbound := state == nil && previous == "" && IsRequestedReasoningEffortInspected(ctx)
 	identityChanged := false
 	if created {
-		ctx = context.WithValue(ctx, requestedReasoningEffortContextKey{}, "")
+		if !keepInbound {
+			ctx = context.WithValue(ctx, requestedReasoningEffortContextKey{}, "")
+		}
 		state = &openAIEffortRequestState{previousID: strings.Clone(previous), originalModel: strings.Clone(model)}
 		if previous != "" && s != nil {
 			if store, ok := s.getOpenAIWSStateStore().(OpenAIResponseEffortStore); ok {
@@ -184,9 +189,10 @@ func (s *OpenAIGatewayService) PrepareOpenAIReasoningEffortContext(ctx context.C
 		state.requested, state.effective, state.override = selected.value, selected.value, selected.override
 		state.selection, state.prepared = selected, true
 	}
-	if created && selected.value.valid() {
+	if created && !keepInbound && selected.value.valid() {
 		ctx = WithRequestedReasoningEffort(ctx, selected.value.Value)
-	} else if created && !selected.unknown {
+	}
+	if created && !keepInbound && !selected.value.valid() && !selected.unknown {
 		if requested := canonicalReasoningEffortFromModelSuffix(model); requested != "" {
 			ctx = WithRequestedReasoningEffort(ctx, requested)
 		}

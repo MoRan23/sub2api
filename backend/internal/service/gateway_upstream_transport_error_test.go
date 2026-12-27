@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
 )
 
 type transportTempUnschedRepoStub struct {
@@ -129,24 +130,30 @@ func TestHandleUpstreamTransportError_AttributesEventTimeProxy(t *testing.T) {
 	}
 }
 
-func TestHandleUpstreamTransportError_ConnectionRefusedDoesNotCoolAccount(t *testing.T) {
-	repo := &transportTempUnschedRepoStub{}
-	s := &GatewayService{accountRepo: repo}
-	c := newTransportErrorTestGin(t)
-	account := &Account{ID: 149, Name: "acc", Platform: PlatformAnthropic}
+func TestHandleUpstreamTransportError_PersistentDoesNotCoolAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		accountType string
+		message     string
+	}{
+		{"anthropic_refused", AccountTypeAPIKey, "SOCKS5 connect: dial tcp proxy:1080: connect: connection refused"},
+		{"bedrock_dns", AccountTypeBedrock, "lookup proxy: no such host"},
+		{"proxy_auth", AccountTypeAPIKey, "proxy authentication required"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &transportTempUnschedRepoStub{}
+			s := &GatewayService{accountRepo: repo}
+			c := newTransportErrorTestGin(t)
+			account := &Account{ID: 149, Name: "acc", Platform: PlatformAnthropic, Type: tc.accountType}
 
-	err := s.handleUpstreamTransportError(context.Background(), c, account,
-		errors.New(`dial tcp 1.2.3.4:443: connect: connection refused`), OpsUpstreamErrorEvent{})
+			err := s.handleUpstreamTransportError(context.Background(), c, account, errors.New(tc.message), OpsUpstreamErrorEvent{})
 
-	var failoverErr *UpstreamFailoverError
-	if !errors.As(err, &failoverErr) {
-		t.Fatalf("expected *UpstreamFailoverError, got %T: %v", err, err)
-	}
-	if repo.calls != 0 {
-		t.Fatalf("SetTempUnschedulable called %d times for a network error, want 0", repo.calls)
-	}
-	if !failoverErr.TransportFailure || failoverErr.ShouldReportAccountScheduleFailure() {
-		t.Fatal("network source must exclude scheduler penalties")
+			var failoverErr *UpstreamFailoverError
+			require.ErrorAs(t, err, &failoverErr)
+			require.Zero(t, repo.calls)
+			require.True(t, failoverErr.TransportFailure)
+			require.False(t, failoverErr.ShouldReportAccountScheduleFailure())
+		})
 	}
 }
 

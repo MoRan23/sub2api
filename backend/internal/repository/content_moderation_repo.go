@@ -211,6 +211,8 @@ WHERE user_id = $1
   AND flagged = TRUE
   AND action <> 'hash_block'
   AND action <> 'whitelist_allow'
+  AND action <> 'image_safety'
+  AND action <> 'openai_safety'
   AND mode <> 'cyber_log_only'
   AND mode <> 'risk_control_log_only'
   AND ($3::bool IS FALSE OR action NOT IN ('cyber_policy', 'claude_safeguard'))

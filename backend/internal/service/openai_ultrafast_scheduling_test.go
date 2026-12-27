@@ -170,7 +170,7 @@ func TestUltrafastSchedulingPreference(t *testing.T) {
 					require.Len(t, excluded, excludedCount, "preference must not mutate caller exclusions")
 					require.Contains(t, excluded, int64(999))
 					if scenario.sticky == ultrafastSchedulingUltraID && scenario.unavailable == "full" {
-						require.True(t, selection.PreserveStickyBinding)
+						require.True(t, selection.PreserveStickyBinding())
 						boundID, bindErr := svc.getStickySessionAccountID(ctx, &groupID, "uf-session")
 						require.NoError(t, bindErr)
 						require.Equal(t, ultrafastSchedulingUltraID, boundID, "temporary spillover must preserve the UF binding")

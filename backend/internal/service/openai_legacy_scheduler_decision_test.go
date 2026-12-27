@@ -108,7 +108,7 @@ func TestLegacySchedulerDecision_PreviousResponsePreservesDurableSessionBinding(
 		releaseLegacySchedulerDecisionSelection(selection)
 		require.Equal(t, int64(38102), selection.Account.ID)
 		require.Equal(t, openAIAccountScheduleLayerPreviousResponse, decision.Layer)
-		require.True(t, selection.PreserveStickyBinding)
+		require.True(t, selection.PreserveStickyBinding())
 		bound, err := svc.getStickySessionAccountID(ctx, &groupID, "durable-session")
 		require.NoError(t, err)
 		require.Equal(t, int64(38101), bound, "a temporary response owner must not rewrite durable session affinity")

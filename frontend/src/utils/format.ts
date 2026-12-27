@@ -269,7 +269,7 @@ function normalizeReasoningEffortKey(effort: string | null | undefined): string 
   const raw = (effort ?? '').toString().trim()
   const normalized = raw.toLowerCase()
   if (['x-high', 'x_high', 'x high', 'extrahigh', 'extra-high', 'extra_high', 'extra high'].includes(normalized)) return 'xhigh'
-  return ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(normalized) ? normalized : raw
+  return ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent'].includes(normalized) ? normalized : raw
 }
 
 export function formatReasoningEffort(effort: string | null | undefined): string {
@@ -289,6 +289,8 @@ export function formatReasoningEffort(effort: string | null | undefined): string
       return 'XHigh'
     case 'max':
       return 'Max'
+    case 'persistent':
+      return 'Persistent'
     case 'none':
       return 'None'
     case 'minimal':

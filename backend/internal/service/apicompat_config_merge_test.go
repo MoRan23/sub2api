@@ -57,7 +57,7 @@ func TestConfiguredWebSocketCompatibilityPreservesFinalModel(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "pro", gjson.GetBytes(got, "reasoning.mode").String())
 	require.Equal(t, original, string(body))
-	legacy, err := convertLegacyResponsesMessages(cfg, []byte(`{"model":"gpt-5.4","messages":[{"role":"user","content":"hello"}],"max_tokens":16}`))
+	legacy, err := convertLegacyResponsesMessages(cfg, []byte(`{"model":"gpt-5.4","messages":[{"role":"user","content":"hello"}],"max_tokens":16}`), "gpt-5.4")
 	require.NoError(t, err)
 	require.Equal(t, 64, *legacy.maxOutputTokens)
 }

@@ -18,6 +18,18 @@ func requireOpenAICodexProbeHeaders(t *testing.T, h http.Header) {
 	require.Empty(t, h.Get("X-Codex-Window-ID"))
 }
 
+// requireNoOpenAICodexProbeHeaders asserts a plain API Key request carries no
+// synthetic Codex identity (#9506): official API Keys backed by ChatGPT
+// subscription API-credit promos are rejected as Codex usage otherwise.
+func requireNoOpenAICodexProbeHeaders(t *testing.T, h http.Header) {
+	t.Helper()
+	require.Empty(t, h.Get("X-Codex-Window-ID"))
+	require.Empty(t, h.Get("Originator"))
+	require.Empty(t, h.Get("Version"))
+	require.Empty(t, h.Get("OpenAI-Beta"))
+	require.NotEqual(t, codexCLIUserAgent, h.Get("User-Agent"))
+}
+
 // 强制统一出口：无论客户端自报什么身份，OAuth 出站的 User-Agent / originator / version
 // 一律是网关规范 TUI 身份。
 func TestEnsureCodexIdentityHeaders(t *testing.T) {

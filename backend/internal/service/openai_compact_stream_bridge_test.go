@@ -305,7 +305,7 @@ func TestOpenAIResponseWriteReplacesAggregatedSSEContentType(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c, rec := newCompactBridgeTestContext(t, tc.clientStream)
 			c.Header("Content-Type", "text/event-stream")
-			require.True(t, writeOpenAIResponseWithOptionalDeliveryTracking(c, http.StatusOK, "application/json", finalResponse, tc.trackDelivery))
+			require.True(t, writeOpenAIResponseWithOptionalDeliveryTracking(c, http.StatusOK, "application/json", finalResponse, tc.trackDelivery, false))
 			if tc.clientStream {
 				require.Equal(t, "text/event-stream", rec.Result().Header.Get("Content-Type"))
 				require.Contains(t, rec.Body.String(), "event: response.completed")
@@ -324,7 +324,7 @@ func TestCompactResponseDeliveryRequiresCompleteWriterSuccess(t *testing.T) {
 		c, _ := newCompactBridgeTestContext(t, true)
 		c.Writer = &failingGinWriter{ResponseWriter: c.Writer, failAfter: 0}
 
-		handled, delivered := writeOpenAICompactSSEBridgeWithDelivery(c, http.StatusOK, finalResponse)
+		handled, delivered := writeOpenAICompactSSEBridgeWithDelivery(c, http.StatusOK, finalResponse, false)
 		require.True(t, handled)
 		require.False(t, delivered)
 		require.True(t, c.Writer.Written(), "a committed response header is not proof of body delivery")

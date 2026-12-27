@@ -300,7 +300,7 @@ func ContextWithSelectionProfitGate(ctx context.Context, sel *AccountSelectionRe
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if sel.PreserveStickyBinding {
+	if sel.PreserveStickyBinding() {
 		ctx = context.WithValue(ctx, openAIPreserveStickyBindingCtxKey{}, true)
 	} else if inherited, _ := ctx.Value(openAIPreserveStickyBindingCtxKey{}).(bool); inherited {
 		// A Responses WS connection carries the admission context into retries.

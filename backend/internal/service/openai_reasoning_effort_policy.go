@@ -11,6 +11,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 const (
@@ -25,6 +26,9 @@ const (
 	// ReasoningEffortMappingDeny is a mapping target that rejects the request
 	// when the matching source reasoning effort is present.
 	ReasoningEffortMappingDeny = "deny"
+	// ReasoningEffortPersistent is the canonical usage-log label for GPT-6.3
+	// Persistent reasoning mode (Codex CLI "disabled" or Responses experimental.persistent).
+	ReasoningEffortPersistent = "persistent"
 )
 
 var openAIReasoningEffortValues = []string{"minimal", "low", "medium", "high", "xhigh", "max"}
@@ -50,11 +54,15 @@ func isReasoningEffortMappingDeny(raw string) bool {
 
 type openAIReasoningEffortPolicyContextKey struct{}
 type requestedReasoningEffortContextKey struct{}
+type rawRequestedReasoningEffortContextKey struct{}
+type pendingPersistentReasoningEffortContextKey struct{}
+type requestedReasoningEffortInspectedContextKey struct{}
 
 type openAIReasoningEffortPolicy struct {
 	maxEffort string
 	overLimit string
 	mappings  []ReasoningEffortMapping
+	model     string
 }
 
 // ReasoningEffortOverLimitError is returned when a group policy is set to deny
@@ -420,6 +428,37 @@ func NormalizeReasoningEffortMappings(platform string, raw []ReasoningEffortMapp
 	return normalized, nil
 }
 
+func canonicalComparableReasoningEffort(raw string) string {
+	if norm := normalizeReasoningEffortMappingSource(raw); norm != "" {
+		return norm
+	}
+	if strings.EqualFold(strings.TrimSpace(raw), ReasoningEffortPersistent) {
+		return ReasoningEffortPersistent
+	}
+	return strings.TrimSpace(raw)
+}
+
+// ReasoningEffortValuesEqual reports whether two recorded reasoning effort
+// values represent the same canonical level without collapsing distinct
+// non-ceiling values (such as "none" and "persistent") together.
+func ReasoningEffortValuesEqual(left, right string) bool {
+	a := canonicalComparableReasoningEffort(left)
+	b := canonicalComparableReasoningEffort(right)
+	if a == "" && b == "" {
+		return true
+	}
+	return a != "" && a == b
+}
+
+func hasGPT63ModelCandidate(bodyModel string, modelCandidates ...string) bool {
+	for _, candidate := range modelCandidates {
+		if openai.GPT63ModelID(candidate) != "" {
+			return true
+		}
+	}
+	return openai.GPT63ModelID(bodyModel) != ""
+}
+
 // WithRequestedReasoningEffort stores the client-requested effort captured from
 // the inbound body before group policy or model-family remapping.
 func WithRequestedReasoningEffort(ctx context.Context, effort string) context.Context {
@@ -431,6 +470,60 @@ func WithRequestedReasoningEffort(ctx context.Context, effort string) context.Co
 		return ctx
 	}
 	return context.WithValue(ctx, requestedReasoningEffortContextKey{}, effort)
+}
+
+func WithRawRequestedReasoningEffort(ctx context.Context, body []byte) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, captured := ctx.Value(rawRequestedReasoningEffortContextKey{}).(string); captured {
+		return ctx
+	}
+	for _, path := range []string{"reasoning.effort", "reasoning_effort", "output_config.effort"} {
+		field := gjson.GetBytes(body, path)
+		if field.Type == gjson.String && strings.TrimSpace(field.String()) != "" {
+			return context.WithValue(ctx, rawRequestedReasoningEffortContextKey{}, field.String())
+		}
+	}
+	return ctx
+}
+
+func diagnosticRequestedReasoningEffortFromContext(ctx context.Context) *string {
+	if ctx != nil {
+		if raw, captured := ctx.Value(rawRequestedReasoningEffortContextKey{}).(string); captured {
+			return &raw
+		}
+	}
+	return RequestedReasoningEffortFromContext(ctx)
+}
+
+// WithPendingPersistentReasoningEffort marks a request whose inbound body
+// carried a raw persistent reasoning marker ("disabled" or
+// reasoning.experimental.persistent) under an unresolved model alias.
+func WithPendingPersistentReasoningEffort(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, pendingPersistentReasoningEffortContextKey{}, true)
+}
+
+// MarkRequestedReasoningEffortInspected records that inbound requested effort
+// extraction has already run on ctx so nested handler helpers do not rescan body.
+func MarkRequestedReasoningEffortInspected(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, requestedReasoningEffortInspectedContextKey{}, true)
+}
+
+// IsRequestedReasoningEffortInspected reports whether inbound requested effort
+// extraction has already run on ctx.
+func IsRequestedReasoningEffortInspected(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	inspected, _ := ctx.Value(requestedReasoningEffortInspectedContextKey{}).(bool)
+	return inspected
 }
 
 // RequestedReasoningEffortFromContext returns the inbound requested effort bound
@@ -450,10 +543,33 @@ func RequestedReasoningEffortFromContext(ctx context.Context) *string {
 	return &value
 }
 
+// RequestedReasoningEffortFromContextForModels returns the inbound requested
+// effort bound to ctx, resolving a pending persistent marker to "persistent"
+// only when the first non-empty resolved model candidate (the actual effective
+// upstream model) is a GPT-6.3 model.
+func RequestedReasoningEffortFromContextForModels(ctx context.Context, modelCandidates ...string) *string {
+	if ctx != nil {
+		if pending, _ := ctx.Value(pendingPersistentReasoningEffortContextKey{}).(bool); pending {
+			if openai.GPT63ModelID(firstNonEmpty(modelCandidates...)) != "" {
+				value := ReasoningEffortPersistent
+				return &value
+			}
+		}
+	}
+	return RequestedReasoningEffortFromContext(ctx)
+}
+
 // WithOpenAIReasoningEffortPolicy binds a group policy to a request after its
-// concrete target platform has been resolved to OpenAI. The policy is copied so
+// concrete OpenAI-compatible target platform has been resolved. The policy is copied so
 // retries and asynchronous forwarding cannot observe later slice mutations.
 func WithOpenAIReasoningEffortPolicy(ctx context.Context, maxEffort string, mappings []ReasoningEffortMapping, overLimit string) context.Context {
+	model, _ := RequestedPublicModelFromContext(ctx)
+	return WithOpenAIReasoningEffortPolicyForModel(ctx, maxEffort, mappings, overLimit, model)
+}
+
+// WithOpenAIReasoningEffortPolicyForModel binds the original client model for
+// mapping selection even when routing or channel mapping rewrites the body.
+func WithOpenAIReasoningEffortPolicyForModel(ctx context.Context, maxEffort string, mappings []ReasoningEffortMapping, overLimit, model string) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -461,6 +577,7 @@ func WithOpenAIReasoningEffortPolicy(ctx context.Context, maxEffort string, mapp
 		maxEffort: maxEffort,
 		overLimit: overLimit,
 		mappings:  append([]ReasoningEffortMapping(nil), mappings...),
+		model:     strings.TrimSpace(model),
 	}
 	return context.WithValue(ctx, openAIReasoningEffortPolicyContextKey{}, policy)
 }
@@ -494,7 +611,116 @@ func ApplyOpenAIReasoningEffortPolicyFromContext(ctx context.Context, body []byt
 	if !ok {
 		return body, false, nil
 	}
-	return applyEffectiveOpenAIEffortPolicy(body, currentOpenAIEffortState(ctx), policy, "")
+	return applyBoundEffortPolicy(ctx, body, currentOpenAIEffortState(ctx), policy, "")
+}
+
+func applyBoundEffortPolicy(ctx context.Context, body []byte, state *openAIEffortRequestState, policy openAIReasoningEffortPolicy, model string) ([]byte, bool, error) {
+	out, changed, err := applyEffectiveOpenAIEffortPolicy(body, state, policy, model)
+	if err != nil {
+		if requested := diagnosticRequestedReasoningEffortFromContext(ctx); requested != nil {
+			switch denial := err.(type) {
+			case *ReasoningEffortOverLimitError:
+				denial.Requested = *requested
+			case *ReasoningEffortMappingDeniedError:
+				denial.Requested = *requested
+			}
+		}
+	}
+	return out, changed, err
+}
+
+func applyFinalOpenAIReasoningEffortCeiling(ctx context.Context, account *Account, body []byte, upstreamModel string) ([]byte, bool, error) {
+	if ctx == nil || account == nil || !IsCNProvider(account.Platform) {
+		return body, false, nil
+	}
+	policy, bound := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy)
+	maxRank, hasMax := reasoningEffortRank(policy.maxEffort)
+	if !bound || !hasMax {
+		return body, false, nil
+	}
+	glmModel := strings.HasPrefix(strings.ToLower(strings.TrimSpace(upstreamModel)), "glm-")
+	requested := diagnosticRequestedReasoningEffortFromContext(ctx)
+	if !glmModel {
+		return applyBoundEffortPolicy(ctx, body, nil, openAIReasoningEffortPolicy{maxEffort: policy.maxEffort, overLimit: policy.overLimit}, upstreamModel)
+	}
+	tiers := []string{"high", "max"}
+	if isGLMThreeTierForcedThinkingModel(upstreamModel) {
+		tiers = []string{"low", "high", "max"}
+	}
+	result, changed := body, false
+	for _, path := range []string{"reasoning.effort", "reasoning_effort", "output_config.effort"} {
+		field := gjson.GetBytes(body, path)
+		effort := strings.ToLower(strings.TrimSpace(field.String()))
+		if field.Type != gjson.String || effort == "" || effort == "none" || effort == "minimal" {
+			continue
+		}
+		rank, recognized := reasoningEffortRank(effort)
+		original := field.String()
+		if requested != nil {
+			original = *requested
+		}
+		policyErr := &ReasoningEffortOverLimitError{Requested: original, Max: NormalizeMaxReasoningEffort(policy.maxEffort)}
+		if rank > maxRank {
+			if NormalizeMaxReasoningEffortOverLimit(policy.overLimit) == ReasoningEffortOverLimitDeny {
+				return body, false, policyErr
+			}
+			rank = maxRank
+		}
+		target := ""
+		for _, tier := range tiers {
+			if tierRank, _ := reasoningEffortRank(tier); recognized && tierRank <= rank {
+				target = tier
+			}
+		}
+		if target == "" {
+			ceiling := NormalizeMaxReasoningEffort(policy.maxEffort)
+			return body, false, fmt.Errorf("%s has no supported native reasoning tier at or below %q: %w", upstreamModel, ceiling, policyErr)
+		}
+		if target != field.String() {
+			updated, err := sjson.SetBytes(result, path, target)
+			if err != nil {
+				return body, false, err
+			}
+			result, changed = updated, true
+		}
+	}
+	return result, changed, nil
+}
+
+// applyMessagesConvertedReasoningEffortPolicy validates the final outbound effort.
+// CN mappings already ran on the original Messages model/effort before conversion;
+// only recheck the ceiling here, since conversion/provider normalization may raise
+// the effort. Reapplying mappings would chain rules or match the mapped model.
+// OpenAI keeps its existing post-conversion mapping semantics.
+func applyMessagesConvertedReasoningEffortPolicy(ctx context.Context, account *Account, body []byte, upstreamModel string) ([]byte, bool, error) {
+	if account.Platform != PlatformOpenAI && !IsCNProvider(account.Platform) {
+		return body, false, nil
+	}
+	updated, changed := body, false
+	if account.Platform == PlatformOpenAI {
+		var err error
+		updated, changed, err = ApplyOpenAIReasoningEffortPolicyFromContext(ctx, body)
+		if err != nil {
+			return body, false, err
+		}
+	}
+	if ctx != nil && IsCNProvider(account.Platform) {
+		policy, bound := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy)
+		if bound && (policy.maxEffort != "" || len(policy.mappings) > 0) {
+			glmModel := strings.HasPrefix(strings.ToLower(strings.TrimSpace(upstreamModel)), "glm-")
+			if glmModel {
+				if normalized, normalizedChanged := NormalizeGLMOpenAIReasoningEffort(updated, upstreamModel); normalizedChanged {
+					updated, changed = normalized, true
+				}
+			}
+			capped, cappedChanged, capErr := applyFinalOpenAIReasoningEffortCeiling(ctx, account, updated, upstreamModel)
+			if capErr != nil {
+				return body, false, capErr
+			}
+			updated, changed = capped, changed || cappedChanged
+		}
+	}
+	return updated, changed, nil
 }
 
 func mapReasoningEffort(raw string, mappings []ReasoningEffortMapping, requestModel string) (string, bool) {

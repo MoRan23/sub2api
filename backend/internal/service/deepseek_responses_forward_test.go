@@ -598,6 +598,10 @@ func TestDeepSeekNativeResponsesForwardDoesNotActivateForOtherDestinations(t *te
 			}
 			c, _ := deepSeekForwardContext(body, path, transport)
 			account := deepSeekForwardAccount(tc.platform, tc.protocol, tc.passthrough, tc.mapping)
+			if tc.stripContent && !tc.oauth {
+				account.Credentials["base_url"] = "https://api.openai.com/v1"
+				delete(account.Credentials, "api_base_urls")
+			}
 			cache := &deepSeekForwardReplayCache{}
 			upstream := &httpUpstreamRecorder{resp: deepSeekForwardResponse(false)}
 			svc := openAIClientToolsTestService(upstream)

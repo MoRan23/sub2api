@@ -48,6 +48,10 @@ func CheckOpenAIOAuthChatConversion(body []byte) (*ChatConversionCheck, error) {
 	if !ok {
 		return nil, chatCheckError("request", "invalid_json_object")
 	}
+	// The typed decoder can hide audio behind duplicate message or part fields.
+	if hasAudio, _ := chatRequestAudioStatus(body); hasAudio {
+		return nil, newInputAudioValidationError("%w", ErrUnsupportedInputAudio)
+	}
 	c := &chatConversionChecker{
 		check: &ChatConversionCheck{Status: "checked"}, tools: map[string]int{},
 		types: map[string]bool{}, calls: map[string]bool{}, done: map[string]bool{},

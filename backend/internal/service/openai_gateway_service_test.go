@@ -1320,7 +1320,7 @@ func TestOpenAISelectAccountWithLoadAwareness_StickyCapacitySpilloverKeepsBindin
 	require.NotNil(t, selection.Account)
 	require.Equal(t, int64(2), selection.Account.ID, "capacity spillover should use the other account for this request")
 	require.True(t, selection.Acquired)
-	require.True(t, selection.PreserveStickyBinding)
+	require.True(t, selection.PreserveStickyBinding())
 	require.Equal(t, int64(1), cache.sessionBindings["openai:"+sessionHash], "capacity spillover must not migrate the durable sticky binding")
 	admissionCtx := ContextWithSelectionProfitGate(context.Background(), selection)
 	require.NoError(t, svc.BindStickySessionAfterProfitAdmission(admissionCtx, &groupID, sessionHash, selection.Account.ID))

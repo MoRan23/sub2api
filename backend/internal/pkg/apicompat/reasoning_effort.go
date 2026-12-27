@@ -79,6 +79,7 @@ func (r *ChatCompletionsRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*r = ChatCompletionsRequest(next)
+	_, r.ambiguousInputAudio = chatRequestAudioStatus(data)
 	r.SetReasoningEffort(effort, numeric)
 	return nil
 }

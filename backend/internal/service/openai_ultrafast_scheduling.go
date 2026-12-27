@@ -127,7 +127,7 @@ func (s *OpenAIGatewayService) selectOpenAIUltrafastPreferred(
 	}
 	if fallback != nil && fallback.Acquired {
 		if preferred != nil {
-			fallback.PreserveStickyBinding = true
+			fallback.preserveStickyBinding = true
 		}
 		return fallback, fallbackDecision, nil
 	}

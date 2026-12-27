@@ -903,11 +903,8 @@ func adminUpstreamReasoningEffort(l *service.UsageLog) *string {
 		return nil
 	}
 	requested := userFacingReasoningEffort(l)
-	if requested != nil {
-		normalized := service.NormalizeMaxReasoningEffort(*requested)
-		if *requested == forwarded || (normalized != "" && normalized == service.NormalizeMaxReasoningEffort(forwarded)) {
-			return nil
-		}
+	if requested != nil && service.ReasoningEffortValuesEqual(*requested, forwarded) {
+		return nil
 	}
 	return &forwarded
 }

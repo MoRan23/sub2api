@@ -28,17 +28,21 @@ func TestClassifyOpenAIOAuth429ExplicitQuotaWithoutReset(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
+		want openAIOAuth429Disposition
 	}{
 		{
 			name: "root usage limit type",
+			want: openAIOAuth429UsageLimit,
 			body: `{"error":{"type":"usage_limit_reached","message":"quota exhausted"}}`,
 		},
 		{
 			name: "nested usage limit code",
+			want: openAIOAuth429UsageLimit,
 			body: `{"type":"response.failed","response":{"error":{"code":"usage_limit_reached","message":"quota exhausted"}}}`,
 		},
 		{
 			name: "root insufficient quota code",
+			want: openAIOAuth429QuotaReset,
 			body: `{"error":{"code":"insufficient_quota","message":"quota exhausted"}}`,
 		},
 	}
@@ -47,7 +51,7 @@ func TestClassifyOpenAIOAuth429ExplicitQuotaWithoutReset(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			disposition, resetAt := classifyOpenAIOAuth429(nil, []byte(tt.body))
 
-			require.Equal(t, openAIOAuth429QuotaReset, disposition)
+			require.Equal(t, tt.want, disposition)
 			require.Nil(t, resetAt)
 		})
 	}

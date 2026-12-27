@@ -42,7 +42,7 @@ func ChatCompletionsToResponsesWithMinOutputTokensAndPathMapping(req *ChatComple
 	paths := make(map[string]string)
 	outputIndex := 0
 	for i, message := range req.Messages {
-		items, err := chatMessageToResponsesItems(message)
+		items, err := chatMessageToResponsesItems(message, false)
 		if err != nil {
 			return nil, nil, err
 		}

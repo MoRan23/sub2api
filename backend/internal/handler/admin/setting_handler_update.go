@@ -57,6 +57,7 @@ type UpdateSettingsRequest struct {
 	LoginAgreementMode                           string                       `json:"login_agreement_mode"`
 	LoginAgreementUpdatedAt                      string                       `json:"login_agreement_updated_at"`
 	LoginAgreementDocuments                      []dto.LoginAgreementDocument `json:"login_agreement_documents"`
+	FrontendURLAllowlist                         *[]string                    `json:"frontend_url_allowlist"`
 
 	// 邮件服务设置
 	SMTPHost     string `json:"smtp_host"`
@@ -1397,6 +1398,17 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			return
 		}
 	}
+	frontendURLAllowlist := append([]string(nil), previousSettings.FrontendURLAllowlist...)
+	if req.FrontendURLAllowlist != nil {
+		normalizedAllowlist, err := config.NormalizeFrontendURLAllowlist(*req.FrontendURLAllowlist)
+		if err != nil {
+			response.BadRequest(c, "Frontend URL allowlist invalid: "+err.Error())
+			return
+		}
+		frontendURLAllowlist = normalizedAllowlist
+	} else {
+		omitted[service.SettingKeyFrontendURLAllowlist] = struct{}{}
+	}
 
 	// 自定义菜单项验证
 	const (
@@ -1712,6 +1724,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AliyunCaptchaSceneID:                         req.AliyunCaptchaSceneID,
 		AliyunCaptchaPrefix:                          req.AliyunCaptchaPrefix,
 		AliyunCaptchaRegion:                          req.AliyunCaptchaRegion,
+		FrontendURLAllowlist:                         frontendURLAllowlist,
 		APIKeyACLTrustForwardedIP: func() bool {
 			if req.APIKeyACLTrustForwardedIP != nil {
 				return *req.APIKeyACLTrustForwardedIP
@@ -2360,6 +2373,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PromoCodeEnabled:                                       updatedSettings.PromoCodeEnabled,
 		PasswordResetEnabled:                                   updatedSettings.PasswordResetEnabled,
 		FrontendURL:                                            updatedSettings.FrontendURL,
+		FrontendURLAllowlist:                                   updatedSettings.FrontendURLAllowlist,
 		InvitationCodeEnabled:                                  updatedSettings.InvitationCodeEnabled,
 		TotpEnabled:                                            updatedSettings.TotpEnabled,
 		TotpEncryptionKeyConfigured:                            h.settingService.IsTotpEncryptionKeyConfigured(),
