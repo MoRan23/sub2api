@@ -1387,6 +1387,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 		}
 	}
 	if !isOAuth {
+		applyOpenCodeSessionHeader(c, credentialAccount, apiURL, req.Header, payloadBytes)
 		req.Body = io.NopCloser(bytes.NewReader(payloadBytes))
 		req.ContentLength = int64(len(payloadBytes))
 	}

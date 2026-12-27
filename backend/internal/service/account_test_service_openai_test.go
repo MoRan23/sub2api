@@ -691,6 +691,33 @@ func TestAccountTestService_CustomOpenAIAPIKeyResponsesUsesCodexProbeHeaders(t *
 	req := upstream.requests[0]
 	require.Equal(t, "https://compat-upstream.example/v1/responses", req.URL.String())
 	requireOpenAICodexProbeHeaders(t, req.Header)
+	require.Empty(t, req.Header.Get(openCodeSessionHeader))
+}
+
+func TestAccountTestService_OpenAIResponsesOpenCodeGoSession(t *testing.T) {
+	for _, baseURL := range []string{DefaultOpenCodeGoBaseURL, "https://opencode.ai/inference/go/openai/v1"} {
+		t.Run(baseURL, func(t *testing.T) {
+			account := newResponsesProbeAccount(95)
+			account.Credentials["base_url"] = baseURL
+			upstream := &queuedHTTPUpstream{}
+			svc := &AccountTestService{httpUpstream: upstream, cfg: &config.Config{}}
+			var previous string
+			for i := range 2 {
+				ctx, recorder := newTestContext()
+				upstream.responses = append(upstream.responses, newJSONResponse(http.StatusOK, successfulResponsesProbeSSE))
+				require.NoError(t, svc.testOpenAIAccountConnection(ctx, &account, "deepseek-v4.1-flash", "", ""))
+				require.Contains(t, recorder.Body.String(), `"success":true`)
+				require.Len(t, upstream.requests, i+1)
+				req := upstream.requests[i]
+				require.Equal(t, baseURL+"/responses", req.URL.String())
+				session := req.Header.Get(openCodeSessionHeader)
+				require.NotEmpty(t, session)
+				require.NotEqual(t, previous, session)
+				requireSingleOpenCodeSessionHeader(t, req.Header, session)
+				previous = session
+			}
+		})
+	}
 }
 
 func TestAccountTestService_OpenAIAPIKeyResponsesUnsupportedUsesChatCompletionsPath(t *testing.T) {

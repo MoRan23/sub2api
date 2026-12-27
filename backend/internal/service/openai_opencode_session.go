@@ -165,7 +165,7 @@ func shouldGenerateOpenCodeSession(account *Account, targetURL string) bool {
 	}
 	return strings.EqualFold(parsed.Scheme, "https") &&
 		strings.EqualFold(parsed.Hostname(), "opencode.ai") &&
-		strings.Contains(parsed.Path, "/zen/go")
+		(strings.HasPrefix(parsed.Path, "/zen/go/") || strings.HasPrefix(parsed.Path, "/inference/go/"))
 }
 
 func isOfficialOpenCodeHost(targetURL string) bool {

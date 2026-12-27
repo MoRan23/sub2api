@@ -48,8 +48,25 @@ func TestProbeOpenAIAPIKeyResponsesSupportUsesCodexProbeHeaders(t *testing.T) {
 	require.NotNil(t, upstream.lastReq)
 	require.Equal(t, "https://compat-upstream.example/v1/responses", upstream.lastReq.URL.String())
 	requireOpenAICodexProbeHeaders(t, upstream.lastReq.Header)
+	require.Empty(t, upstream.lastReq.Header.Get(openCodeSessionHeader))
 	updates := <-updateCalls
 	require.Equal(t, true, updates[openai_compat.ExtraKeyResponsesSupported])
+}
+
+func TestProbeOpenAIAPIKeyResponsesSupportOpenCodeGoSession(t *testing.T) {
+	account := newResponsesProbeAccount(98)
+	account.Credentials["base_url"] = "https://opencode.ai/inference/go/openai/v1"
+	repo := &snapshotUpdateAccountRepo{stubOpenAIAccountRepo: stubOpenAIAccountRepo{accounts: []Account{account}}}
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(`{"output":[{"type":"function_call","name":"probe_ping"}]}`)),
+	}}
+	svc := &AccountTestService{accountRepo: repo, httpUpstream: upstream, cfg: &config.Config{}}
+
+	svc.ProbeOpenAIAPIKeyResponsesSupport(context.Background(), account.ID)
+
+	require.NotNil(t, upstream.lastReq)
+	require.NotEmpty(t, upstream.lastReq.Header.Get(openCodeSessionHeader))
 }
 
 func TestProbeOpenAIAPIKeyResponsesSupportUsesAccountEnvironmentFingerprint(t *testing.T) {
