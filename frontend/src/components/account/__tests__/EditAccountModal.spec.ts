@@ -1083,6 +1083,25 @@ describe('EditAccountModal', () => {
     wrapper.unmount()
   })
 
+  it.each(['openai', 'deepseek', 'multimodal'])('loads and disables DeepSeek history repair on %s API keys', async (platform) => {
+    const account = buildAccount()
+    account.platform = platform
+    account.extra = { deepseek_responses_history_repair: true, upstream_request_id_header: 'X-Request-ID' }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    const toggle = wrapper.get('[data-testid="deepseek-history-repair"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      deepseek_responses_history_repair: false,
+      upstream_request_id_header: 'X-Request-ID'
+    })
+    wrapper.unmount()
+  })
+
   it('loads the saved model filter and removes it when passthrough is disabled', async () => {
     const account = buildAccount()
     account.extra = { openai_passthrough: true, openai_passthrough_model_filter: true }

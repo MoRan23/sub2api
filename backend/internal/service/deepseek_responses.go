@@ -18,6 +18,12 @@ import (
 
 const deepSeekResponsesCacheTimeout = 2 * time.Second
 
+const DeepSeekResponsesHistoryRepairExtraKey = "deepseek_responses_history_repair"
+
+func (a *Account) DeepSeekResponsesHistoryRepairEnabled() bool {
+	return a != nil && a.Extra[DeepSeekResponsesHistoryRepairExtraKey] == true
+}
+
 type deepSeekResponsesReplayState struct {
 	cache                   DeepSeekResponsesReplayCache
 	scope                   string
@@ -26,10 +32,15 @@ type deepSeekResponsesReplayState struct {
 	identityConflicts       []string
 	suppressReasoningReplay bool
 	codexStream             bool
+	deliveryOnly            bool
 	lookupStatus            string
 	requestedRefs           int
 	matchedRefs             int
 	cachedReasoningRefs     int
+}
+
+func (state *deepSeekResponsesReplayState) repairsHistory() bool {
+	return state != nil && !state.deliveryOnly
 }
 
 func deepSeekResponsesHTTPEnabled(c *gin.Context, account *Account, model, upstreamProtocol string, compact bool) bool {
@@ -110,7 +121,7 @@ func (state *deepSeekResponsesReplayState) prepare(ctx context.Context, body []b
 }
 
 func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Context, status int, upstreamMessage string, request *http.Request, fallbackBody []byte) {
-	if state == nil || status != http.StatusBadRequest || !strings.Contains(upstreamMessage, "reasoning_text") {
+	if !state.repairsHistory() || status != http.StatusBadRequest || !strings.Contains(upstreamMessage, "reasoning_text") {
 		return
 	}
 	if !strings.Contains(upstreamMessage, "must be passed back") && !strings.Contains(upstreamMessage, "required") && !strings.Contains(upstreamMessage, "missing") {
@@ -175,6 +186,15 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 	if state == nil {
 		return
 	}
+	if state.deliveryOnly {
+		// Terminal-only answers and tool calls still need SSE delivery without history repair.
+		if body, ok := wrapDeepSeekResponsesBody(resp.Body, resp.Header.Get("Content-Type"), nil).(*deepSeekResponsesBody); ok && body.stream {
+			body.observer.deliveryOnly = true
+			body.observer.codexClient = state.codexStream
+			resp.Body = body
+		}
+		return
+	}
 	requestLogger := logger.FromContext(ctx).With(state.diagnosticFields()...)
 	storeStatus := "no_terminal"
 	var storedRefs []string
@@ -224,10 +244,10 @@ type deepSeekStreamDeliveryKey struct{}
 // callback; protocol repair and replay storage must still run while reading.
 func withDeepSeekStreamDelivery(ctx context.Context, resp *http.Response, stream bool) context.Context {
 	body, ok := resp.Body.(*deepSeekResponsesBody)
-	if !stream || !ok || body.onObservation == nil {
+	if !stream || !ok {
 		return ctx
 	}
-	body.waitForDelivery = true
+	body.waitForDelivery = body.onObservation != nil
 	body.observer.outputLifecycle = make(map[string]deepSeekResponsesLifecycle)
 	return context.WithValue(ctx, deepSeekStreamDeliveryKey{}, body)
 }

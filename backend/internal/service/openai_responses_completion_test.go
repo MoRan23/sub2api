@@ -32,11 +32,26 @@ func forwardDeepSeekCompletion(t *testing.T, pass bool, stream string) (*OpenAIF
 	svc := openAIClientToolsTestService(upstream)
 	svc.cache = &deepSeekForwardReplayCache{}
 	account := deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, pass, nil)
+	delete(account.Extra, DeepSeekResponsesHistoryRepairExtraKey)
 	c, rec := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
 	c.Request.Header.Set("User-Agent", "codex_cli_rs/0.180.0")
 	result, err := svc.Forward(context.Background(), c, account, body)
 	require.Len(t, upstream.requests, 1)
 	return result, err, c, rec.Body.String()
+}
+
+func TestDeepSeekResponsesReasoningOnlyWithoutHistoryRepair(t *testing.T) {
+	terminal := completionTestFrame("response.completed", `"response":{"id":"resp_first","status":"completed","output":[{"type":"reasoning","id":"rs_1","encrypted_content":"private_state"}],"usage":{"input_tokens":40,"output_tokens":9}}`)
+	for _, pass := range []bool{false, true} {
+		result, err, _, wire := forwardDeepSeekCompletion(t, pass, completionTestReasoning()+terminal)
+		require.ErrorIs(t, err, errOpenAIReasoningOnly)
+		require.False(t, result.SucceededForScheduling())
+		require.EqualValues(t, 9, result.Usage.OutputTokens)
+		require.Contains(t, wire, "先分析")
+		require.Contains(t, wire, "response.failed")
+		require.NotContains(t, wire, "response.completed")
+		require.NotContains(t, wire, "private_")
+	}
 }
 
 func TestDeepSeekResponsesEmptyTurnWithUsage(t *testing.T) {

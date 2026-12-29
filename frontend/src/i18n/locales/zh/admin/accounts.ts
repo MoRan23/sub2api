@@ -853,6 +853,8 @@ export default {
       apiKeyRequired: 'API Key *',
       apiKeyPlaceholder: 'sk-ant-api03-...',
       apiKeyHint: '您的 Claude Console API Key',
+      deepseekHistoryRepair: 'DeepSeek 推理历史修复',
+      deepseekHistoryRepairHint: '仅用于 DeepSeek 的 HTTP Responses 请求。按会话缓存工具调用关联的推理，后续请求缺失时自动补回。',
       upstreamRequestIdHeader: '上游ID',
       upstreamRequestIdHeaderPlaceholder: '留空不记录',
       upstreamRequestIdHeaderHelp: {

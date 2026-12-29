@@ -190,16 +190,21 @@ func TestDeepSeekMessagesResponsesExclusions(t *testing.T) {
 	for _, tc := range []struct {
 		name, model string
 		oauth       bool
+		repairOff   bool
 		transport   OpenAIClientTransport
 	}{
+		{name: "default off", model: "deepseek-flash", repairOff: true, transport: OpenAIClientTransportHTTP},
 		{name: "mapped away from deepseek", model: "gpt-5.4", transport: OpenAIClientTransportHTTP},
 		{name: "oauth", model: "deepseek-flash", oauth: true, transport: OpenAIClientTransportHTTP},
 		{name: "websocket", model: "deepseek-flash", transport: OpenAIClientTransportWS},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			account := deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, false, map[string]any{"public-alias": tc.model})
+			if tc.repairOff {
+				delete(account.Extra, DeepSeekResponsesHistoryRepairExtraKey)
+			}
 			cache := &deepSeekForwardReplayCache{}
-			upstream := &httpUpstreamRecorder{resp: deepSeekMessagesResponse(true)}
+			upstream := &httpUpstreamRecorder{resp: deepSeekMessagesResponse(!tc.repairOff)}
 			svc := openAIClientToolsTestService(upstream)
 			svc.cache = cache
 			disableOpenAIForwardFixtureNormalization(svc)

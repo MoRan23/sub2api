@@ -169,7 +169,8 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	promptCacheKey = strings.TrimSpace(promptCacheKey)
 	apiKeyID := getAPIKeyIDFromContext(c)
 	var deepSeekReplay *deepSeekResponsesReplayState
-	if deepSeekResponsesHTTPEnabled(c, account, upstreamModel, upstreamProtocol, isOpenAIResponsesCompactPath(c)) {
+	nativeDeepSeek := deepSeekResponsesHTTPEnabled(c, account, upstreamModel, upstreamProtocol, isOpenAIResponsesCompactPath(c))
+	if nativeDeepSeek && account.DeepSeekResponsesHistoryRepairEnabled() {
 		identity := resolveDeepSeekResponsesIdentity(c, originalMessagesBody, apiKeyID)
 		suppressReasoningReplay := anthropicReq.Thinking != nil && strings.EqualFold(anthropicReq.Thinking.Type, "disabled") ||
 			anthropicReq.OutputConfig != nil && strings.EqualFold(anthropicReq.OutputConfig.Effort, "none")
@@ -230,7 +231,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 
 	// 3. Convert Anthropic → Responses after compatibility-only replay guard.
 	anthropicReq.Model = upstreamModel
-	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq, deepSeekReplay != nil)
+	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq, nativeDeepSeek)
 	if err != nil {
 		return nil, fmt.Errorf("convert anthropic to responses: %w", err)
 	}
@@ -726,9 +727,9 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 	}
 
 	deepSeekReplay.wrap(ctx, resp)
-	if deepSeekReplay != nil && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "application/json") {
+	if nativeDeepSeek && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "application/json") {
 		// Some compatible servers return JSON despite stream=true. Reuse the
-		// terminal-event converter after the replay observer has read the raw body.
+		// terminal-event converter even when history repair is disabled.
 		responseBody, readErr := ReadUpstreamResponseBody(resp.Body, s.cfg, c, anthropicTooLargeError)
 		if readErr != nil {
 			return nil, fmt.Errorf("read DeepSeek Responses JSON: %w", readErr)

@@ -575,6 +575,7 @@ type deepSeekResponsesObserver struct {
 	reasoningLifecycle       map[string]deepSeekResponsesLifecycle
 	outputLifecycle          map[string]deepSeekResponsesLifecycle
 	codexClient              bool
+	deliveryOnly             bool
 	occupiedOutputIndexes    map[int]bool
 	terminalReasoningIndexes []int
 	stream                   bool
@@ -666,7 +667,7 @@ func (o *deepSeekResponsesObserver) itemKey(id string, index int) string {
 }
 
 func (o *deepSeekResponsesObserver) observeText(event gjson.Result, kind string) {
-	if o.disabled {
+	if o.disabled || o.deliveryOnly {
 		return
 	}
 	text := event.Get("delta").String()
@@ -724,6 +725,12 @@ func (o *deepSeekResponsesObserver) observeText(event gjson.Result, kind string)
 func (o *deepSeekResponsesObserver) item(raw []byte, index int) []byte {
 	item := gjson.ParseBytes(raw)
 	kind := item.Get("type").String()
+	if o.deliveryOnly {
+		if kind == "reasoning" && !o.disabled {
+			o.noteReasoningIndex(o.itemKey(item.Get("id").String(), index), index)
+		}
+		return raw
+	}
 	call := deepSeekResponsesCall(item)
 	if call.CallID != "" && kind != call.OutputType {
 		if o.seenCalls == nil {

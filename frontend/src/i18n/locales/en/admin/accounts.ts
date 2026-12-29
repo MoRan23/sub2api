@@ -723,6 +723,8 @@ export default {
       apiKeyRequired: 'API Key *',
       apiKeyPlaceholder: 'sk-ant-api03-...',
       apiKeyHint: 'Your Claude Console API Key',
+      deepseekHistoryRepair: 'DeepSeek reasoning history repair',
+      deepseekHistoryRepairHint: 'For DeepSeek over HTTP Responses only. Cache reasoning linked to tool calls per session and restore it when missing from later requests.',
       upstreamRequestIdHeader: 'Upstream ID',
       upstreamRequestIdHeaderPlaceholder: 'Leave empty to record nothing',
       upstreamRequestIdHeaderHelp: {

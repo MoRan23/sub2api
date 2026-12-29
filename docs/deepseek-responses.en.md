@@ -2,11 +2,13 @@
 
 [中文](deepseek-responses.md)
 
-Sub2API automatically repairs DeepSeek reasoning history when OpenAI API Key or DeepSeek API Key accounts forward native HTTP Responses requests. The actual upstream model must start with `deepseek-`, including `deepseek-flash-cyber`. Normal forwarding uses the mapped model; passthrough uses the wire model without mapping it again.
+Enable **DeepSeek reasoning history repair** when creating or editing an OpenAI, DeepSeek, or multimodal API key account. It is **off by default**, including for existing accounts without a setting. To enable it through the admin API, set the account's `extra.deepseek_responses_history_repair` to the boolean `true`.
 
-No additional switch is required, and client names or User-Agent values do not control eligibility. Codex, Claude Code and other Responses clients are supported. The account must still use a native Responses endpoint and protocol. Chat Completions and Anthropic bridges, WebSocket, OAuth and `/responses/compact` retain their existing behavior. The model catalog override is independent of this compatibility layer.
+When off, the gateway skips reasoning history cache reads and writes, restoration, and history reordering. Clients can still send their own history. SSE delivery of terminal-only answers and tool calls and detection of reasoning-only incomplete responses remain active.
 
-## Requests and responses
+When enabled, repair applies only to HTTP Responses upstream requests with a model name starting with `deepseek-`, including Messages converted to Responses. Normal forwarding uses the mapped model name and passthrough uses the wire name. Upstream Chat Completions, WebSocket, OAuth and `/responses/compact` are excluded.
+
+## Requests and responses when enabled
 
 - Preserve complete reasoning objects, including `signature`, `encrypted_content`, extension fields and original DeepSeek item IDs.
 - Normalize reasoning content of type `text` to `reasoning_text`, and missing or invalid `summary` to `[]`.

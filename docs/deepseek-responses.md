@@ -2,11 +2,13 @@
 
 [English](deepseek-responses.en.md)
 
-OpenAI API Key 和 DeepSeek API Key 账号通过原生 HTTP Responses 转发时，Sub2API 会自动修补 DeepSeek 的推理历史。启用条件是实际发送给上游的模型名称以 `deepseek-` 开头，包括 `deepseek-flash-cyber`。普通转发按模型映射后的名称判断；透传按实际发送的名称判断，不再次映射。
+在「账号管理」新建或编辑 OpenAI、DeepSeek 或多模态 API Key 账号时，可开启「DeepSeek 推理历史修复」。**默认关闭**，已有账号未设置时也关闭。通过管理 API 配置时，将账号的 `extra.deepseek_responses_history_repair` 设为布尔值 `true` 即可开启。
 
-这项兼容不需要新开关，也不按客户端名称或 User-Agent 筛选；Codex、Claude Code 和其他 Responses 客户端均适用。账号仍需配置原生 Responses 端点及相应协议；Chat Completions、Anthropic 转换、WebSocket、OAuth 和 `/responses/compact` 保持已有行为。模型目录覆盖开关与这项兼容独立。
+关闭后，网关不读写推理历史缓存，也不自动补回推理或重排历史。客户端主动提交的历史仍可转发。本轮 SSE 的正文和工具调用补发、纯推理未完成检测独立生效。
 
-## 请求与响应
+开启后，仅当实际发送给上游的是 HTTP Responses 且模型名以 `deepseek-` 开头时生效，包括 Messages 转 Responses。普通转发按映射后的模型名判断，透传按实际发送的名称判断。上游 Chat Completions、WebSocket、OAuth 和 `/responses/compact` 不适用。
+
+## 开启后的请求与响应
 
 - 保留完整 reasoning 对象，包括 `signature`、`encrypted_content` 和其他扩展字段；保留 DeepSeek 原始 item ID。
 - 将 reasoning 内容中的 `text` 类型规范为 `reasoning_text`，将缺失或无效的 `summary` 规范为 `[]`。

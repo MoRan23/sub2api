@@ -99,7 +99,7 @@ func deepSeekForwardAccount(platform, protocol string, passthrough bool, mapping
 			"api_protocol": protocol, "model_mapping": mapping,
 			"api_base_urls": map[string]any{APIProtocolResponses: "https://relay.example/v1"},
 		},
-		Extra: map[string]any{"openai_passthrough": passthrough, "openai_responses_supported": true},
+		Extra: map[string]any{"openai_passthrough": passthrough, "openai_responses_supported": true, DeepSeekResponsesHistoryRepairExtraKey: true},
 	}
 }
 
@@ -155,6 +155,53 @@ func deepSeekForwardClientResponse(t *testing.T, body string, stream bool) gjson
 	}
 	t.Fatalf("response.completed missing from stream: %s", body)
 	return gjson.Result{}
+}
+
+func TestDeepSeekResponsesHistoryRepairDisabled(t *testing.T) {
+	for _, tc := range []struct {
+		platform string
+		pass     bool
+	}{
+		{PlatformOpenAI, false},
+		{PlatformOpenAI, true},
+		{PlatformDeepseek, false},
+		{PlatformMultimodal, false},
+	} {
+		t.Run(fmt.Sprintf("%s/pass=%t", tc.platform, tc.pass), func(t *testing.T) {
+			account := deepSeekForwardAccount(tc.platform, APIProtocolResponses, tc.pass, nil)
+			cache := &deepSeekForwardReplayCache{}
+			upstream := &httpUpstreamRecorder{responses: []*http.Response{
+				deepSeekForwardResponse(false), deepSeekForwardResponse(true), deepSeekForwardResponse(false),
+			}}
+			svc := openAIClientToolsTestService(upstream)
+			svc.cache = cache
+			disableOpenAIForwardFixtureNormalization(svc)
+			body := []byte(`{"model":"deepseek-flash","stream":false,"input":[{"role":"user","content":"run"}]}`)
+			c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+			_, err := svc.Forward(context.Background(), c, account, body)
+			require.NoError(t, err)
+			_, seeded := cache.counts()
+			require.Equal(t, 1, seeded)
+
+			delete(account.Extra, DeepSeekResponsesHistoryRepairExtraKey)
+			for _, stream := range []bool{true, false} {
+				input := `[` + deepSeekForwardCallOne + `,{"role":"user","content":"keep position"},{"type":"function_call_output","call_id":"call_native_one","output":"result"}]`
+				if !stream {
+					input = `[{"type":"reasoning","id":"rs_client","content":[{"type":"text","text":"client input"}]},` + input[1:]
+				}
+				next := []byte(fmt.Sprintf(`{"model":"deepseek-flash","stream":%t,"store":false,"input":%s}`, stream, input))
+				ctx, rec := deepSeekForwardContext(next, "/v1/responses", OpenAIClientTransportHTTP)
+				_, err = svc.Forward(context.Background(), ctx, account, next)
+				require.NoError(t, err)
+				require.JSONEq(t, input, gjson.GetBytes(upstream.lastBody, "input").Raw)
+				require.Contains(t, rec.Body.String(), "call_native_one")
+				loads, stores := cache.counts()
+				require.Zero(t, loads)
+				require.Equal(t, seeded, stores)
+				account.Extra[DeepSeekResponsesHistoryRepairExtraKey] = false
+			}
+		})
+	}
 }
 
 func TestDeepSeekNativeResponsesForwardPreservesAndRecoversReasoning(t *testing.T) {

@@ -313,6 +313,14 @@ func TestBuildSchedulerMetadataAccount_KeepsCustomOpenAITierBilling(t *testing.T
 	require.False(t, got.IgnoresOpenAIDefaultServiceTierDowngrade())
 }
 
+func TestBuildSchedulerMetadataAccount_KeepsDeepSeekHistoryRepair(t *testing.T) {
+	account := service.Account{ID: 42, Platform: service.PlatformDeepseek, Type: service.AccountTypeAPIKey}
+	require.False(t, account.DeepSeekResponsesHistoryRepairEnabled())
+	require.NoError(t, json.Unmarshal([]byte(`{"deepseek_responses_history_repair":true}`), &account.Extra))
+	got := buildSchedulerMetadataAccount(account)
+	require.True(t, got.DeepSeekResponsesHistoryRepairEnabled())
+}
+
 func TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags(t *testing.T) {
 	account := service.Account{
 		ID:       42,

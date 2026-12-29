@@ -224,7 +224,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		body = adaptedBody
 		setOpenAIResponsesClientToolMapping(c, mapping)
 	}
-	if deepSeekReplay != nil {
+	if deepSeekReplay.repairsHistory() {
 		preparedBody, prepareErr := deepSeekReplay.prepare(ctx, body)
 		if prepareErr != nil {
 			return nil, fmt.Errorf("prepare DeepSeek Responses history: %w", prepareErr)

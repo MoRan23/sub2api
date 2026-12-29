@@ -1583,6 +1583,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"openai_passthrough",
 		"openai_passthrough_model_filter",
 		service.WebToolDelegationKey,
+		service.DeepSeekResponsesHistoryRepairExtraKey,
 		service.OpenAIAPIKeyModeExtraKey,
 		service.CodexEngineModelsSyncExtraKey,
 		service.OpenAIAPIKeyAutoAttributionEnabledExtraKey,

@@ -3414,6 +3414,12 @@
         <ProxySelector v-model="form.proxy_id" :proxies="proxies" />
       </div>
 
+      <DeepSeekHistoryRepairField
+        v-model="deepSeekHistoryRepair"
+        :platform="form.platform"
+        :type="form.type"
+      />
+
       <UpstreamRequestIdHeaderField
         v-model="upstreamRequestIdHeader"
         :platform="form.platform"
@@ -4614,6 +4620,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import DeepSeekHistoryRepairField from '@/components/account/DeepSeekHistoryRepairField.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
@@ -4741,11 +4748,13 @@ const oauthStepTitle = computed(() => {
 // Platform-specific hints for API Key type
 // 上游ID：直接上游声明请求标识的响应头名，留空不记录。
 const upstreamRequestIdHeader = ref('')
+const deepSeekHistoryRepair = ref(false)
 const withGatewayExtras = <T extends Record<string, unknown> | undefined>(extra: T): T | Record<string, unknown> => {
   const name = upstreamRequestIdHeader.value.trim()
-  if (!name && !webTools.value.enabled) return extra
+  if (!name && !webTools.value.enabled && !deepSeekHistoryRepair.value) return extra
   return {
     ...extra,
+    ...(deepSeekHistoryRepair.value ? { deepseek_responses_history_repair: true } : {}),
     ...(name ? { upstream_request_id_header: name } : {}),
     ...(webTools.value.enabled ? { web_tool_delegation: webToolSettingsPayload(webTools.value) } : {})
   }
@@ -5873,6 +5882,7 @@ watch(
 watch(
   [accountCategory, () => form.platform],
   ([category, platform]) => {
+    deepSeekHistoryRepair.value = false
     if (platform === 'openai') {
       codexRequestCompressionEnabled.value = category === 'oauth-based'
       codexVideoReadBridgeMode.value = category === 'apikey' ? 'disabled' : 'inherit'
@@ -6275,6 +6285,7 @@ const resetForm = () => {
   modelCatalogUrl.value = '/codex/models'
   apiKeyValue.value = ''
   upstreamRequestIdHeader.value = ''
+  deepSeekHistoryRepair.value = false
   upstreamBillingAutoProbeEnabled.value = true
   upstreamGroupSyncEnabled.value = false
   createSchedulingThresholdOverrideEnabled.value = false

@@ -217,10 +217,13 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			deepSeekModel = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 		}
 		if deepSeekResponsesHTTPEnabled(c, account, deepSeekModel, upstreamProtocol, compactPath) {
-			identity := resolveDeepSeekResponsesIdentity(c, originalReasoningBody, apiKeyID)
-			deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, identity.executionScope, explicitNone)
-			deepSeekReplay.identitySource = identity.source
-			deepSeekReplay.identityConflicts = identity.conflicts
+			deepSeekReplay = &deepSeekResponsesReplayState{deliveryOnly: true}
+			if account.DeepSeekResponsesHistoryRepairEnabled() {
+				identity := resolveDeepSeekResponsesIdentity(c, originalReasoningBody, apiKeyID)
+				deepSeekReplay = s.newDeepSeekResponsesReplayState(c, account, deepSeekModel, identity.executionScope, explicitNone)
+				deepSeekReplay.identitySource = identity.source
+				deepSeekReplay.identityConflicts = identity.conflicts
+			}
 		}
 	}
 	if shouldFlattenOpenAIResponsesNamespaces(account, wsDecision.Transport, passthroughEnabled, compactPath) {
@@ -331,7 +334,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		requestView = newOpenAIRequestView(body)
 		setOpenAIResponsesClientToolMapping(c, mapping)
 	}
-	if deepSeekReplay != nil && !passthroughEnabled {
+	if deepSeekReplay.repairsHistory() && !passthroughEnabled {
 		preparedBody, prepareErr := deepSeekReplay.prepare(ctx, body)
 		if prepareErr != nil {
 			return nil, fmt.Errorf("prepare DeepSeek Responses history: %w", prepareErr)
