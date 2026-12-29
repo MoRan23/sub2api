@@ -23,6 +23,233 @@ import (
 
 const partialResponseRequest = `{"model":"gpt-5.6-sol","instructions":"Answer","stream":true,"input":[{"role":"user","content":"continue"}]}`
 
+func forwardDeepSeekCompletion(t *testing.T, pass bool, stream string) (*OpenAIForwardResult, error, *gin.Context, string) {
+	t.Helper()
+	body := []byte(`{"model":"deepseek-v4.1-flash","store":false,"stream":true,"input":[{"role":"user","content":"continue"}]}`)
+	resp := deepSeekForwardHTTPResponse(stream, "text/event-stream")
+	resp.Header.Set("X-Request-Id", "req_delivery")
+	upstream := &httpUpstreamRecorder{resp: resp}
+	svc := openAIClientToolsTestService(upstream)
+	svc.cache = &deepSeekForwardReplayCache{}
+	account := deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, pass, nil)
+	c, rec := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+	c.Request.Header.Set("User-Agent", "codex_cli_rs/0.180.0")
+	result, err := svc.Forward(context.Background(), c, account, body)
+	require.Len(t, upstream.requests, 1)
+	return result, err, c, rec.Body.String()
+}
+
+func TestDeepSeekResponsesEmptyTurnWithUsage(t *testing.T) {
+	const usage = `"usage":{"input_tokens":140,"output_tokens":746}`
+	const partial = `{"type":"function_call","id":"fc_1","call_id":"c1","name":"first","arguments":"{","status":"in_progress"}`
+	for _, pass := range []bool{false, true} {
+		for _, tc := range []struct{ name, prefix, terminal string }{
+			{"empty", "", completionTestFrame("response.completed", `"response":{"status":"completed","output":[],`+usage+`}`)},
+			{"blank", "", completionTestFrame("response.done", `"response":{"output":[{"type":"message","content":[{"type":"output_text","text":" "}]}],`+usage+`}`)},
+			{"partial", completionTestFrame("response.output_item.added", `"output_index":0,"item":`+partial) + completionTestFrame("response.function_call_arguments.delta", `"output_index":0,"delta":"{"`), completionTestFrame("response.completed", `"response":{"output":[],`+usage+`}`)},
+			{"unfinished", "", completionTestFrame("response.completed", `"response":{"output":[`+partial+`],`+usage+`}`)},
+			{"sentinel", completionTestFrame("response.in_progress", `"response":{`+usage+`}`), "data: [DONE]\n\n"},
+		} {
+			t.Run(fmt.Sprintf("%s/pass=%t", tc.name, pass), func(t *testing.T) {
+				result, err, c, wire := forwardDeepSeekCompletion(t, pass, tc.prefix+tc.terminal)
+				require.Error(t, err)
+				require.NotNil(t, result)
+				require.True(t, result.PartialResponse)
+				require.False(t, result.SucceededForScheduling())
+				require.True(t, result.HasPartialUsage())
+				classification := ""
+				for _, field := range OpenAIStreamFailureLogFields(c) {
+					if field.Key == "completion_classification" {
+						classification = field.String
+					}
+				}
+				require.Equal(t, "empty_completion", classification)
+				require.EqualValues(t, 746, result.Usage.OutputTokens)
+				require.EqualValues(t, 140, result.Usage.InputTokens)
+				op, ok := GetOpsStreamError(c)
+				require.True(t, ok)
+				require.Equal(t, openAIEmptyCompletionCode, op.Code)
+				require.Equal(t, 1, strings.Count(wire, `"type":"response.failed"`), wire)
+				require.NotContains(t, wire, "response.completed")
+				require.NotContains(t, wire, "response.done")
+				require.NotContains(t, wire, "[DONE]")
+				require.NotContains(t, wire, "after reasoning")
+				require.NotContains(t, wire, "response.output_item.done")
+			})
+		}
+	}
+}
+
+func TestDeepSeekResponsesCodexRetryHistory(t *testing.T) {
+	const summary = `{"type":"reasoning","id":"rs_retry","summary":[{"type":"summary_text","text":"last thought"}],"content":null,"encrypted_content":null}`
+	const user = `{"type":"message","role":"user","content":"continue"}`
+	const tool = `{"type":"function_call_output","call_id":"call_native_one","output":"done"}`
+	const answer = `{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}`
+	for _, pass := range []bool{false, true} {
+		for _, tc := range []struct {
+			name, history, want string
+			otherClient         bool
+		}{
+			{"user retry", user + "," + summary + "," + summary, user, false},
+			{"tool retry", deepSeekForwardCallOne + "," + tool + "," + summary, deepSeekForwardCallOne + "," + tool, false},
+			{"paired", user + "," + summary + "," + answer, "", false},
+			{"signed", user + "," + strings.Replace(summary, `"content":null`, `"signature":"sig","content":null`, 1), "", false},
+			{"encrypted", user + "," + strings.Replace(summary, `"encrypted_content":null`, `"encrypted_content":"keep"`, 1), "", false},
+			{"raw", user + "," + deepSeekForwardReasoning, "", false},
+			{"other client", user + "," + summary, "", true},
+		} {
+			t.Run(fmt.Sprintf("%s/pass=%t", tc.name, pass), func(t *testing.T) {
+				body := []byte(`{"model":"deepseek-v4.1-flash","stream":true,"store":false,"input":[` + tc.history + `]}`)
+				c, _ := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+				if !tc.otherClient {
+					c.Request.Header.Set("User-Agent", "codex_cli_rs/0.180.0")
+				}
+				stream := completionTestFrame("response.completed", `"response":{"id":"resp_retry","output":[`+answer+`]}`)
+				upstream := &httpUpstreamRecorder{resp: deepSeekForwardHTTPResponse(stream, "text/event-stream")}
+				svc := openAIClientToolsTestService(upstream)
+				disableOpenAIForwardFixtureNormalization(svc)
+				_, err := svc.Forward(context.Background(), c, deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, pass, nil), body)
+				require.NoError(t, err)
+				want := tc.want
+				if want == "" {
+					want = tc.history
+				}
+				require.JSONEq(t, "["+want+"]", gjson.GetBytes(upstream.lastBody, "input").Raw)
+			})
+		}
+	}
+}
+
+func TestDeepSeekResponsesTerminalDeliveryAcrossTwoHops(t *testing.T) {
+	const message = `{"type":"message","id":"msg_1","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"answer"}]}`
+	const custom = `{"type":"custom_tool_call","id":"ct_1","name":"edit","call_id":"call_custom","input":"example"}`
+	const refusal = `{"type":"message","role":"assistant","content":[{"type":"refusal","refusal":"declined"}]}`
+	for _, pass := range []bool{false, true} {
+		for _, kind := range []string{"response.completed", "response.done"} {
+			t.Run(fmt.Sprintf("%s/pass=%t", kind, pass), func(t *testing.T) {
+				wire := completionTestFrame("response.output_item.done", `"sequence_number":0,"output_index":0,"item":`+deepSeekForwardCallOne) +
+					completionTestFrame("response.output_item.added", `"sequence_number":1,"output_index":5,"item":{"type":"custom_tool_call","id":"ct_1","call_id":"call_custom","name":"edit","input":""}`) +
+					completionTestFrame(kind, `"sequence_number":2,"response":{"id":"resp_delivery","status":"completed","error":{},"output":[`+
+						strings.Join([]string{deepSeekForwardReasoning, message, deepSeekForwardCallTwo, custom, refusal, strings.Replace(deepSeekForwardCallOne, "fc_native_one", "fc_other_id", 1)}, ",")+`],"usage":{"input_tokens":10,"output_tokens":20,"total_tokens":30}}`)
+				for _, hop := range []bool{pass, !pass} {
+					result, err, _, forwarded := forwardDeepSeekCompletion(t, hop, wire)
+					require.NoError(t, err)
+					require.True(t, result.SucceededForScheduling())
+					require.EqualValues(t, 20, result.Usage.OutputTokens)
+					require.NotContains(t, forwarded, "native-encrypted")
+					require.NotContains(t, forwarded, "native reasoning")
+					var items []string
+					var sequence int64
+					var last string
+					indexes := make(map[int64]bool)
+					forEachOpenAISSEFrame(forwarded, func(event string, data []byte) {
+						last = event
+						frame := gjson.ParseBytes(data)
+						require.Equal(t, sequence, frame.Get("sequence_number").Int(), forwarded)
+						sequence++
+						if event != "response.output_item.done" {
+							return
+						}
+						idx := frame.Get("output_index").Int()
+						require.False(t, indexes[idx], forwarded)
+						indexes[idx] = true
+						item := frame.Get("item")
+						if item.Get("type").String() == "reasoning" {
+							return
+						}
+						if item.Get("type").String() == "custom_tool_call" {
+							require.EqualValues(t, 5, idx)
+						}
+						items = append(items, item.Raw)
+					})
+					require.Equal(t, "response.completed", last)
+					require.Len(t, items, 5, forwarded)
+					for i, want := range []string{deepSeekForwardCallOne, message, deepSeekForwardCallTwo, custom, refusal} {
+						require.JSONEq(t, want, items[i])
+					}
+					wire = forwarded
+				}
+			})
+		}
+	}
+}
+
+func TestDeepSeekResponsesCodexTerminalBoundaries(t *testing.T) {
+	const text = `{"type":"message","id":"msg_1","role":"assistant","content":[{"type":"output_text","text":"event: response.done"}]}`
+	for _, pass := range []bool{false, true} {
+		t.Run(fmt.Sprintf("pass=%t", pass), func(t *testing.T) {
+			completed := completionTestFrame("response.completed", `"response":{"id":"resp_eof","output":[`+text+`]}`)
+			_, err, _, wire := forwardDeepSeekCompletion(t, pass, strings.TrimRight(completed, "\n"))
+			require.NoError(t, err)
+			require.Contains(t, wire, `"type":"response.output_item.done"`)
+			require.Contains(t, wire, `"type":"response.completed"`)
+
+			blank := completionTestFrame("response.output_item.done", `"output_index":2,"item":{"type":"message","id":"msg_1","role":"assistant","content":[]}`)
+			_, err, _, wire = forwardDeepSeekCompletion(t, pass, blank+completed)
+			require.NoError(t, err)
+			require.Contains(t, wire, `"output_index":2,"item":`+text)
+			require.Equal(t, 1, strings.Count(wire, `"type":"response.output_item.done"`), wire)
+
+			topLevel := completionTestFrame("response.done", `"sequence_number":3,"id":"resp_flat","output":[`+text+`],"usage":{"input_tokens":2,"output_tokens":5,"total_tokens":7}`)
+			result, err, _, wire := forwardDeepSeekCompletion(t, pass, topLevel)
+			require.NoError(t, err)
+			require.EqualValues(t, 5, result.Usage.OutputTokens)
+			require.Equal(t, 1, strings.Count(wire, `"type":"response.output_item.done"`))
+			terminal := deepSeekForwardClientResponse(t, wire, true)
+			require.Equal(t, "resp_flat", terminal.Get("id").String())
+			require.EqualValues(t, 7, terminal.Get("usage.total_tokens").Int())
+			require.JSONEq(t, text, terminal.Get("output.0").Raw)
+
+			item := completionTestFrame("response.output_item.done", `"output_index":0,"item":`+text)
+			done := "event:response.done\r\ndata: " + `{"type":"response.done","response":{"id":"resp_done","status":"completed"}}` + "\r\n\r\n"
+			_, err, _, wire = forwardDeepSeekCompletion(t, pass, item+done)
+			require.NoError(t, err)
+			require.Regexp(t, "(?m)^event: *response\\.completed\\r?$", wire)
+			require.Contains(t, wire, `"type":"response.completed"`)
+			require.Contains(t, wire, `"text":"event: response.done"`)
+			require.Equal(t, 1, strings.Count(wire, `"type":"response.output_item.done"`))
+
+			incomplete := completionTestFrame("response.incomplete", `"response":{"id":"resp_limit","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}`)
+			_, err, _, wire = forwardDeepSeekCompletion(t, pass, completionTestReasoning()+incomplete+"data: [DONE]\n\n")
+			require.NoError(t, err)
+			require.Contains(t, wire, "response.incomplete")
+			require.NotContains(t, wire, openAIEmptyCompletionCode)
+		})
+	}
+}
+
+func TestDeepSeekResponsesTerminalCustomToolRestored(t *testing.T) {
+	const call = `{"type":"function_call","id":"fc_1","call_id":"call_custom","name":"exec","arguments":"{\"input\":\"pwd\"}","status":"completed"}`
+	body := []byte(`{"model":"deepseek-v4.1-flash","stream":true,"tools":[{"type":"custom","name":"exec"}],"input":[{"role":"user","content":"print the directory"}]}`)
+	stream := completionTestFrame("response.completed", `"response":{"id":"resp_custom","output":[`+deepSeekForwardReasoning+`,`+call+`]}`)
+	for _, pass := range []bool{false, true} {
+		t.Run(fmt.Sprintf("pass=%t", pass), func(t *testing.T) {
+			upstream := &httpUpstreamRecorder{resp: deepSeekForwardHTTPResponse(stream, "text/event-stream")}
+			svc := openAIClientToolsTestService(upstream)
+			disableOpenAIForwardFixtureNormalization(svc)
+			c, rec := deepSeekForwardContext(body, "/v1/responses", OpenAIClientTransportHTTP)
+			c.Request.Header.Set("User-Agent", "codex_cli_rs/0.180.0")
+			result, err := svc.Forward(context.Background(), c, deepSeekForwardAccount(PlatformOpenAI, APIProtocolResponses, pass, nil), body)
+			require.NoError(t, err)
+			require.True(t, result.SucceededForScheduling())
+			require.Equal(t, "function", gjson.GetBytes(upstream.lastBody, "tools.0.type").String())
+			wire := rec.Body.String()
+			require.NotContains(t, wire, "native-encrypted")
+			done := 0
+			forEachOpenAISSEFrame(wire, func(event string, data []byte) {
+				if event != "response.output_item.done" || gjson.GetBytes(data, "item.type").String() == "reasoning" {
+					return
+				}
+				done++
+				require.Equal(t, "custom_tool_call", gjson.GetBytes(data, "item.type").String())
+				require.Equal(t, "call_custom", gjson.GetBytes(data, "item.call_id").String())
+				require.Equal(t, "pwd", gjson.GetBytes(data, "item.input").String())
+			})
+			require.Equal(t, 1, done, wire)
+		})
+	}
+}
+
 func completionTestFrame(kind, fields string) string {
 	return "event: " + kind + "\ndata: " + `{"type":"` + kind + `",` + fields + "}\n\n"
 }

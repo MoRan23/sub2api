@@ -258,6 +258,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	requestView := newOpenAIRequestView(body)
 	rememberOpenCodeInboundSessionFromView(c, account, requestView)
 	reqModel, reqStream, promptCacheKey := requestView.Model, requestView.Stream, requestView.PromptCacheKey
+	if deepSeekReplay != nil {
+		deepSeekReplay.codexStream = reqStream && openai.IsCodexOfficialClientByHeaders(c.GetHeader("User-Agent"), c.GetHeader("originator"))
+	}
 	setOpenAIClientRequestedStream(c, reqStream)
 	originalModel := reqModel
 
@@ -1580,7 +1583,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		if reqStream {
 			streamResult, err := s.handleStreamingResponseWithReasoning(streamCtx, resp, c, account, startTime, originalModel, upstreamModel, reasoningEffortValue)
 			completeCodexTelemetryHTTPStream(resp, err, streamResult != nil && streamResult.clientDisconnected)
-			if errors.Is(err, errOpenAIReasoningOnly) && streamResult != nil && openAIUsageHasTokens(streamResult.usage) {
+			if isOpenAIEmptyTurn(err) && streamResult != nil && openAIUsageHasTokens(streamResult.usage) {
 				partialErr = err
 			}
 			if err != nil && partialErr == nil {

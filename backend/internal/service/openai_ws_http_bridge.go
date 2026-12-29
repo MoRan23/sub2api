@@ -995,7 +995,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		upstreamTerminalEvent = "response.failed"
 		if !clientDisconnected {
 			message := buildOpenAIWSHTTPBridgeFailedEvent(responseID, originalModel, createdAtStamper.Value(), completion.failureSource(terminal), openAIEmptyCompletionMessage)
-			s.markReasoningOnlyFailure(c, account, false, resp.Header.Get("X-Request-Id"), responseID)
+			s.markEmptyTurnFailure(c, account, false, resp.Header.Get("X-Request-Id"), responseID, openAIEmptyCompletionMessage)
 			if err := writeClientMessage(message); err != nil {
 				clientDisconnected = true
 				beginDisconnectCleanup()

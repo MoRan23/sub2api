@@ -25,6 +25,7 @@ type deepSeekResponsesReplayState struct {
 	identitySource          string
 	identityConflicts       []string
 	suppressReasoningReplay bool
+	codexStream             bool
 	lookupStatus            string
 	requestedRefs           int
 	matchedRefs             int
@@ -105,7 +106,7 @@ func (state *deepSeekResponsesReplayState) prepare(ctx context.Context, body []b
 			}
 		}
 	}
-	return prepareDeepSeekResponsesHistory(body, replay)
+	return prepareDeepSeekResponsesInput(body, replay, state.codexStream)
 }
 
 func (state *deepSeekResponsesReplayState) logMissingReasoning(ctx context.Context, status int, upstreamMessage string, request *http.Request, fallbackBody []byte) {
@@ -204,6 +205,7 @@ func (state *deepSeekResponsesReplayState) wrap(ctx context.Context, resp *http.
 		requestLogger.Info("deepseek.responses.replay_observed", zap.String("observation_status", "unsupported_content_type"), zap.String("store_status", "not_observed"))
 		return
 	}
+	wrapped.observer.codexClient = state.codexStream
 	wrapped.onObservation = func(observed deepSeekResponsesObservation) {
 		requestLogger.With(wrapped.deliveryFields...).Info("deepseek.responses.replay_observed",
 			zap.String("observation_status", observed.Status),
@@ -226,6 +228,7 @@ func withDeepSeekStreamDelivery(ctx context.Context, resp *http.Response, stream
 		return ctx
 	}
 	body.waitForDelivery = true
+	body.observer.outputLifecycle = make(map[string]deepSeekResponsesLifecycle)
 	return context.WithValue(ctx, deepSeekStreamDeliveryKey{}, body)
 }
 

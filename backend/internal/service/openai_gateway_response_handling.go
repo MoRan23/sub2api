@@ -439,6 +439,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	upstreamRequestID := strings.TrimSpace(resp.Header.Get("x-request-id"))
 	defer func() { completion.finish(ctx, c, upstreamRequestID, streamErr, clientDisconnected) }()
 	checkCompletion := compactionMode == CodexCompactionModeNone && !IsOpenAINativeCompactionV2(c)
+	completion.deepSeek = checkCompletion && ctx.Value(deepSeekStreamDeliveryKey{}) != nil
 	var streamEarlyErr error
 	terminalFailurePending := false
 	failureDelivered := false
@@ -924,7 +925,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				streamImageOutputs = append(streamImageOutputs, imageOutput)
 			}
 			streamDoneItems.Observe(dataBytes)
-			if responsesStreamEventMayContributeToOutput(eventType) {
+			// A tool start and argument deltas are not a completed call. DeepSeek
+			// supplies real done items (including repaired terminal-only items).
+			if responsesStreamEventMayContributeToOutput(eventType) && (!completion.deepSeek || eventType != "response.output_item.added") {
 				var streamEvent apicompat.ResponsesStreamEvent
 				if err := json.Unmarshal(dataBytes, &streamEvent); err == nil {
 					streamOutputAccumulator.ProcessEvent(&streamEvent)
@@ -993,19 +996,19 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
 			event := completion.inspect(dataBytes, eventType, checkCompletion)
 			if event.empty && !sawFailedEvent && clientDisconnected {
-				streamEarlyErr = errOpenAIReasoningOnly
+				streamEarlyErr = completion.emptyError()
 				return
 			}
 			if event.empty && !sawFailedEvent {
-				if !openAIStreamClientOutputStarted(c, clientOutputStarted) && completion.pendingReasoningBytes == 0 {
+				if completion.canRetryEmpty(c, clientOutputStarted, usage) {
 					streamEarlyErr = newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
 					return
 				}
-				streamEarlyErr = errOpenAIReasoningOnly
+				streamEarlyErr = completion.emptyError()
 				applyAttemptResponseHeaders()
 				flushPending("Client disconnected while flushing partial reasoning")
 				if !clientDisconnected {
-					s.markReasoningOnlyFailure(c, account, false, upstreamRequestID, "")
+					s.markEmptyTurnFailure(c, account, false, upstreamRequestID, "", streamEarlyErr.Error())
 					if _, err := writePendingString(completion.failureSSE(responseID, originalModel, createdAtStamper.Value(), dataBytes)); err != nil {
 						clientDisconnected = true
 						return

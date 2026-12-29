@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -224,7 +223,7 @@ func (c *codexTelemetryHTTPCollector) complete(parseErr error, disconnected bool
 	if !disconnected && parseErr != nil {
 		result.DeliveryStatus = "rejected"
 	}
-	if errors.Is(parseErr, errOpenAIReasoningOnly) {
+	if isOpenAIEmptyTurn(parseErr) {
 		result.Status = "incomplete"
 	}
 	if a, ok := c.attempt.(*CodexTelemetryAttempt); ok && a.httpObservation != nil && a.httpObservation.Type == "remote_compaction_v2" &&

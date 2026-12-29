@@ -482,7 +482,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			if result != nil {
 				disconnected = result.clientDisconnected
 			}
-			if errors.Is(handleErr, errOpenAIReasoningOnly) && result != nil && openAIUsageHasTokens(result.usage) {
+			if isOpenAIEmptyTurn(handleErr) && result != nil && openAIUsageHasTokens(result.usage) {
 				partialErr = handleErr
 			}
 			if handleErr != nil && partialErr == nil {
@@ -2975,6 +2975,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	terminalEventType := ""
 	var completion responsesStreamCompletion
 	checkCompletion := passthroughCompactionMode(c) == CodexCompactionModeNone && !IsOpenAINativeCompactionV2(c)
+	completion.deepSeek = checkCompletion && ctx.Value(deepSeekStreamDeliveryKey{}) != nil
 	capacityFailoverSuppressedLogged := false
 	failedMessage := ""
 	clientOutputStarted := false
@@ -3387,24 +3388,25 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
 			event := completion.inspect(dataBytes, eventType, checkCompletion)
 			if event.empty && !sawFailedEvent && clientDisconnected {
-				return resultWithUsage(), errOpenAIReasoningOnly
+				return resultWithUsage(), completion.emptyError()
 			}
 			if event.empty && !sawFailedEvent {
 				stopKeepalive()
-				if !openAIStreamClientOutputStarted(c, clientOutputStarted) && completion.pendingReasoningBytes == 0 {
+				if completion.canRetryEmpty(c, clientOutputStarted, usage) {
 					return resultWithUsage(), newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
 				}
+				emptyErr := completion.emptyError()
 				if !clientDisconnected && writePendingLines() {
 					flushPendingOutput()
-					s.markReasoningOnlyFailure(c, account, true, upstreamRequestID, "")
+					s.markEmptyTurnFailure(c, account, true, upstreamRequestID, "", emptyErr.Error())
 					if _, err := fmt.Fprint(w, completion.failureSSE(responseID, originalModel, createdAtTracker.Value(), dataBytes)); err != nil {
 						clientDisconnected = true
-						return resultWithUsage(), errOpenAIReasoningOnly
+						return resultWithUsage(), emptyErr
 					}
 					flushPending = true
 					flushPendingOutput()
 				}
-				return resultWithUsage(), errOpenAIReasoningOnly
+				return resultWithUsage(), emptyErr
 			}
 			if event.suppress {
 				suppressCurrentEvent = true

@@ -63,7 +63,10 @@ type deepSeekResponsesHistoryItem struct {
 }
 
 func prepareDeepSeekResponsesHistory(body []byte, replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay) ([]byte, error) {
+	return prepareDeepSeekResponsesInput(body, replay, false)
+}
 
+func prepareDeepSeekResponsesInput(body []byte, replay map[DeepSeekResponsesCall]DeepSeekResponsesReplay, codexStream bool) ([]byte, error) {
 	hasHistory := false
 	gjson.GetBytes(body, "input.#.type").ForEach(func(_, kind gjson.Result) bool {
 		switch kind.String() {
@@ -92,6 +95,19 @@ func prepareDeepSeekResponsesHistory(body []byte, replay map[DeepSeekResponsesCa
 		items = append(items, deepSeekResponsesHistoryItem{raw: raw, kind: kind, role: item.Get("role").String(), call: deepSeekResponsesCall(item)})
 		return true
 	})
+	if codexStream {
+		end := len(items)
+		for end > 1 && items[end-1].kind == "reasoning" && isCodexDisplaySummary(items[end-1].raw) {
+			end--
+		}
+		if end < len(items) {
+			previous := items[end-1]
+			if previous.role == "user" || (previous.call.CallID != "" && previous.kind == previous.call.OutputType) {
+				items = items[:end]
+				changed = true
+			}
+		}
+	}
 	items, moved := orderDeepSeekResponsesOutputs(items)
 	changed = changed || moved
 	items, moved = orderDeepSeekResponsesLateReasoning(items, replay)
@@ -109,6 +125,29 @@ func prepareDeepSeekResponsesHistory(body []byte, replay map[DeepSeekResponsesCa
 		raw[i] = items[i].raw
 	}
 	return sjson.SetRawBytes(body, "input", joinDeepSeekResponsesRaw(raw))
+}
+
+// Codex persists display-only reasoning before receiving response.failed.
+// Only its null-attachment shape is disposable when retrying the last input.
+func isCodexDisplaySummary(raw []byte) bool {
+	item := gjson.ParseBytes(raw)
+	if item.Get("content").Raw != "null" || item.Get("encrypted_content").Raw != "null" || !item.Get("summary.0").Exists() {
+		return false
+	}
+	valid := true
+	item.ForEach(func(key, _ gjson.Result) bool {
+		switch key.Str {
+		case "type", "id", "summary", "content", "encrypted_content":
+			return true
+		}
+		valid = false
+		return false
+	})
+	item.Get("summary").ForEach(func(_, part gjson.Result) bool {
+		valid = valid && part.Get("type").String() == "summary_text" && part.Get("text").Type == gjson.String && len(part.Map()) == 2
+		return valid
+	})
+	return valid
 }
 
 func orderDeepSeekResponsesOutputs(items []deepSeekResponsesHistoryItem) ([]deepSeekResponsesHistoryItem, bool) {
@@ -488,6 +527,10 @@ func (r *deepSeekResponsesBody) Read(p []byte) (int, error) {
 				continue
 			}
 			if err != nil {
+				// The gateway's line reader also accepts a final data line at EOF.
+				if err == io.EOF && len(frame) != 0 && r.observer.outputLifecycle != nil {
+					frame = r.observer.frame(frame)
+				}
 				r.err = err
 				break
 			}
@@ -530,6 +573,8 @@ type deepSeekResponsesObserver struct {
 	itemIDs                  map[string]string
 	reasoning                map[string]json.RawMessage
 	reasoningLifecycle       map[string]deepSeekResponsesLifecycle
+	outputLifecycle          map[string]deepSeekResponsesLifecycle
+	codexClient              bool
 	occupiedOutputIndexes    map[int]bool
 	terminalReasoningIndexes []int
 	stream                   bool
@@ -552,6 +597,7 @@ func (o *deepSeekResponsesObserver) stopForSizeLimit() {
 	o.itemIDs = nil
 	o.reasoning = nil
 	o.reasoningLifecycle = nil
+	o.outputLifecycle = nil
 	o.occupiedOutputIndexes = nil
 	o.disabled = true
 	o.finished = true
@@ -758,7 +804,7 @@ func (o *deepSeekResponsesObserver) response(raw []byte, terminal bool) []byte {
 	}
 	response := gjson.ParseBytes(raw)
 	status := response.Get("status").String()
-	if !response.IsObject() || response.Get("error").IsObject() || status == "failed" || status == "cancelled" {
+	if !response.IsObject() || (terminal && openAIResponsesCompletedHasError(raw)) || status == "failed" || status == "cancelled" {
 		if terminal {
 			o.status = "invalid_terminal"
 			if status == "failed" || status == "cancelled" {
@@ -850,7 +896,7 @@ func (o *deepSeekResponsesObserver) frame(frame []byte) []byte {
 		kind = eventType
 	}
 	switch kind {
-	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done", "response.output_item.added", "response.output_item.done", "response.completed", "response.incomplete", "response.failed", "response.cancelled", "response.created", "response.in_progress":
+	case "response.reasoning_text.delta", "response.reasoning_text.done", "response.content_part.done", "response.output_item.added", "response.output_item.done", "response.completed", "response.done", "response.incomplete", "response.failed", "response.cancelled", "response.created", "response.in_progress":
 	default:
 		if o.sequenceOffset == 0 {
 			return frame
@@ -868,6 +914,7 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 	o.stream = true
 	event := gjson.ParseBytes(payload)
 	original := payload
+	normalizeDone := false
 	var before []byte
 	if kind == "response.output_item.added" || kind == "response.output_item.done" {
 		if index := event.Get("output_index"); index.Type == gjson.Number {
@@ -875,6 +922,15 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 				o.occupiedOutputIndexes = make(map[int]bool)
 			}
 			o.occupiedOutputIndexes[int(index.Int())] = true
+		}
+		if o.outputLifecycle != nil && !o.disabled {
+			item := event.Get("item")
+			done := kind == "response.output_item.done"
+			placeholder := done && !deepSeekOutputItemReady(item)
+			o.rememberOutput(item, int(event.Get("output_index").Int()), done && !placeholder)
+			if placeholder && o.codexClient {
+				return nil
+			}
 		}
 	}
 	switch kind {
@@ -908,21 +964,52 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 				payload, _ = sjson.SetRawBytes(payload, "item", normalized)
 			}
 		}
-	case "response.completed", "response.incomplete":
+	case "response.completed", "response.done", "response.incomplete":
 		response := event.Get("response")
+		flat := !response.IsObject() && event.Get("output").IsArray() && o.outputLifecycle != nil
+		if flat {
+			response = event
+		}
+		if openAIResponsesCompletedHasError(payload) {
+			o.status = "invalid_terminal"
+			break
+		}
 		normalized := o.response([]byte(response.Raw), false)
 		if response.IsObject() {
-			if !bytes.Equal(normalized, []byte(response.Raw)) {
+			if flat {
+				payload = normalized
+			}
+			if !flat && !bytes.Equal(normalized, []byte(response.Raw)) {
 				payload, _ = sjson.SetRawBytes(payload, "response", normalized)
 			}
 			status := response.Get("status").String()
-			if response.Get("output").IsArray() && !response.Get("error").IsObject() && (status == "" || status == "completed" || status == "incomplete") {
+			valid := status == "" || status == "completed" || status == "done" || status == "incomplete"
+			success := valid && kind != "response.incomplete" && status != "incomplete"
+			seq := event.Get("sequence_number")
+			// Codex reads the response ID and usage from the nested envelope.
+			if flat && o.codexClient && success {
+				nested, _ := sjson.DeleteBytes(normalized, "type")
+				nested, _ = sjson.DeleteBytes(nested, "sequence_number")
+				payload, _ = sjson.SetRawBytes([]byte(`{"type":"response.completed"}`), "response", nested)
+				if seq.Type == gjson.Number {
+					payload, _ = sjson.SetBytes(payload, "sequence_number", seq.Int())
+				}
+			}
+			normalizeDone = success && o.codexClient && kind == "response.done"
+			if normalizeDone {
+				payload, _ = sjson.SetBytes(payload, "type", "response.completed")
+			}
+			if valid && response.Get("output").IsArray() {
 				if !o.disabled {
 					reasoningIndex := 0
-					gjson.GetBytes(normalized, "output").ForEach(func(_, item gjson.Result) bool {
+					gjson.GetBytes(normalized, "output").ForEach(func(index, item gjson.Result) bool {
 						if item.Get("type").String() == "reasoning" {
-							before = append(before, o.missingReasoningEvents([]byte(item.Raw), o.terminalReasoningIndexes[reasoningIndex], true, event.Get("sequence_number"))...)
+							before = append(before, o.missingReasoningEvents([]byte(item.Raw), o.terminalReasoningIndexes[reasoningIndex], true, seq)...)
 							reasoningIndex++
+							return true
+						}
+						if success && o.outputLifecycle != nil {
+							before = o.appendMissingOutput(before, item, int(index.Int()), seq)
 						}
 						return true
 					})
@@ -968,6 +1055,9 @@ func (o *deepSeekResponsesObserver) observeFrame(frame, payload []byte, kind str
 		}
 		line := frame[:end]
 		frame = frame[end:]
+		if normalizeDone && bytes.HasPrefix(line, []byte("event:")) && bytes.Equal(bytes.TrimSpace(line[6:]), []byte("response.done")) {
+			line = bytes.Replace(line, []byte("response.done"), []byte("response.completed"), 1)
+		}
 		if !bytes.HasPrefix(line, []byte("data:")) {
 			out = append(out, line...)
 			continue
@@ -1019,6 +1109,105 @@ func (o *deepSeekResponsesObserver) reasoningOutputIndex(item gjson.Result, fall
 	return fallback
 }
 
+func deepSeekOutputItemReady(item gjson.Result) bool {
+	switch item.Get("type").String() {
+	case "message":
+		return openAIResponsesMessageItemHasVisibleText(item)
+	case "function_call", "custom_tool_call":
+		return responsesToolCallComplete(item, true)
+	}
+	return true
+}
+
+// Only real output_item events establish delivery. o.seenCalls also contains
+// terminal items retained for replay, which a streaming client has not seen.
+func (o *deepSeekResponsesObserver) rememberOutput(item gjson.Result, index int, done bool) {
+	kind := item.Get("type").String()
+	switch kind {
+	case "message", "function_call", "custom_tool_call":
+	default:
+		return
+	}
+	id, call := item.Get("id").String(), item.Get("call_id").String()
+	if !o.retain(len(id) + len(call) + 64) {
+		return
+	}
+	state := deepSeekResponsesLifecycle{index: index, added: true, done: done}
+	if id != "" {
+		o.outputLifecycle["id:"+id] = state
+	}
+	if call != "" {
+		o.outputLifecycle["call:"+call] = state
+	}
+	if id == "" && call == "" {
+		o.outputLifecycle[kind+":"+strconv.Itoa(index)] = state
+	}
+}
+
+func (o *deepSeekResponsesObserver) appendMissingOutput(events []byte, item gjson.Result, index int, seq gjson.Result) []byte {
+	switch item.Get("type").String() {
+	case "message", "function_call", "custom_tool_call":
+	default:
+		return events
+	}
+	if o.disabled || !deepSeekOutputItemReady(item) {
+		return events
+	}
+	if explicit := item.Get("output_index"); explicit.Type == gjson.Number && explicit.Int() >= 0 {
+		index = int(explicit.Int())
+	}
+	id, call := item.Get("id").String(), item.Get("call_id").String()
+	state := o.outputLifecycle["id:"+id]
+	byCall := o.outputLifecycle["call:"+call]
+	if state.done || byCall.done {
+		return events
+	}
+	if byCall.added {
+		state = byCall
+	}
+	if id == "" && call == "" {
+		state = o.outputLifecycle[item.Get("type").String()+":"+strconv.Itoa(index)]
+		if state.done {
+			return events
+		}
+	}
+	if state.added {
+		index = state.index
+	}
+	for !state.added && o.occupiedOutputIndexes[index] {
+		index++
+	}
+	if o.occupiedOutputIndexes == nil {
+		o.occupiedOutputIndexes = make(map[int]bool)
+	}
+	o.occupiedOutputIndexes[index] = true
+	o.rememberOutput(item, index, true)
+	if o.disabled {
+		return events
+	}
+	return o.appendItemEvent(events, "response.output_item.done", index, []byte(item.Raw), seq)
+}
+
+func (o *deepSeekResponsesObserver) appendItemEvent(events []byte, kind string, index int, item []byte, sequence gjson.Result) []byte {
+	var sequenceNumber *int64
+	if sequence.Type == gjson.Number {
+		value := sequence.Int() + o.sequenceOffset
+		sequenceNumber = &value
+		o.sequenceOffset++
+	}
+	data, _ := json.Marshal(struct {
+		Type           string          `json:"type"`
+		OutputIndex    int             `json:"output_index"`
+		Item           json.RawMessage `json:"item"`
+		SequenceNumber *int64          `json:"sequence_number,omitempty"`
+	}{kind, index, item, sequenceNumber})
+	events = append(events, "event: "...)
+	events = append(events, kind...)
+	events = append(events, "\ndata: "...)
+	events = append(events, data...)
+	return append(events, "\n\n"...)
+}
+
 func (o *deepSeekResponsesObserver) missingReasoningEvents(raw []byte, index int, complete bool, sequence gjson.Result) []byte {
 	key := o.itemKey(gjson.GetBytes(raw, "id").String(), index)
 	state := o.reasoningLifecycle[key]
@@ -1026,33 +1215,14 @@ func (o *deepSeekResponsesObserver) missingReasoningEvents(raw []byte, index int
 		return nil
 	}
 	events := make([]byte, 0, len(raw)+512)
-	appendEvent := func(kind string, item []byte) {
-		var sequenceNumber *int64
-		if sequence.Type == gjson.Number {
-			value := sequence.Int() + o.sequenceOffset
-			sequenceNumber = &value
-			o.sequenceOffset++
-		}
-		data, _ := json.Marshal(struct {
-			Type           string          `json:"type"`
-			OutputIndex    int             `json:"output_index"`
-			Item           json.RawMessage `json:"item"`
-			SequenceNumber *int64          `json:"sequence_number,omitempty"`
-		}{kind, index, item, sequenceNumber})
-		events = append(events, "event: "...)
-		events = append(events, kind...)
-		events = append(events, "\ndata: "...)
-		events = append(events, data...)
-		events = append(events, "\n\n"...)
-	}
 	if !state.added {
 		added, _ := sjson.SetRawBytes(raw, "content", []byte("[]"))
 		added, _ = sjson.SetRawBytes(added, "summary", []byte("[]"))
-		appendEvent("response.output_item.added", added)
+		events = o.appendItemEvent(events, "response.output_item.added", index, added, sequence)
 		state.added = true
 	}
 	if complete {
-		appendEvent("response.output_item.done", raw)
+		events = o.appendItemEvent(events, "response.output_item.done", index, raw, sequence)
 		state.done = true
 	}
 	o.reasoningLifecycle[key] = state

@@ -21,7 +21,14 @@ const (
 	openAIEmptyCompletionMessage = "Upstream response ended after reasoning without an answer or a tool call. Please retry."
 )
 
-var errOpenAIReasoningOnly = errors.New(openAIEmptyCompletionMessage)
+var (
+	errOpenAIReasoningOnly = errors.New(openAIEmptyCompletionMessage)
+	errOpenAIEmptyTurn     = errors.New("Upstream response ended without an answer or a tool call. Please retry.")
+)
+
+func isOpenAIEmptyTurn(err error) bool {
+	return errors.Is(err, errOpenAIReasoningOnly) || errors.Is(err, errOpenAIEmptyTurn)
+}
 
 // IsOpenAIReasoningOnlyFailure identifies a turn already finalized as a partial response.
 func IsOpenAIReasoningOnlyFailure(err error) bool {
@@ -31,6 +38,7 @@ func IsOpenAIReasoningOnlyFailure(err error) bool {
 // Per HTTP attempt, owned by the SSE writer. A completed write is a retry
 // boundary, not evidence that the model supplied a usable answer.
 type responsesStreamCompletion struct {
+	deepSeek                bool
 	physicalOutputStarted   bool
 	semanticOutputSeen      bool
 	reasoningSeen           bool
@@ -42,6 +50,33 @@ type responsesStreamCompletion struct {
 	nextSequence            int64
 }
 
+func (s *responsesStreamCompletion) emptyError() error {
+	if s.reasoningSeen {
+		return errOpenAIReasoningOnly
+	}
+	return errOpenAIEmptyTurn
+}
+
+func (s *responsesStreamCompletion) canRetryEmpty(c *gin.Context, started bool, usage *OpenAIUsage) bool {
+	return !openAIStreamClientOutputStarted(c, started) && s.pendingReasoningBytes == 0 &&
+		!(s.deepSeek && openAIUsageHasTokens(usage))
+}
+
+func responsesToolCallComplete(item gjson.Result, strict bool) bool {
+	if strings.TrimSpace(item.Get("call_id").String()) == "" || strings.TrimSpace(item.Get("name").String()) == "" {
+		return false
+	}
+	status := item.Get("status").String()
+	if status == "incomplete" || (strict && status != "" && status != "completed") {
+		return false
+	}
+	if item.Get("type").String() == "custom_tool_call" {
+		return item.Get("input").Type == gjson.String
+	}
+	args := item.Get("arguments")
+	return args.Type == gjson.String && (!strict || gjson.Valid(args.Str))
+}
+
 func (s *responsesStreamCompletion) observeItem(item gjson.Result, finished bool) {
 	switch typ := item.Get("type").String(); typ {
 	case "reasoning":
@@ -49,16 +84,7 @@ func (s *responsesStreamCompletion) observeItem(item gjson.Result, finished bool
 	case "message":
 		s.semanticOutputSeen = s.semanticOutputSeen || openAIResponsesMessageItemHasVisibleText(item)
 	case "function_call", "custom_tool_call":
-		if !finished {
-			s.incompleteTool = true
-			return
-		}
-		field := "arguments"
-		if typ == "custom_tool_call" {
-			field = "input"
-		}
-		if strings.TrimSpace(item.Get("call_id").String()) == "" || strings.TrimSpace(item.Get("name").String()) == "" ||
-			item.Get(field).Type != gjson.String || item.Get("status").String() == "incomplete" {
+		if !finished || !responsesToolCallComplete(item, s.deepSeek) {
 			s.incompleteTool = true
 			return
 		}
@@ -142,13 +168,16 @@ func displayReasoningItem(item gjson.Result) ([]byte, int64) {
 // text delta. Project display events only; the observer sees the original item.
 func (s *responsesStreamCompletion) inspect(data []byte, kind string, enabled bool) responsesDeliveryEvent {
 	if bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {
+		if s.terminalEvent != "" {
+			return responsesDeliveryEvent{}
+		}
 		kind = "[DONE]"
 	}
 	s.observe(data, kind)
 	if !enabled {
 		return responsesDeliveryEvent{}
 	}
-	if s.reasoningOnly(data, kind) {
+	if s.emptyTurn(data, kind) {
 		return responsesDeliveryEvent{empty: true}
 	}
 	switch kind {
@@ -249,8 +278,8 @@ func (s *responsesStreamCompletion) inspect(data []byte, kind string, enabled bo
 	return responsesDeliveryEvent{projected: payload, reasoningBytes: size, suppress: err != nil}
 }
 
-func (s *responsesStreamCompletion) reasoningOnly(data []byte, kind string) bool {
-	if !s.reasoningSeen || s.semanticOutputSeen {
+func (s *responsesStreamCompletion) emptyTurn(data []byte, kind string) bool {
+	if (!s.reasoningSeen && !s.deepSeek) || s.semanticOutputSeen {
 		return false
 	}
 	if kind == "[DONE]" {
@@ -259,7 +288,11 @@ func (s *responsesStreamCompletion) reasoningOnly(data []byte, kind string) bool
 	if kind != "response.completed" && kind != "response.done" {
 		return false
 	}
-	switch gjson.GetBytes(data, "response.status").String() {
+	status := gjson.GetBytes(data, "response.status").String()
+	if status == "" {
+		status = gjson.GetBytes(data, "status").String()
+	}
+	switch status {
 	case "failed", "incomplete", "cancelled", "canceled":
 		return false
 	}
@@ -281,13 +314,13 @@ func (s *responsesStreamCompletion) failureSource(terminal []byte) []byte {
 }
 
 func (s *responsesStreamCompletion) failureSSE(responseID, model string, createdAt int64, terminal []byte) string {
-	return buildOpenAIResponseFailedSSE(responseID, model, createdAt, s.failureSource(terminal), openAIEmptyCompletionMessage)
+	return buildOpenAIResponseFailedSSE(responseID, model, createdAt, s.failureSource(terminal), s.emptyError().Error())
 }
 
-func (svc *OpenAIGatewayService) markReasoningOnlyFailure(c *gin.Context, account *Account, passthrough bool, requestID, turnResponseID string) {
-	svc.recordOpenAIStreamUpstreamError(c, account, passthrough, requestID, openAIStreamFailedAfterOutputKind, nil, openAIEmptyCompletionMessage)
+func (svc *OpenAIGatewayService) markEmptyTurnFailure(c *gin.Context, account *Account, passthrough bool, requestID, turnResponseID, message string) {
+	svc.recordOpenAIStreamUpstreamError(c, account, passthrough, requestID, openAIStreamFailedAfterOutputKind, nil, message)
 	MarkOpsStreamErrorValue(c, OpsStreamError{
-		ErrType: "upstream_error", Code: openAIEmptyCompletionCode, Message: openAIEmptyCompletionMessage,
+		ErrType: "upstream_error", Code: openAIEmptyCompletionCode, Message: message,
 		IntendedStatus: http.StatusBadGateway, CountTowardsSLA: true, TurnResponseID: turnResponseID,
 	})
 	MarkResponseCommitted(c)
@@ -323,6 +356,8 @@ func (s *responsesStreamCompletion) finish(ctx context.Context, c *gin.Context, 
 func (s *responsesStreamCompletion) diagnosticFields(requestID string, err error, disconnected bool) []zap.Field {
 	classification := "success"
 	switch {
+	case !disconnected && errors.Is(err, errOpenAIEmptyTurn):
+		classification = "empty_completion"
 	case !disconnected && (errors.Is(err, errOpenAIReasoningOnly) || (s.reasoningSeen && !s.semanticOutputSeen && err != nil &&
 		(s.terminalEvent == "response.completed" || s.terminalEvent == "response.done" || s.terminalEvent == "[DONE]"))):
 		classification = "reasoning_only_incomplete"
