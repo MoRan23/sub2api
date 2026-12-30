@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -72,6 +73,49 @@ func TestOpenAIIntegrityGatewayObservesNativeAndCompatibilityEntrances(t *testin
 			require.Equal(t, "http", observed.Transport)
 			require.Contains(t, []string{"unchanged", "expected_transform"}, observed.Status, "%+v", observed)
 			require.Empty(t, observed.ChangedFields)
+		})
+	}
+}
+
+func TestOpenAIIntegrityGatewayCacheablePrefixAndToolIDs(t *testing.T) {
+	for _, tc := range []struct{ name, route, path, model, body, rule string }{
+		{"sync chat", "chat_completions", "/v1/chat/completions", "gpt-6.2-sol",
+			`{"model":"gpt-6.2-sol","stream":false,"messages":[{"role":"system","content":"Answer briefly."},{"role":"user","content":"Hello integrity."}]}`, "system_message_to_developer"},
+		{"stream responses", "responses", "/v1/responses", "gpt-6.3-astra",
+			`{"model":"gpt-6.3-astra","stream":true,"input":[{"role":"system","content":"Answer briefly."},{"role":"user","content":"Hello integrity."}]}`, "system_message_to_developer"},
+		{"tool declaration", "responses", "/v1/responses", "gpt-6.3-astra",
+			`{"model":"gpt-6.3-astra","stream":true,"input":[{"type":"additional_tools","role":"developer","id":"at_00112233-4455-4677-8899-aabbccddeeff","tools":[]},{"role":"developer","content":"Answer briefly."},{"role":"user","content":"Hello integrity."}]}`, "additional_tools_id_compaction"},
+		{"default prefix", "responses", "/v1/responses", "gpt-6.2-sol",
+			`{"model":"gpt-6.2-sol","stream":false,"input":[{"role":"user","content":"Hello integrity."}]}`, "codex_default_developer_prefix"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enableOpenAIIdentityPathFingerprintObservation(t)
+			upstream := &httpUpstreamRecorder{resp: openAICompatSSECompletedResponse("resp_integrity_prefix", tc.model)}
+			svc, _ := newOpenAIIdentityPathService(t, true, upstream)
+			body := []byte(tc.body)
+			c, recorder := newOpenAIIdentityPathContext(t, tc.path, body, 9707)
+			forwardOpenAIIntegrityTestRequest(t, svc, c, newOpenAIIdentityPathOAuthAccount(9707), tc.route, body)
+			require.Equal(t, http.StatusOK, recorder.Code)
+			require.Len(t, upstream.bodies, 1)
+			wire := gjson.ParseBytes(upstream.decodedBody(t, 0))
+			require.True(t, wire.Get("stream").Bool())
+			require.Contains(t, wire.Get("input").Raw, "Hello integrity.")
+			switch tc.rule {
+			case "system_message_to_developer":
+				require.Equal(t, "developer", wire.Get("input.0.role").String())
+				require.Contains(t, wire.Get("input.0.content").Raw, "Answer briefly.")
+			case "additional_tools_id_compaction":
+				require.Equal(t, "at_00112233445546778899aabbccddeeff", wire.Get("input.0.id").String())
+			case "codex_default_developer_prefix":
+				require.Equal(t, defaultCodexSynthInstructions(tc.model), wire.Get("input.0.content.0.text").String())
+			}
+			entries := SnapshotFingerprintObservations(0)
+			require.Len(t, entries, 1)
+			observed := entries[0].RequestIntegrity
+			require.NotNil(t, observed)
+			require.Equal(t, "expected_transform", observed.Status, "%+v", observed)
+			require.Empty(t, observed.ChangedFields)
+			require.Contains(t, observed.RuleCodes, tc.rule)
 		})
 	}
 }
@@ -260,6 +304,49 @@ func TestOpenAIIntegrityGatewayDailyRootsDoNotChangeContentVerdict(t *testing.T)
 			require.Empty(t, entries[0].RequestIntegrity.ChangedFields)
 		})
 	}
+}
+
+func TestOpenAIIntegrityGatewayDailyDiagnosticRequests(t *testing.T) {
+	enableOpenAIIdentityPathFingerprintObservation(t)
+	account := newOpenAIIdentityPathOAuthAccount(9781)
+	repo := newAuthorizedOpenAIOAuthTestRepo(account)
+	_, daily := osIdentityDailyService()
+	roots := daily.pool.OSRoots[account.OpenAIOAuthOSProfiles.DefaultOS]
+	const model = "gpt-6.3-astra"
+	upstream := &httpUpstreamRecorder{responses: []*http.Response{
+		openAICompatSSECompletedResponse("resp_connect", model),
+		openAICompatSSECompletedResponse("resp_probe_1", model),
+		openAICompatSSECompletedResponse("resp_probe_2", model),
+	}}
+	gateway, _ := newOpenAIIdentityPathService(t, true, upstream)
+	gateway.settingService = NewSettingService(&dailyRotationSettingRepo{values: map[string]string{
+		SettingKeyEnableOpenAICodexFingerprintNormalization: "true",
+		SettingKeyEnableOpenAIUUIDv7SessionIdentity:         "true",
+		SettingKeyEnableOpenAIOAuthDailySessionRotation:     "true",
+	}}, nil)
+	gateway.accountRepo, gateway.oauthDailySessionRepo = repo, daily
+	connection := &AccountTestService{httpUpstream: upstream, accountRepo: repo, oauthDailySessionRepo: daily,
+		openAIGatewayService: gateway, settingService: gateway.settingService, cfg: gateway.cfg}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/admin/accounts/9781/test", nil)
+	require.NoError(t, connection.testOpenAIAccountConnection(c, account, model, "", ""))
+	require.Equal(t, roots.SyncSessionID, upstream.lastReq.Header.Get("session-id"))
+	require.Equal(t, roots.SyncSessionID, gjson.GetBytes(upstream.decodedBody(t, 0), "client_metadata.thread_id").String())
+	require.True(t, gjson.GetBytes(upstream.decodedBody(t, 0), "stream").Bool())
+	probe := NewAccountCandyTestTransport(repo, gateway)
+	var previousThread string
+	for i := 1; i <= 2; i++ {
+		_, err := probe.Probe(attributionSingleAttemptContext(), account.ID, model, "probe")
+		require.NoError(t, err)
+		require.Len(t, upstream.bodies, i+1)
+		body := upstream.decodedBody(t, i)
+		require.True(t, gjson.GetBytes(body, "stream").Bool())
+		pair := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, body)
+		require.Equal(t, roots.StreamSessionID, pair.SessionID)
+		require.NotEqual(t, previousThread, pair.ThreadID)
+		previousThread = pair.ThreadID
+	}
+	require.Empty(t, SnapshotFingerprintObservations(0))
 }
 
 func TestOpenAIIntegrityGatewayFailoverRetainsBaselineAndFrozenSwitch(t *testing.T) {

@@ -1529,6 +1529,16 @@ func applyCacheableCodexDefault(body map[string]any, model string) bool {
 	default:
 		return modified
 	}
+	pos := cacheableCodexDefaultPosition(input)
+	if pos < 0 {
+		return modified
+	}
+	prefix := cacheableCodexDefaultMessage(model)
+	body["input"] = slices.Insert(input, pos, any(prefix))
+	return true
+}
+
+func cacheableCodexDefaultPosition(input []any) int {
 	// Keep leading tool declarations and configuration updates in place.
 	// Client developer or system prefixes take precedence over the synthesized
 	// default; role:"system" items are rewritten in place to role:"developer".
@@ -1540,15 +1550,17 @@ func applyCacheableCodexDefault(body map[string]any, model string) bool {
 		}
 	}
 	if pos == len(input) {
-		return modified
+		return -1
 	}
 	first, _ := input[pos].(map[string]any)
 	if first["role"] != "user" {
-		return modified
+		return -1
 	}
-	prefix := map[string]any{"type": "message", "role": "developer", "content": []any{map[string]any{"type": "input_text", "text": defaultCodexSynthInstructions(model)}}}
-	body["input"] = slices.Insert(input, pos, any(prefix))
-	return true
+	return pos
+}
+
+func cacheableCodexDefaultMessage(model string) map[string]any {
+	return map[string]any{"type": "message", "role": "developer", "content": []any{map[string]any{"type": "input_text", "text": defaultCodexSynthInstructions(model)}}}
 }
 
 // ensureCodexReasoningInclude 在请求带 reasoning 时补齐 include:["reasoning.encrypted_content"]。

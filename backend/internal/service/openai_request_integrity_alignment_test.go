@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -35,6 +36,65 @@ func TestOpenAIRequestIntegrityPromotesSystemAfterPrivateMetadataRemoval(t *test
 	got := NewOpenAIRequestIntegrityState(true, "responses", baseline).Check(integrityTestAccount(), wire, RequestIntegrityCheckOptions{})
 	require.Equal(t, "difference", got.Status)
 	require.NotEmpty(t, got.ChangedFields)
+}
+
+func TestOpenAIRequestIntegrityToolDeclarationRequiresConsistentReferences(t *testing.T) {
+	const original = "at_00112233-4455-4677-8899-aabbccddeeff"
+	const compact = "at_00112233445546778899aabbccddeeff"
+	const baseline = `{"input":[{"type":"additional_tools","id":"` + original + `","tools":[{"name":"lookup"}]},{"type":"item_reference","id":"` + original + `"}]}`
+	wire := strings.ReplaceAll(baseline, original, compact)
+	state := NewOpenAIRequestIntegrityState(true, "responses", []byte(baseline))
+	check := func(body string) *RequestIntegrityObservation {
+		return state.Check(integrityTestAccount(), []byte(body), RequestIntegrityCheckOptions{})
+	}
+	require.Equal(t, "expected_transform", check(wire).Status)
+	for _, tc := range []struct{ name, body string }{
+		{"only declaration changed", strings.Replace(baseline, original, compact, 1)},
+		{"only reference changed", strings.Replace(wire, compact, original, 1)},
+		{"wrong UUID", strings.ReplaceAll(wire, compact, compact+"1")},
+		{"dropped ID", strings.Replace(wire, `"id":"`+compact+`",`, "", 1)},
+		{"tool changed", strings.Replace(wire, "lookup", "other", 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := check(tc.body)
+			require.Equal(t, "difference", got.Status, "%+v", got)
+			require.NotEmpty(t, got.ChangedFields)
+		})
+	}
+	require.Equal(t, "expected_transform", check(wire).Status, "comparison must not mutate the captured baseline")
+}
+
+func TestOpenAIRequestIntegrityCacheablePrefixRequiresExactContentAndPosition(t *testing.T) {
+	const model = "gpt-6.2-sol"
+	const head = `{"model":"gpt-6.2-sol","input":[`
+	const update = `{"type":"configuration_update","reasoning":{"effort":"high"}},`
+	const user = `{"role":"user","content":"Hi"}]}`
+	const system = `{"role":"system","content":"Keep me"},`
+	const developer = `{"role":"developer","content":"Keep me"},`
+	const continuation = `{"previous_response_id":"prior","model":"gpt-6.2-sol","input":[`
+	prefix := `{"type":"message","role":"developer","content":[{"type":"input_text","text":` + string(integrityTestJSON(t, defaultCodexSynthInstructions(model))) + `}]},`
+	check := func(before, after string) *RequestIntegrityObservation {
+		state := NewOpenAIRequestIntegrityState(true, "responses", []byte(before))
+		return state.Check(integrityTestAccount(), []byte(after), RequestIntegrityCheckOptions{})
+	}
+	require.Equal(t, "expected_transform", check(head+update+user, head+update+prefix+user).Status)
+	for _, tc := range []struct{ name, before, after string }{
+		{"changed instruction", head + system + user, head + strings.Replace(developer, "Keep me", "Edited", 1) + user},
+		{"reverse role change", head + developer + user, head + system + user},
+		{"user removed", head + system + user, head + strings.TrimSuffix(developer, ",") + "]}"},
+		{"unexpected prefix", head + user, head + developer + user},
+		{"wrong position", head + update + user, head + prefix + update + user},
+		{"continuation", continuation + user, continuation + prefix + user},
+		{"client prefix present", head + developer + user, head + prefix + developer + user},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := check(tc.before, tc.after)
+			require.Equal(t, "difference", got.Status, "%+v", got)
+			require.NotContains(t, got.RuleCodes, "codex_default_developer_prefix")
+		})
+	}
+	got := check(head+update+user, head+update+prefix+strings.Replace(user, "Hi", "Edited", 1))
+	require.Equal(t, []string{"input.before[1].after[2].content[0].text"}, got.ChangedFields)
 }
 
 func TestOpenAIRequestIntegrityInputAlignmentReportsStructuralChangesOnce(t *testing.T) {

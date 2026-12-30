@@ -2,6 +2,7 @@ package service
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -63,7 +64,11 @@ func canonicalizeRequestIntegrityCodex(body map[string]any, rules map[string]boo
 			}
 		}
 	}
-	inputIndices = canonicalizeRequestIntegritySystem(body, rules, inputIndices)
+	model, _ := body["model"].(string)
+	cacheablePrefix := usesCacheableCodexDeveloperPrefix(model)
+	if !cacheablePrefix {
+		inputIndices = canonicalizeRequestIntegritySystem(body, rules, inputIndices)
+	}
 	if instructions, ok := body["instructions"].(string); body["instructions"] == nil || (ok && strings.TrimSpace(instructions) == "") {
 		if _, present := body["instructions"]; present {
 			rules["empty_instructions"] = true
@@ -154,7 +159,7 @@ func canonicalizeRequestIntegrityCodex(body map[string]any, rules map[string]boo
 			}
 		}
 		typ, _ := item["type"].(string)
-		if typ == "" && (item["role"] == "user" || item["role"] == "assistant" || item["role"] == "developer") {
+		if typ == "" && (item["role"] == "user" || item["role"] == "assistant" || item["role"] == "developer" || (cacheablePrefix && item["role"] == "system")) {
 			writeItem()
 			typ, item["type"] = "message", "message"
 			rules["input_message_shape"] = true
@@ -228,6 +233,55 @@ func canonicalizeRequestIntegrityCodex(body map[string]any, rules map[string]boo
 		}
 	}
 	return inputIndices
+}
+
+// Only project transformations witnessed in the outgoing copy. When a tool
+// declaration is compacted, every matching reference must follow it.
+func alignRequestIntegrityCodexInput(before, after map[string]any, cacheable bool, rules map[string]bool) {
+	input, _ := before["input"].([]any)
+	outbound, _ := after["input"].([]any)
+	if len(input) != len(outbound) {
+		return
+	}
+	var compacted map[string]string
+	for i, raw := range input {
+		item, _ := raw.(map[string]any)
+		sent, _ := outbound[i].(map[string]any)
+		if cacheable && item["role"] == "system" && sent["role"] == "developer" {
+			sent["role"] = "system"
+			rules["system_message_to_developer"] = true
+		}
+		if item["type"] != "additional_tools" || sent["type"] != "additional_tools" {
+			continue
+		}
+		id, _ := item["id"].(string)
+		compact := normalizeCodexAdditionalToolsID(id)
+		if compact == id || sent["id"] != compact {
+			continue
+		}
+		if compacted == nil {
+			compacted = make(map[string]string)
+		}
+		compacted[id] = compact
+		rules["additional_tools_id_compaction"] = true
+	}
+	if len(compacted) == 0 {
+		return
+	}
+	input = slices.Clone(input)
+	before["input"] = input
+	for i, raw := range input {
+		item, _ := raw.(map[string]any)
+		if item["type"] != "item_reference" && item["type"] != "additional_tools" {
+			continue
+		}
+		id, _ := item["id"].(string)
+		if compact, ok := compacted[id]; ok {
+			expected := cloneRequestIntegrityObject(item)
+			expected["id"] = compact
+			input[i] = expected
+		}
+	}
 }
 
 func flattenRequestIntegrityFunction(tool map[string]any) (map[string]any, bool) {

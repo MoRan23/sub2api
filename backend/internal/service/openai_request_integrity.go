@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -172,11 +173,24 @@ func (s *OpenAIRequestIntegrityState) Check(account *Account, wire []byte, opts 
 		// The default must come from the independently selected model and the
 		// same missing-instructions guard used by forwarding. Never derive a
 		// supposedly trusted default from arbitrary outbound instructions.
-		if shouldApplyDefaultCodexInstructions(before) {
-			model, _ := before["model"].(string)
-			if expected := strings.TrimSpace(opts.ExpectedModel); expected != "" {
-				model = expected
+		model, _ := before["model"].(string)
+		if expected := strings.TrimSpace(opts.ExpectedModel); expected != "" {
+			model = expected
+		}
+		cacheable := usesCacheableCodexDeveloperPrefix(model)
+		input, _ := before["input"].([]any)
+		outbound, _ := after["input"].([]any)
+		if cacheable && isInstructionsEmpty(before) && isInstructionsEmpty(after) && len(outbound) == len(input)+1 &&
+			strings.TrimSpace(firstNonEmptyString(before["previous_response_id"])) == "" {
+			if pos := cacheableCodexDefaultPosition(input); pos >= 0 && reflect.DeepEqual(outbound[pos], cacheableCodexDefaultMessage(model)) {
+				// Only the decoded outbound slice is owned by this attempt.
+				outbound = slices.Delete(outbound, pos, pos+1)
+				after["input"] = outbound
+				afterInputIndices = slices.Delete(afterInputIndices, pos, pos+1)
+				rules["codex_default_developer_prefix"] = true
 			}
+		}
+		if shouldApplyDefaultCodexInstructions(before) {
 			instructions := defaultCodexSynthInstructions(model)
 			if actual, ok := after["instructions"].(string); ok && instructions != "" && actual == instructions {
 				before["instructions"] = instructions
@@ -204,6 +218,7 @@ func (s *OpenAIRequestIntegrityState) Check(account *Account, wire []byte, opts 
 				rules["compat_todo_guard"] = true
 			}
 		}
+		alignRequestIntegrityCodexInput(before, after, cacheable, rules)
 		for _, field := range []string{"max_output_tokens", "max_completion_tokens"} {
 			if _, present := before[field]; present {
 				if _, present = after[field]; !present {

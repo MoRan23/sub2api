@@ -89,10 +89,24 @@ func TestOpenAIWSIntegrityCapturesEachClientTurnBeforeAdaptation(t *testing.T) {
 					defer client.CloseNow()
 					var requestContext *gin.Context
 					var previousState *OpenAIRequestIntegrityState
+					var firstThread string
 					for turn := 1; turn <= 2; turn++ {
-						baseline := []byte(fmt.Sprintf(`{"type":"response.create","model":"client-model","stream":true,"instructions":"instruction","input":[{"role":"user","content":[{"type":"input_text","text":"turn %d"}]}]}`, turn))
+						// Anonymous daily passthrough needs an actual continuation to reuse the socket.
+						var continuation string
+						if daily && mode == OpenAIWSIngressModePassthrough && turn == 2 {
+							continuation = `"previous_response_id":"resp_integrity_1",`
+						}
+						baseline := []byte(fmt.Sprintf(`{"type":"response.create","model":"client-model","stream":true,%s"instructions":"instruction","input":[{"role":"user","content":[{"type":"input_text","text":"turn %d"}]}]}`, continuation, turn))
 						require.NoError(t, client.Write(ctx, coderws.MessageText, baseline))
 						wire := requirePassthroughUpstreamWrite(t, staged, 3*time.Second)
+						if daily && mode == OpenAIWSIngressModePassthrough {
+							thread := gjson.GetBytes(wire, "client_metadata.thread_id").String()
+							require.NotEmpty(t, thread)
+							if turn == 1 {
+								firstThread = thread
+							}
+							require.Equal(t, firstThread, thread)
+						}
 						if requestContext == nil {
 							requestContext = <-contexts
 						}
