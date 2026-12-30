@@ -461,7 +461,7 @@ func TestNewConfiguredCodexModelDescriptorUsesProviderMetadataAndSafeFallback(t 
 	require.False(t, custom.SupportsParallelToolCalls)
 	require.NotEmpty(t, custom.ModelMessages.InstructionsTemplate)
 	require.Equal(t, "auto", custom.DefaultReasoningSummary)
-	require.Equal(t, configuredCodexTruncationPolicy{Mode: "bytes", Limit: 10_000}, custom.TruncationPolicy)
+	require.Equal(t, configuredCodexTruncationPolicy{Mode: "tokens", Limit: 10_000}, custom.TruncationPolicy)
 }
 
 func TestBuildCodexModelsManifestUsesGPT6AstraInstructions(t *testing.T) {
@@ -1469,6 +1469,25 @@ func TestBuildCodexModelsManifestForGroupFallsBackWhenCapabilityLookupFails(t *t
 	require.Len(t, models, 2)
 	require.Equal(t, []any{"text"}, models[0]["input_modalities"])
 	require.Equal(t, []any{"text"}, models[1]["input_modalities"])
+}
+
+func TestMergeConfiguredCodexModelsManifestDefaultsOnlyMissingTruncationFields(t *testing.T) {
+	const source = `{"models":[
+		{"slug":"deepseek-v4.1-flash-1214","visibility":"list","truncation_policy":null},
+		{"slug":"custom","visibility":"list","truncation_policy":{"limit":16000}},
+		{"slug":"explicit","visibility":"list","truncation_policy":{"mode":"bytes","limit":32000,"extra":true}}
+	]}`
+	body, changed, err := mergeConfiguredCodexModelsManifest([]byte(source), nil, nil, false, nil, false)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.JSONEq(t, `{"models":[
+		{"slug":"deepseek-v4.1-flash-1214","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"custom","visibility":"list","truncation_policy":{"mode":"tokens","limit":16000}},
+		{"slug":"explicit","visibility":"list","truncation_policy":{"mode":"bytes","limit":32000,"extra":true}}
+	]}`, string(body))
+	_, changed, err = mergeConfiguredCodexModelsManifest(body, nil, nil, false, nil, false)
+	require.NoError(t, err)
+	require.False(t, changed)
 }
 
 func TestMergeGroupConfiguredCodexModelsInjectsCurrentGroupAliases(t *testing.T) {

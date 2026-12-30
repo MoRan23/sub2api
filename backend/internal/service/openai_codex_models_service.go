@@ -374,6 +374,9 @@ type configuredCodexTruncationPolicy struct {
 	Limit int64  `json:"limit"`
 }
 
+var defaultCodexTruncationPolicy = configuredCodexTruncationPolicy{Mode: "tokens", Limit: configuredCodexToolOutputMaxTokens}
+var defaultCodexTruncationJSON, _ = json.Marshal(defaultCodexTruncationPolicy)
+
 type configuredCodexServiceTier struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -479,7 +482,7 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		SupportsReasoningSummaryParameter: true,
 		DefaultReasoningSummary:           "auto",
 		WebSearchToolType:                 "text",
-		TruncationPolicy:                  configuredCodexTruncationPolicy{Mode: "bytes", Limit: configuredCodexToolOutputMaxTokens},
+		TruncationPolicy:                  defaultCodexTruncationPolicy,
 		ContextWindow:                     configuredCodexFallbackContext,
 		MaxContextWindow:                  configuredCodexFallbackContext,
 		EffectiveContextWindowPercent:     95,
@@ -562,7 +565,6 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 			descriptor.DefaultReasoningLevel = &defaultReasoningLevel
 			descriptor.SupportedReasoningLevels = configuredCodexGPTReasoningLevels(modelID)
 			descriptor.DefaultReasoningSummary = "none"
-			descriptor.TruncationPolicy = configuredCodexTruncationPolicy{Mode: "tokens", Limit: configuredCodexToolOutputMaxTokens}
 			if isOpenAIGPT56Model(modelID) || isOpenAIGPT6Model(modelID) {
 				descriptor.MaxContextWindow = configuredCodexGPT56MaxContext
 			}
@@ -1664,11 +1666,11 @@ func mergeConfiguredCodexModelsManifest(
 				continue
 			}
 		}
-		visibleModel, visibilityChanged, err := codexModelWithVisibility(rawModel, "list")
+		visibleModel, modelChanged, err := listedCodexModel(rawModel)
 		if err != nil {
 			return nil, false, err
 		}
-		changed = changed || visibilityChanged
+		changed = changed || modelChanged
 		seen[descriptor.Slug] = struct{}{}
 		merged = append(merged, visibleModel)
 	}
@@ -1723,22 +1725,23 @@ func codexModelHidden(rawModel json.RawMessage) bool {
 	return strings.EqualFold(strings.TrimSpace(descriptor.Visibility), "hide")
 }
 
-func codexModelWithVisibility(rawModel json.RawMessage, visibility string) (json.RawMessage, bool, error) {
+func completeCodexTruncationPolicy(fields map[string]json.RawMessage) (bool, error) {
+	return mergeMissingCodexModelFields(fields, map[string]json.RawMessage{"truncation_policy": defaultCodexTruncationJSON})
+}
+
+func listedCodexModel(rawModel json.RawMessage) (json.RawMessage, bool, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(rawModel, &fields); err != nil {
 		return nil, false, err
 	}
-	var current string
-	if rawVisibility, ok := fields["visibility"]; ok {
-		if err := json.Unmarshal(rawVisibility, &current); err == nil && current == visibility {
-			return rawModel, false, nil
-		}
-	}
-	rawVisibility, err := json.Marshal(visibility)
+	changed, err := completeCodexTruncationPolicy(fields)
 	if err != nil {
 		return nil, false, err
 	}
-	fields["visibility"] = rawVisibility
+	if !changed && string(fields["visibility"]) == `"list"` {
+		return rawModel, false, nil
+	}
+	fields["visibility"] = json.RawMessage(`"list"`)
 	updated, err := json.Marshal(fields)
 	if err != nil {
 		return nil, false, err

@@ -164,6 +164,18 @@ func TestDeepSeekCyberCatalogOverrideOptIn(t *testing.T) {
 			enabled, err := buildCodexModelsManifestForAccounts(platform, models, []Account{account}, group, nil, true)
 			require.NoError(t, err)
 			require.JSONEq(t, string(deepSeekFlashCyberDescriptorJSON), string(deepSeekCyberCatalogModels(t, enabled)[0]))
+			for _, body := range [][]byte{disabled, enabled} {
+				var catalog struct {
+					Models []struct {
+						Policy configuredCodexTruncationPolicy `json:"truncation_policy"`
+					} `json:"models"`
+				}
+				require.NoError(t, json.Unmarshal(body, &catalog))
+				require.Len(t, catalog.Models, 2)
+				for _, model := range catalog.Models {
+					require.Equal(t, configuredCodexTruncationPolicy{Mode: "tokens", Limit: 10_000}, model.Policy)
+				}
+			}
 			group.DeepSeekCyberCatalogOverride = false
 			restored, err := buildCodexModelsManifestForAccounts(platform, models, []Account{account}, group, nil, true)
 			require.NoError(t, err)

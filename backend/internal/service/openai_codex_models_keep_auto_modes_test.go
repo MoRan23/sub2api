@@ -28,7 +28,10 @@ func TestMergeGroupConfiguredCodexModelsKeepsHiddenAutoModesWhenEnabled(t *testi
 	}
 
 	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), keepHiddenAutoModesGroup(81, true), manifest, ""))
-	require.JSONEq(t, `{"models":[{"slug":"gpt-5.6","visibility":"list"},{"slug":"codex-auto-review","visibility":"list","model_messages":{"auto_review":{"enabled":true}}}]}`, string(manifest.Body))
+	require.JSONEq(t, `{"models":[
+		{"slug":"gpt-5.6","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"codex-auto-review","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000},"model_messages":{"auto_review":{"enabled":true}}}
+	]}`, string(manifest.Body))
 	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
 	require.NotEqual(t, `W/"upstream-catalog"`, manifest.ETag)
 	require.Equal(t, "hide", decodeCodexManifestModels(t, upstreamBody)[1]["visibility"])
@@ -44,7 +47,13 @@ func TestMergeGroupConfiguredCodexModelsListsAuthorizedEntriesWithFinalETag(t *t
 	manifest := &OpenAIModelsResponse{Body: []byte(source), ETag: `W/"upstream"`}
 	require.NoError(t, svc.MergeGroupConfiguredCodexModels(context.Background(), group, manifest, manifest.ETag))
 	require.False(t, manifest.NotModified, "the old upstream ETag cannot hide the visibility change")
-	require.JSONEq(t, `{"vendor":null,"models":[{"slug":"gpt-5.6-sol","visibility":"list","model_messages":{"instructions_template":"keep me"}},{"slug":"gpt-5.6-terra","visibility":"list"},{"slug":"nullable","visibility":"list"},{"slug":"missing","visibility":"list"},{"slug":"listed","visibility":"list"}]}`, string(manifest.Body))
+	require.JSONEq(t, `{"vendor":null,"models":[
+		{"slug":"gpt-5.6-sol","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000},"model_messages":{"instructions_template":"keep me"}},
+		{"slug":"gpt-5.6-terra","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"nullable","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"missing","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"listed","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}}
+	]}`, string(manifest.Body))
 	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
 
 	next := &OpenAIModelsResponse{Body: []byte(source), ETag: `W/"upstream"`}

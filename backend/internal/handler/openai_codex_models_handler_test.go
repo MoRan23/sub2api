@@ -663,9 +663,12 @@ func requireSparseCodexModelsHandlerSource(t *testing.T, recorder *httptest.Resp
 		t.Fatalf("slug: got %v, want %q", got, slug)
 	}
 	require.Equal(t, "unified_exec", model["shell_type"])
+	policy, err := json.Marshal(model["truncation_policy"])
+	require.NoError(t, err)
+	require.JSONEq(t, `{"mode":"tokens","limit":10000}`, string(policy))
 	// The selected upstream supplies only the slug. Preserve that descriptor
 	// instead of adding capabilities or instructions from a different source.
-	for _, field := range []string{"supported_reasoning_levels", "model_messages", "truncation_policy", "input_modalities"} {
+	for _, field := range []string{"supported_reasoning_levels", "model_messages", "input_modalities"} {
 		require.NotContains(t, model, field)
 	}
 }

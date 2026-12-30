@@ -366,7 +366,7 @@ func buildFilteredOpenAIGroupModelsCatalog(filter ChannelModelFilter, group *Gro
 	}
 	for _, id := range ids {
 		if raw := hiddenAuto[id]; raw != nil && !(group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, id)) {
-			descriptors[id], _, err = codexModelWithVisibility(raw, "list")
+			descriptors[id], _, err = listedCodexModel(raw)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -620,6 +620,9 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 		if metadataID != publicID {
 			fields["display_name"], _ = json.Marshal(publicID)
 		}
+	}
+	if _, err := completeCodexTruncationPolicy(fields); err != nil {
+		return nil, err
 	}
 	fields["shell_type"] = json.RawMessage(`"unified_exec"`)
 	fields["visibility"] = json.RawMessage(`"list"`)

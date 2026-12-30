@@ -102,7 +102,7 @@ func TestOpenAIGroupCatalogDaybreakBlueFastIncludesMappedPublicModel(t *testing.
 }
 
 func TestOpenAIGroupCatalogMappingPreservesNativePublicDescriptor(t *testing.T) {
-	const sol = `{"slug":"gpt-5.6-sol","display_name":"Official Sol","visibility":"hide","context_window":272000,"shell_type":"shell_command","service_tiers":[{"id":"priority","name":"Fast","description":"upstream Sol tier"}],"additional_speed_tiers":["fast"],"unknown":{"nested":[1,null]},"model_messages":{"instructions_template":"Sol instructions"},"supports_search_tool":false}`
+	const sol = `{"slug":"gpt-5.6-sol","display_name":"Official Sol","visibility":"hide","context_window":272000,"shell_type":"shell_command","truncation_policy":{"mode":"tokens","limit":16000},"service_tiers":[{"id":"priority","name":"Fast","description":"upstream Sol tier"}],"additional_speed_tiers":["fast"],"unknown":{"nested":[1,null]},"model_messages":{"instructions_template":"Sol instructions"},"supports_search_tool":false}`
 	const blue = `{"slug":"gpt-daybreak-blue-latest","display_name":"Daybreak Blue","visibility":"hide","context_window":999999,"service_tiers":[],"additional_speed_tiers":[],"model_messages":{"instructions_template":"Blue instructions"},"supports_search_tool":true}`
 	both := catalogFixture(`{"models":[` + sol + `,` + blue + `]}`)
 	onlyBlue := catalogFixture(`{"models":[` + blue + `]}`)
@@ -492,6 +492,7 @@ func TestOpenAIGroupCatalogHiddenAutoModesRespectScopeAndRawDescriptor(t *testin
 			expected := make(map[string]json.RawMessage)
 			require.NoError(t, json.Unmarshal([]byte(raw), &expected))
 			expected["visibility"] = json.RawMessage(`"list"`)
+			expected["truncation_policy"] = json.RawMessage(`{"mode":"tokens","limit":10000}`)
 			if tc.explicit {
 				expected["shell_type"] = json.RawMessage(`"unified_exec"`)
 			}
