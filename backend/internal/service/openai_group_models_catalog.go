@@ -366,7 +366,7 @@ func buildFilteredOpenAIGroupModelsCatalog(filter ChannelModelFilter, group *Gro
 	}
 	for _, id := range ids {
 		if raw := hiddenAuto[id]; raw != nil && !(group.ModelAllowlistEnabled() && stringSliceContains(group.ModelAllowlist.Models, id)) {
-			descriptors[id], _, err = listedCodexModel(raw)
+			descriptors[id], _, err = listedCodexModel(raw, id)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -628,6 +628,11 @@ func projectOfficialCodexDescriptor(raw json.RawMessage, publicID, metadataID st
 	fields["visibility"] = json.RawMessage(`"list"`)
 	if _, overridden := codexUserModelDescriptorOverride(canonicalCyberDescriptorID(metadataID)); !overridden {
 		applyGroupModelDeclarations(fields, metadata, metadataID)
+	}
+	if usesDeepSeekCodexProfile(publicID) || usesDeepSeekCodexProfile(metadataID) {
+		if _, err := applyDeepSeekCodexProfile(fields); err != nil {
+			return nil, err
+		}
 	}
 	if !metadata.audioInput {
 		var modalities []string

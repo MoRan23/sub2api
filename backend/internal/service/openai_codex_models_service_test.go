@@ -1473,19 +1473,19 @@ func TestBuildCodexModelsManifestForGroupFallsBackWhenCapabilityLookupFails(t *t
 
 func TestMergeConfiguredCodexModelsManifestDefaultsOnlyMissingTruncationFields(t *testing.T) {
 	const source = `{"models":[
-		{"slug":"deepseek-v4.1-flash-1214","visibility":"list","truncation_policy":null},
+		{"slug":"missing-policy","visibility":"list","truncation_policy":null},
 		{"slug":"custom","visibility":"list","truncation_policy":{"limit":16000}},
 		{"slug":"explicit","visibility":"list","truncation_policy":{"mode":"bytes","limit":32000,"extra":true}}
 	]}`
-	body, changed, err := mergeConfiguredCodexModelsManifest([]byte(source), nil, nil, false, nil, false)
+	body, changed, err := mergeConfiguredCodexModelsManifest([]byte(source), nil, &Group{}, nil, nil, false)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.JSONEq(t, `{"models":[
-		{"slug":"deepseek-v4.1-flash-1214","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
+		{"slug":"missing-policy","visibility":"list","truncation_policy":{"mode":"tokens","limit":10000}},
 		{"slug":"custom","visibility":"list","truncation_policy":{"mode":"tokens","limit":16000}},
 		{"slug":"explicit","visibility":"list","truncation_policy":{"mode":"bytes","limit":32000,"extra":true}}
 	]}`, string(body))
-	_, changed, err = mergeConfiguredCodexModelsManifest(body, nil, nil, false, nil, false)
+	_, changed, err = mergeConfiguredCodexModelsManifest(body, nil, &Group{}, nil, nil, false)
 	require.NoError(t, err)
 	require.False(t, changed)
 }
@@ -1502,6 +1502,7 @@ func TestMergeGroupConfiguredCodexModelsInjectsCurrentGroupAliases(t *testing.T)
 					Credentials: map[string]any{
 						"model_mapping": map[string]any{
 							"deepseek-4-pro": "deepseek-v4-pro",
+							"private-model":  "deepseek-v4-pro",
 						},
 					},
 				},
@@ -1528,9 +1529,11 @@ func TestMergeGroupConfiguredCodexModelsInjectsCurrentGroupAliases(t *testing.T)
 	)
 	require.NoError(t, err)
 	models := decodeCodexManifestModels(t, manifest.Body)
-	require.Len(t, models, 2)
+	require.Len(t, models, 3)
 	require.Equal(t, "gpt-5.6", models[0]["slug"])
 	require.Equal(t, map[string]any{"kept": true}, models[0]["unknown"])
+	require.Equal(t, "private-model", models[2]["slug"])
+	requireDeepSeekCodexProfile(t, deepSeekCyberCatalogModels(t, manifest.Body)[2])
 	requireCompleteConfiguredCodexModel(t, models[1], "deepseek-4-pro")
 	require.EqualValues(t, 1_000_000, models[1]["context_window"])
 	require.EqualValues(t, 1_000_000, models[1]["max_context_window"])
@@ -4134,13 +4137,13 @@ func TestFetchCodexModelsManifestOAuthSharedAcrossGroupsWithIndependentFiltering
 	require.EqualValues(t, 1, calls.Load(), "同一账号两个分组同时请求时只发一次上游请求")
 }
 
-// Scenario: 非 OpenAI GPT 模型的 Codex 提示词不声称自己是 GPT。
+// Scenario: 使用通用模板的非 OpenAI GPT 模型不声称自己是 GPT。
 // Antigravity(Google) 对「Codex 提示词 + GPT-5 身份」直接回 429 RESOURCE_EXHAUSTED。
 func TestBuildCodexModelsManifestStripsGPTIdentityForNonGPTModels(t *testing.T) {
 	t.Parallel()
 
 	nonGPT := []string{
-		"gemini-3-flash", "claude-sonnet-4-6", "deepseek-v4-flash", "grok-4.3",
+		"gemini-3-flash", "claude-sonnet-4-6", "grok-4.3",
 		"gpt-oss-120b-medium", "company-coding-model", "company-codex-alias",
 	}
 	body, err := BuildCodexModelsManifest(nonGPT)

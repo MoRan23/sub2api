@@ -126,14 +126,39 @@ func TestDeepSeekCyberMappedPublicMetadataWins(t *testing.T) {
 	}
 }
 
-func TestDeepSeekCyberCatalogDoesNotOverrideOtherModels(t *testing.T) {
-	for _, id := range []string{deepSeekFlashCyberCatalogModel, "deepseek-flash", "deepseek-v4-pro", "deepseek-flash-cyber-preview", "deepseek-flash-cyber-custom", "gpt-6-cyber"} {
+func requireDeepSeekCodexProfile(t *testing.T, raw json.RawMessage) {
+	t.Helper()
+	var model struct {
+		Mode     string                       `json:"tool_mode"`
+		Patch    string                       `json:"apply_patch_tool_type"`
+		Search   *bool                        `json:"supports_search_tool"`
+		Web      string                       `json:"web_search_tool_type"`
+		Base     string                       `json:"base_instructions"`
+		Messages configuredCodexModelMessages `json:"model_messages"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &model))
+	require.Equal(t, "code_mode_only", model.Mode)
+	require.Equal(t, "freeform", model.Patch)
+	require.NotNil(t, model.Search)
+	require.False(t, *model.Search)
+	require.Equal(t, "text_and_image", model.Web)
+	require.Contains(t, model.Base, "You are Codex, an agent based on GPT-6. You and the user share one workspace,")
+	require.Equal(t, deepSeekCodexInstructions, model.Base)
+	require.Equal(t, model.Base, model.Messages.InstructionsTemplate)
+}
+
+func TestDeepSeekCyberCatalogSharesOnlyToolsAndInstructions(t *testing.T) {
+	requireDeepSeekCodexProfile(t, deepSeekFlashCyberDescriptorJSON)
+	for _, id := range []string{deepSeekFlashCyberCatalogModel, "deepseek-flash", "deepseek-v4-pro", "deepseek-v4.1-flash-1214", "deepseek-v4.1-flash-fast", "provider/deepseek-v4.1-flash-eco", "deepseek-flash-cyber-custom"} {
 		body, err := BuildCodexModelsManifest([]string{id})
 		require.NoError(t, err)
-		var fields map[string]json.RawMessage
-		require.NoError(t, json.Unmarshal(deepSeekCyberCatalogModels(t, body)[0], &fields))
-		require.NotContains(t, fields, "base_instructions")
+		raw := deepSeekCyberCatalogModels(t, body)[0]
+		requireDeepSeekCodexProfile(t, raw)
+		require.NotContains(t, string(raw), `"multi_agent_version":"v2"`)
 	}
+	other, err := BuildCodexModelsManifest([]string{"gpt-6-cyber", "not-deepseek-flash"})
+	require.NoError(t, err)
+	require.NotContains(t, string(other), `"base_instructions"`)
 	body, err := BuildCodexModelsManifest(nil)
 	require.NoError(t, err)
 	require.Empty(t, deepSeekCyberCatalogModels(t, body))
@@ -142,6 +167,30 @@ func TestDeepSeekCyberCatalogDoesNotOverrideOtherModels(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, before, string(deepSeekFlashCyberDescriptorJSON))
 	require.JSONEq(t, `"deepseek-flash-cyber"`, string(deepSeekFlashCyberDescriptorFields["slug"]))
+}
+
+func TestDeepSeekCodexProfileOverridesStaleCatalogFields(t *testing.T) {
+	const entry = `{"slug":"deepseek-v4.1-flash-1214","tool_mode":null,"apply_patch_tool_type":null,"supports_search_tool":true,"web_search_tool_type":"text","base_instructions":"old","model_messages":{"instructions_template":"old","extension":42},"truncation_policy":null}`
+	source := []byte(`{"models":[` + entry + `]}`)
+	merged, changed, err := mergeConfiguredCodexModelsManifest(source, nil, &Group{}, nil, nil, false)
+	require.NoError(t, err)
+	require.True(t, changed)
+	_, changed, err = mergeConfiguredCodexModelsManifest(merged, nil, &Group{}, nil, nil, false)
+	require.NoError(t, err)
+	require.False(t, changed)
+	apiKey, err := completeAPIKeyCodexModelsManifestMetadata(source, true, nil)
+	require.NoError(t, err)
+	alias, err := projectOfficialCodexDescriptor(json.RawMessage(entry), "private-model", "deepseek-v4.1-flash-1214", nil, codexModelMetadataOverride{})
+	require.NoError(t, err)
+	require.Equal(t, "private-model", parseRawJSONView(alias).Get("slug").String())
+	for _, raw := range []json.RawMessage{deepSeekCyberCatalogModels(t, merged)[0], deepSeekCyberCatalogModels(t, apiKey)[0], alias} {
+		requireDeepSeekCodexProfile(t, raw)
+		require.Equal(t, int64(42), parseRawJSONView(raw).Get("model_messages.extension").Int())
+		require.Equal(t, "tokens", parseRawJSONView(raw).Get("truncation_policy.mode").String())
+	}
+	account := deepSeekCyberCatalogAccount(t, PlatformOpenAI, `{"alias":"deepseek-v4.1-flash-fast"}`)
+	body := convertOpenAIModelListToCodexManifestForAccount([]byte(`{"data":[{"id":"alias","tool_mode":null,"supports_search_tool":true,"apply_patch_tool_type":null}]}`), &account)
+	requireDeepSeekCodexProfile(t, deepSeekCyberCatalogModels(t, body)[0])
 }
 
 func TestDeepSeekCyberCatalogOverrideOptIn(t *testing.T) {
@@ -198,6 +247,7 @@ func TestDeepSeekCyberCatalogOverrideCacheAndUpstreamPreservation(t *testing.T) 
 		return result
 	}
 	disabled := load("")
+	requireDeepSeekCodexProfile(t, deepSeekCyberCatalogModels(t, disabled.Body)[0])
 	require.Contains(t, string(disabled.Body), `"display_name":"Provider original"`)
 	require.Contains(t, string(disabled.Body), `"provider_field":null`)
 	require.NotContains(t, string(disabled.Body), `"multi_agent_version":"v2"`)

@@ -164,8 +164,8 @@ func (s *OpenAIGatewayService) BuildGroupConfiguredCodexModelsManifest(
 	body, _, err = mergeConfiguredCodexModelsManifest(
 		body,
 		nil,
-		group.ModelAllowlist.Models,
-		group.ModelAllowlistEnabled(),
+		group,
+		catalog,
 		s.channelService.modelListingFilter(ctx, group.ID),
 		false,
 	)
@@ -211,8 +211,8 @@ func (s *OpenAIGatewayService) MergeGroupConfiguredCodexModels(
 	body, changed, err := mergeConfiguredCodexModelsManifest(
 		manifest.Body,
 		configuredModels,
-		group.ModelAllowlist.Models,
-		group.ModelAllowlistEnabled(),
+		group,
+		accounts,
 		s.channelService.modelListingFilter(ctx, group.ID),
 		group.CodexModelsManifestConfig.KeepHiddenAutoModes,
 	)
@@ -420,6 +420,7 @@ type configuredCodexModelDescriptor struct {
 	AvailabilityNUX                   any                             `json:"availability_nux"`
 	Upgrade                           any                             `json:"upgrade"`
 	ModelMessages                     configuredCodexModelMessages    `json:"model_messages"`
+	BaseInstructions                  string                          `json:"base_instructions,omitempty"`
 	IncludeSkillsUsageInstructions    bool                            `json:"include_skills_usage_instructions"`
 	IncludePluginUsageInstructions    bool                            `json:"include_plugin_usage_instructions"`
 	IncludeAppsUsageInstructions      bool                            `json:"include_apps_usage_instructions"`
@@ -461,6 +462,16 @@ type codexModelMetadataOverride struct {
 	inputModalitiesConflict bool
 }
 
+func (d *configuredCodexModelDescriptor) applyDeepSeekProfile() {
+	patchType := "freeform"
+	d.ApplyPatchToolType = &patchType
+	d.ToolMode = "code_mode_only"
+	d.SupportsSearchTool = false
+	d.WebSearchToolType = "text_and_image"
+	d.BaseInstructions = deepSeekCodexInstructions
+	d.ModelMessages.InstructionsTemplate = deepSeekCodexInstructions
+}
+
 func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescriptor {
 	modelID = strings.TrimSpace(modelID)
 	noReasoningLevel := "none"
@@ -490,6 +501,9 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		InputModalities:                   []string{"text"},
 	}
 
+	if usesDeepSeekCodexProfile(modelID) {
+		descriptor.applyDeepSeekProfile()
+	}
 	if isDeepSeekFlashCodexModel(modelID) {
 		descriptor.InputModalities = []string{"text", "image"}
 	}
@@ -741,14 +755,17 @@ var codexGPTIdentityPatterns = []struct {
 // codexInstructionsTemplateForModel returns the Codex base prompt advertised for
 // modelID in the models manifest.
 //
-// OpenAI GPT models keep the bundled prompt verbatim. Every other family the
-// manifest can list (Gemini, Claude, DeepSeek, Grok, gpt-oss, custom aliases)
-// gets the same prompt without the GPT self-identification: the claim is false
+// DeepSeek shares the administrator's Cyber prompt verbatim. OpenAI GPT models
+// keep the bundled prompt. Other families (Gemini, Claude, Grok, gpt-oss, aliases)
+// get the same prompt without the GPT self-identification: the claim is false
 // for those models, and Google's Antigravity backend answers requests whose
 // system prompt is the Codex prompt carrying a "GPT-5" identity with
 // 429 RESOURCE_EXHAUSTED — which also puts the account into rate-limit
 // cooldown. Codex sends this template as `instructions` for the selected model.
 func codexInstructionsTemplateForModel(modelID string) string {
+	if usesDeepSeekCodexProfile(modelID) {
+		return deepSeekCodexInstructions
+	}
 	base := openai.CodexBaseInstructionsForModel(modelID)
 	if codexModelKeepsGPTIdentity(modelID) {
 		return base
@@ -1110,7 +1127,7 @@ func buildCodexModelsManifest(
 		}
 		descriptor := newConfiguredCodexModelDescriptor(metadataModelID)
 		descriptor.Slug = modelID
-		descriptor.SupportsSearchTool = searchToolModels[modelID]
+		descriptor.SupportsSearchTool = searchToolModels[modelID] && !usesDeepSeekCodexProfile(metadataModelID)
 		if metadata, ok := modelMetadata[modelID]; ok {
 			applyUpstreamModelMetadataToCodexDescriptor(&descriptor, metadata)
 		}
@@ -1123,6 +1140,9 @@ func buildCodexModelsManifest(
 		if metadataModelID != modelID {
 			descriptor.DisplayName = modelID
 			descriptor.Description = configuredCodexCustomDescription
+			if usesDeepSeekCodexProfile(modelID) {
+				descriptor.applyDeepSeekProfile()
+			}
 		}
 		encoded, err := json.Marshal(descriptor)
 		if err != nil {
@@ -1134,6 +1154,11 @@ func buildCodexModelsManifest(
 				return nil, err
 			}
 			applyCodexToolCapabilities(fields, capabilities, true)
+			if usesDeepSeekCodexProfile(modelID) || usesDeepSeekCodexProfile(metadataModelID) {
+				if _, err := applyDeepSeekCodexProfile(fields); err != nil {
+					return nil, err
+				}
+			}
 			encoded, err = json.Marshal(fields)
 			if err != nil {
 				return nil, err
@@ -1608,8 +1633,8 @@ func BuildDeepSeekCodexModelsManifest(modelIDs []string) ([]byte, error) {
 func mergeConfiguredCodexModelsManifest(
 	body []byte,
 	configuredModels []string,
-	selectedModels []string,
-	filterBySelection bool,
+	group *Group,
+	accounts []Account,
 	channelFilter ChannelModelFilter,
 	keepHiddenAutoModes bool,
 ) ([]byte, bool, error) {
@@ -1622,6 +1647,8 @@ func mergeConfiguredCodexModelsManifest(
 		return nil, false, err
 	}
 
+	selectedModels := group.ModelAllowlist.Models
+	filterBySelection := group.ModelAllowlistEnabled()
 	selected := make(map[string]struct{}, len(selectedModels))
 	for _, modelID := range selectedModels {
 		modelID = strings.TrimSpace(modelID)
@@ -1666,7 +1693,7 @@ func mergeConfiguredCodexModelsManifest(
 				continue
 			}
 		}
-		visibleModel, modelChanged, err := listedCodexModel(rawModel)
+		visibleModel, modelChanged, err := listedCodexModel(rawModel, descriptor.Slug)
 		if err != nil {
 			return nil, false, err
 		}
@@ -1690,7 +1717,11 @@ func mergeConfiguredCodexModelsManifest(
 		if _, exists := seen[modelID]; exists {
 			continue
 		}
-		rawModel, err := json.Marshal(newConfiguredCodexModelDescriptor(modelID))
+		descriptor := newConfiguredCodexModelDescriptor(modelID)
+		if !usesDeepSeekCodexProfile(modelID) && usesDeepSeekCodexProfile(openAIGroupCatalogMetadataTarget(group, accounts, modelID)) {
+			descriptor.applyDeepSeekProfile()
+		}
+		rawModel, err := json.Marshal(descriptor)
 		if err != nil {
 			return nil, false, err
 		}
@@ -1729,7 +1760,7 @@ func completeCodexTruncationPolicy(fields map[string]json.RawMessage) (bool, err
 	return mergeMissingCodexModelFields(fields, map[string]json.RawMessage{"truncation_policy": defaultCodexTruncationJSON})
 }
 
-func listedCodexModel(rawModel json.RawMessage) (json.RawMessage, bool, error) {
+func listedCodexModel(rawModel json.RawMessage, modelID string) (json.RawMessage, bool, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(rawModel, &fields); err != nil {
 		return nil, false, err
@@ -1737,6 +1768,13 @@ func listedCodexModel(rawModel json.RawMessage) (json.RawMessage, bool, error) {
 	changed, err := completeCodexTruncationPolicy(fields)
 	if err != nil {
 		return nil, false, err
+	}
+	if usesDeepSeekCodexProfile(modelID) {
+		updated, err := applyDeepSeekCodexProfile(fields)
+		if err != nil {
+			return nil, false, err
+		}
+		changed = changed || updated
 	}
 	if !changed && string(fields["visibility"]) == `"list"` {
 		return rawModel, false, nil
@@ -2938,15 +2976,15 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			continue
 		}
 
-		completeDescriptor := completeAll || isDeepSeekCodexModel(slug)
-		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(slug)
-		if !completeDescriptor && !forceOfficialImage {
-			continue
-		}
-
 		capabilityModel := slug
 		if account != nil {
 			capabilityModel = account.GetMappedModel(slug)
+		}
+		deepSeek := usesDeepSeekCodexProfile(slug) || usesDeepSeekCodexProfile(capabilityModel)
+		completeDescriptor := completeAll || deepSeek
+		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(slug)
+		if !completeDescriptor && !forceOfficialImage {
+			continue
 		}
 		descriptor := newConfiguredCodexModelDescriptor(slug)
 		// 别名按实际目标补齐模板，避免将 GPT-5.5 的默认提示词发给 Astra。
@@ -3004,6 +3042,13 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 				return nil, fmt.Errorf("complete model %q: %w", slug, err)
 			}
 			modelChanged = merged || modelChanged
+		}
+		if deepSeek {
+			updated, err := applyDeepSeekCodexProfile(model)
+			if err != nil {
+				return nil, fmt.Errorf("apply DeepSeek profile for %q: %w", slug, err)
+			}
+			modelChanged = modelChanged || updated
 		}
 		if forceOfficialImage {
 			audioModalities := declaredModalities

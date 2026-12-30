@@ -1,8 +1,11 @@
 package service
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
+
+	"github.com/tidwall/sjson"
 )
 
 // Complete offline fallback verified against local Codex 0.177.4, retaining
@@ -66,6 +69,39 @@ const deepSeekFlashCyberCatalogModel = "deepseek-flash-cyber"
 var deepSeekFlashCyberDescriptorJSON []byte
 
 var deepSeekFlashCyberDescriptorFields = loadDeepSeekFlashCyberDescriptor()
+
+// Only the tools and prompt are shared. The complete Cyber descriptor remains
+// opt-in; other DeepSeek models keep their own context and reasoning settings.
+var deepSeekCodexInstructions = parseRawJSONView(deepSeekFlashCyberDescriptorFields["base_instructions"]).String()
+var deepSeekCodexInstructionsJSON, _ = json.Marshal(deepSeekCodexInstructions)
+
+func usesDeepSeekCodexProfile(modelID string) bool {
+	return isDeepSeekCodexModel(codexProviderQualifiedModelID(modelID))
+}
+
+func applyDeepSeekCodexProfile(fields map[string]json.RawMessage) (bool, error) {
+	changed := false
+	for _, key := range []string{"tool_mode", "apply_patch_tool_type", "supports_search_tool", "web_search_tool_type", "base_instructions"} {
+		value := deepSeekFlashCyberDescriptorFields[key]
+		if key == "base_instructions" {
+			value = deepSeekCodexInstructionsJSON
+		}
+		if !bytes.Equal(fields[key], value) {
+			fields[key] = value
+			changed = true
+		}
+	}
+	messages := fields["model_messages"]
+	if parseRawJSONView(messages).Get("instructions_template").Raw == string(deepSeekCodexInstructionsJSON) {
+		return changed, nil
+	}
+	updated, err := sjson.SetRawBytes(messages, "instructions_template", deepSeekCodexInstructionsJSON)
+	if err != nil {
+		return false, err
+	}
+	fields["model_messages"] = updated
+	return true, nil
+}
 
 func loadDeepSeekFlashCyberDescriptor() map[string]json.RawMessage {
 	var fields map[string]json.RawMessage
