@@ -305,6 +305,15 @@ func (s *outboundIdentityGatewayCacheStub) identityStore() *openAICodexIdentityL
 	return s.store
 }
 
+func (s *outboundIdentityGatewayCacheStub) GetOrCreateOAuthDailyBinding(_ context.Context, keys []string, candidate OpenAIOAuthDailyBinding) (OpenAIOAuthDailyBinding, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail {
+		return OpenAIOAuthDailyBinding{}, errors.New("redis unavailable")
+	}
+	return s.identityStore().dailyBinding(keys, candidate, false), nil
+}
+
 func (s *outboundIdentityGatewayCacheStub) GetOrCreateCodexSession(ctx context.Context, mappingKey, candidate string, ttl time.Duration) (string, error) {
 	s.mu.Lock()
 	s.callCounter++

@@ -222,7 +222,7 @@ func (s *OpenAIGatewayService) buildOpenAIWSHeadersWithBody(
 	// canonical turn metadata、header 和 Responses body 一次解析完整 tuple，
 	// 并把该身份固定到物理 upstream socket。
 	if account != nil && account.UsesOpenAICodexProtocol() {
-		sessionResolution.OutboundIdentityModeEnabled = s.openAIOutboundSessionIdentityTransportEnabledForRequest(ctx, c)
+		sessionResolution.OutboundIdentityModeEnabled = s.openAIOutboundSessionIdentityModeEnabledForAccount(ctx, c, account)
 		logicalSessionKey := strings.TrimSpace(sessionResolution.SessionID)
 		if logicalSessionKey == "" {
 			logicalSessionKey = strings.TrimSpace(sessionResolution.ConversationID)
@@ -455,13 +455,21 @@ func captureOpenAIWSFrameIdentity(payload []byte, currentPlan *OpenAIOAuthIdenti
 	// Each frame owns its key (including omission); only the ingress contract
 	// follows the connection across HTTP/WS bridges and retries.
 	capture.PromptCacheKey.AbsencePolicy = currentPlan.Capture.PromptCacheKey.AbsencePolicy
-	// The physical connection owns one OS/profile/date. Frames may carry new
-	// logical turns, but cannot change the handshake's machine identity.
+	// The handshake owns the OS profile. New daily conversations can start
+	// on a later business day without changing that profile.
 	capture.UserAgent = currentPlan.Capture.UserAgent
 	capture.UserAgentVersion = currentPlan.Capture.UserAgentVersion
 	capture.ThreadOriginator = currentPlan.Capture.ThreadOriginator
 	capture.OSFamily, capture.OSSource = currentPlan.Capture.OSFamily, currentPlan.Capture.OSSource
-	capture.ReceivedAt = currentPlan.Capture.ReceivedAt
+	anonymousDaily := currentPlan.DailyRoot.Enabled && !currentPlan.Capture.Logical.Explicit && !capture.Logical.Explicit
+	continuation := openAIWSFrameContinuesCurrentTurn(payload)
+	if anonymousDaily {
+		capture.continueDailyThread = continuation || strings.TrimSpace(gjson.GetBytes(payload, "previous_response_id").String()) != "" ||
+			gjson.GetBytes(payload, "type").String() == "response.append"
+	}
+	if !currentPlan.DailyRoot.Enabled || capture.continueDailyThread {
+		capture.ReceivedAt = currentPlan.Capture.ReceivedAt
+	}
 	// Environment attributes are connection-stable defaults. A frame may
 	// override them explicitly, but omission must not erase the frozen Codex
 	// environment while resolving a new request turn.
@@ -470,9 +478,10 @@ func captureOpenAIWSFrameIdentity(payload []byte, currentPlan *OpenAIOAuthIdenti
 	// prompt_cache_key and other fallbacks are cache/routing inputs after the
 	// connection has pinned a stable tuple. Only an explicit frame tuple may
 	// replace that tuple.
-	if !capture.Logical.Explicit {
+	if !capture.Logical.Explicit && !anonymousDaily {
 		frameWireProfile := cloneCodexWireProfile(capture.WireProfile)
 		stable := cloneOpenAIOAuthIdentityCapture(currentPlan.Capture)
+		stable.ReceivedAt = capture.ReceivedAt
 		stable.RequestTurn = capture.RequestTurn
 		stable.WireProfile = frameWireProfile
 		// Window signals and candidates belong to this physical ingress frame,
@@ -502,7 +511,7 @@ func captureOpenAIWSFrameIdentity(payload []byte, currentPlan *OpenAIOAuthIdenti
 	}
 
 	if !capture.RequestTurn.Explicit &&
-		openAIWSFrameContinuesCurrentTurn(payload) &&
+		continuation && (!currentPlan.DailyRoot.Enabled || !capture.Logical.Explicit || openAICodexLogicalTurnIdentityEqual(capture.Logical, currentPlan.Capture.Logical)) &&
 		openAICodexRequestTurnSnapshotValid(currentPlan.RequestTurn) {
 		capture.RequestTurn = currentPlan.RequestTurn
 		if turnID, valid := currentPlan.RequestTurn.codexTurnID(capture.WireProfile.RequestKind); valid {

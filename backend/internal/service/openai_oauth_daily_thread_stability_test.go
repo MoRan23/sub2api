@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 func dailyThreadStabilityBody(t *testing.T, session, thread, parent, fork string) []byte {
@@ -63,7 +65,7 @@ func dailyThreadStabilityResolveBody(t *testing.T, svc *OpenAIGatewayService, ac
 	identity := plan.TurnIdentity
 	require.NoError(t, ValidateOpenAICodexTurnIdentity(identity))
 	if svc.oauthDailySessionRotationEnabled(context.Background()) {
-		require.False(t, IsNewOpenAICodexSession(c, identity.SessionID), "allocating a logical child must not mark the existing pool root as newly created")
+		require.False(t, IsNewOpenAICodexSession(c, identity.SessionID), "allocating a thread must not mark the existing pool root as newly created")
 	}
 	for _, carrier := range []string{headers.Get(openAIWSTurnMetadataHeader), gjson.GetBytes(outbound, "client_metadata.x-codex-turn-metadata").String()} {
 		require.Equal(t, identity.SessionID, gjson.Get(carrier, "session_id").String())
@@ -95,11 +97,11 @@ func TestOAuthDailyThreadStabilityRepeatedHTTPMainThread(t *testing.T) {
 		first := dailyThreadStabilityResolve(t, svc, account, 9972, session, session, "", "")
 		require.Equal(t, root, first.SessionID)
 		require.NotEqual(t, root, first.ThreadID)
-		require.Equal(t, root, first.ParentThreadID)
-		require.Equal(t, OpenAICodexTurnRelationDescendant, first.Relation)
+		require.Empty(t, first.ParentThreadID)
+		require.Equal(t, OpenAICodexTurnRelationIndependent, first.Relation)
 		for range 4 {
 			next := dailyThreadStabilityResolve(t, svc, account, 9972, session, session, "", "")
-			require.Equal(t, first, next, "new HTTP turns in one logical thread must reuse its daily child")
+			require.Equal(t, first, next, "new HTTP turns must reuse the same independent thread")
 		}
 	})
 }
@@ -123,6 +125,36 @@ func TestOAuthDailyThreadStabilityRealSubthreadsKeepMappedLineage(t *testing.T) 
 		require.NotEqual(t, child.ThreadID, grandchild.ThreadID)
 		require.Equal(t, grandchild, dailyThreadStabilityResolve(t, svc, account, 9972, session, grandchildKey, thread, thread))
 		require.Equal(t, main, dailyThreadStabilityResolve(t, svc, account, 9972, session, session, "", ""))
+	})
+}
+
+func TestOAuthDailyTurnLineageFollowsRealParentOnly(t *testing.T) {
+	withDailyThreadStabilityStores(t, true, func(t *testing.T, svc *OpenAIGatewayService, account *Account) {
+		session := uuid.NewString()
+		main := dailyThreadStabilityBody(t, session, session, "", "")
+		parentPlan, header, _ := guardianResolvePlan(t, svc, account, 9972, main)
+		parentMeta := gjson.Parse(header.Get(openAIWSTurnMetadataHeader))
+		turn := parentMeta.Get("turn_id").String()
+		require.NotEmpty(t, turn)
+		require.Equal(t, turn, parentMeta.Get("root_turn_id").String())
+		require.False(t, parentMeta.Get("parent_thread_id").Exists())
+
+		child := dailyThreadStabilityBody(t, session, uuid.NewString(), session, "")
+		const path = "client_metadata.x-codex-turn-metadata"
+		metadata, err := sjson.Set(gjson.GetBytes(child, path).String(), "parent_turn_id", turn)
+		require.NoError(t, err)
+		metadata, err = sjson.Set(metadata, "root_turn_id", turn)
+		require.NoError(t, err)
+		child, err = sjson.SetBytes(child, path, metadata)
+		require.NoError(t, err)
+		_, header, out := guardianResolvePlan(t, svc, account, 9972, child)
+		for _, carrier := range []string{header.Get(openAIWSTurnMetadataHeader), gjson.GetBytes(out, path).String()} {
+			require.Equal(t, parentPlan.TurnIdentity.ThreadID, gjson.Get(carrier, "parent_thread_id").String())
+			require.Equal(t, turn, gjson.Get(carrier, "parent_turn_id").String())
+			require.Equal(t, turn, gjson.Get(carrier, "root_turn_id").String())
+			require.NotEqual(t, turn, gjson.Get(carrier, "turn_id").String())
+			require.False(t, gjson.Get(carrier, "forked_from_thread_id").Exists())
+		}
 	})
 }
 
@@ -165,10 +197,14 @@ func TestOAuthDailyThreadStabilityScopesChildrenToResolvedDailyRoot(t *testing.T
 		repo.affinity.Generation = uuid.Must(uuid.NewV7()).String()
 		secondMain := dailyThreadStabilityResolve(t, svc, account, 9972, session, session, "", "")
 		secondChild := dailyThreadStabilityResolve(t, svc, account, 9972, session, thread, session, session)
-		require.Equal(t, repo.affinity.StreamSessionID, secondMain.SessionID)
-		require.NotEqual(t, firstMain.SessionID, secondMain.SessionID)
-		require.NotEqual(t, firstMain.ThreadID, secondMain.ThreadID)
-		require.NotEqual(t, firstChild.ThreadID, secondChild.ThreadID, "real subthreads must also be scoped to the new daily root")
+		require.Equal(t, firstMain, secondMain)
+		require.Equal(t, firstChild, secondChild)
+		newChild := dailyThreadStabilityResolve(t, svc, account, 9972, session, uuid.NewString(), thread, "")
+		require.Equal(t, firstMain.SessionID, newChild.SessionID)
+		require.Equal(t, firstChild.ThreadID, newChild.ParentThreadID)
+		require.Empty(t, newChild.ForkedFromThreadID)
+		newMain := dailyThreadStabilityResolve(t, svc, account, 9972, "fresh", "fresh", "", "")
+		require.Equal(t, repo.affinity.StreamSessionID, newMain.SessionID)
 		require.Equal(t, secondMain.ThreadID, secondChild.ParentThreadID)
 		require.Equal(t, secondMain.ThreadID, secondChild.ForkedFromThreadID)
 		require.Equal(t, secondMain, dailyThreadStabilityResolve(t, svc, account, 9972, session, session, "", ""))
@@ -206,11 +242,17 @@ func TestOAuthDailyThreadStabilityWithoutClientIdentity(t *testing.T) {
 		body := []byte(`{"model":"gpt-5.4","stream":true,"input":"first request"}`)
 		first := dailyThreadStabilityResolveBody(t, svc, account, 9972, body)
 		require.Equal(t, svc.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository).affinity.StreamSessionID, first.SessionID)
-		require.Equal(t, first.SessionID, first.ParentThreadID)
+		require.Empty(t, first.ParentThreadID)
 		nextBody := []byte(`{"model":"gpt-5.4","stream":true,"input":"another request"}`)
-		require.Equal(t, first, dailyThreadStabilityResolveBody(t, svc, account, 9972, nextBody))
+		next := dailyThreadStabilityResolveBody(t, svc, account, 9972, nextBody)
+		require.Equal(t, first.SessionID, next.SessionID)
+		require.NotEqual(t, first.ThreadID, next.ThreadID)
 		otherKey := dailyThreadStabilityResolveBody(t, svc, account, 9973, nextBody)
 		require.NotEqual(t, first.ThreadID, otherKey.ThreadID)
+		shared := []byte(`{"model":"gpt-5.4","stream":true,"input":"hello","prompt_cache_key":"shared","client_metadata":{"x-codex-installation-id":"017e3722-0457-7123-8456-123456789abc"}}`)
+		a := dailyThreadStabilityResolveBody(t, svc, account, 9972, shared)
+		b := dailyThreadStabilityResolveBody(t, svc, account, 9972, shared)
+		require.NotEqual(t, a.ThreadID, b.ThreadID)
 	})
 }
 
@@ -259,6 +301,45 @@ func TestOAuthDailyThreadStabilityConcurrentHTTPMaterialization(t *testing.T) {
 	})
 }
 
+func TestOAuthDailyThreadExpiresAfterSevenIdleDays(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		resetProcessCodexIdentityStore(t)
+		svc, account := guardianIdentityService(t, true)
+		repo := svc.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository)
+		main := dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", "")
+		time.Sleep(6 * 24 * time.Hour)
+		repo.affinity.StreamSessionID = uuid.Must(uuid.NewV7()).String()
+		repo.affinity.BusinessDate = OAuthDailyBusinessDate(time.Now())
+		child := dailyThreadStabilityResolve(t, svc, account, 9972, "a", "b", "a", "")
+		require.Equal(t, main.ThreadID, child.ParentThreadID)
+		time.Sleep(168*time.Hour - time.Second)
+		require.Equal(t, main, dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", ""))
+		time.Sleep(168 * time.Hour)
+		repo.affinity.StreamSessionID = uuid.Must(uuid.NewV7()).String()
+		repo.affinity.BusinessDate = OAuthDailyBusinessDate(time.Now())
+		fresh := dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", "")
+		require.Equal(t, repo.affinity.StreamSessionID, fresh.SessionID)
+		require.NotEqual(t, main.ThreadID, fresh.ThreadID)
+	})
+}
+
+func TestOAuthDailyThreadPromotesAfterStoreRecovery(t *testing.T) {
+	resetProcessCodexIdentityStore(t)
+	svc, account := guardianIdentityService(t, true)
+	cache := &outboundIdentityGatewayCacheStub{fail: true}
+	svc.cache = cache
+	first := dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", "")
+	repo := svc.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository)
+	repo.affinity.StreamSessionID = uuid.Must(uuid.NewV7()).String()
+	repo.affinity.BusinessDate = OAuthDailyBusinessDate(time.Now().Add(24 * time.Hour))
+	cache.fail = false
+	require.Equal(t, first, dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", ""))
+	processOpenAICodexTurnIdentityStore = newOpenAICodexIdentityLocalStore()
+	require.Equal(t, first, dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", ""))
+	cache.fail = true
+	require.Equal(t, first, dailyThreadStabilityResolve(t, svc, account, 9972, "a", "a", "", ""))
+}
+
 func TestOAuthDailyThreadStabilityPrimaryStoreSurvivesLocalReset(t *testing.T) {
 	resetProcessCodexIdentityStore(t)
 	svc, account := guardianIdentityService(t, true)
@@ -277,6 +358,54 @@ func TestOAuthDailyThreadStabilityPrimaryStoreSurvivesLocalReset(t *testing.T) {
 	require.Equal(t, main, dailyThreadStabilityResolve(t, otherService, account, 9972, session, session, "", ""))
 }
 
+func TestOAuthDailySyncIngressUsesSSEUpstream(t *testing.T) {
+	const responses = `{"model":"gpt-5.4","stream":false,"input":"hello"}`
+	for _, test := range []struct{ name, path, body string }{
+		{"responses", "/v1/responses", responses},
+		{"passthrough", "/v1/responses", responses},
+		{"chat", "/v1/chat/completions", `{"model":"gpt-5.4","messages":[{"role":"user","content":"hello"}],"stream":false}`},
+		{"messages", "/v1/messages", `{"model":"claude-sonnet-4-5","max_tokens":16,"messages":[{"role":"user","content":"hello"}],"stream":false}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			resetProcessCodexIdentityStore(t)
+			upstream := &httpUpstreamRecorder{resp: openAICompatSSECompletedResponse("resp_sync", "gpt-5.4")}
+			svc, _ := newOpenAIIdentityPathService(t, true, upstream)
+			daily, _ := guardianIdentityService(t, true)
+			svc.settingService = daily.settingService
+			svc.oauthDailySessionRepo = daily.oauthDailySessionRepo
+			account := newOpenAIIdentityPathOAuthAccount(9971)
+			if test.name == "passthrough" {
+				require.NoError(t, json.Unmarshal([]byte(`{"openai_passthrough":true}`), &account.Extra))
+			}
+			svc.accountRepo = newAuthorizedOpenAIOAuthTestRepo(account)
+			body := []byte(test.body)
+			c, recorder := newOpenAIIdentityPathContext(t, test.path, body, 9972)
+			c.Request.Header.Set("session-id", uuid.Must(uuid.NewV7()).String())
+			ctx := context.Background()
+			var err error
+			switch test.name {
+			case "chat":
+				_, err = svc.ForwardAsChatCompletions(ctx, c, account, body, "compat-path-key", "gpt-5.4")
+			case "messages":
+				_, err = svc.ForwardAsAnthropic(ctx, c, account, body, "compat-path-key", "gpt-5.4")
+			default:
+				_, err = svc.Forward(ctx, c, account, body)
+			}
+			require.NoError(t, err)
+			require.Len(t, upstream.bodies, 1)
+			wireBody := upstream.decodedBody(t, 0)
+			require.Equal(t, "text/event-stream", upstream.lastReq.Header.Get("Accept"))
+			require.Equal(t, gjson.True, gjson.GetBytes(wireBody, "stream").Type)
+			pair := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, wireBody)
+			require.Equal(t, daily.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository).pool.SyncSessionID, pair.SessionID)
+			require.NotEqual(t, pair.SessionID, pair.ThreadID)
+			require.Empty(t, upstream.lastReq.Header.Get("x-codex-parent-thread-id"))
+			require.Equal(t, http.StatusOK, recorder.Code)
+			require.True(t, json.Valid(recorder.Body.Bytes()), "expected a single JSON response, got %s", recorder.Body)
+		})
+	}
+}
+
 func TestOAuthDailyThreadStabilityForwardObservesOneThreadAcrossHTTPRequests(t *testing.T) {
 	resetProcessCodexIdentityStore(t)
 	enableOpenAIIdentityPathFingerprintObservation(t)
@@ -290,36 +419,57 @@ func TestOAuthDailyThreadStabilityForwardObservesOneThreadAcrossHTTPRequests(t *
 	svc.oauthDailySessionRepo = daily.oauthDailySessionRepo
 	account := newOpenAIIdentityPathOAuthAccount(9971)
 	session := uuid.Must(uuid.NewV7()).String()
+	repo := svc.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository)
+	original := repo.affinity
 	var first OpenAIOutboundSessionIdentity
 	for i := range 2 {
 		body := dailyThreadStabilityBody(t, session, session, "", "")
+		if i == 1 {
+			repo.affinity.StreamSessionID = uuid.Must(uuid.NewV7()).String()
+			repo.affinity.BusinessDate = OAuthDailyBusinessDate(time.Now().Add(24 * time.Hour))
+			history := []byte(`[{"type":"function_call","namespace":"collaboration","name":"spawn_agent","call_id":"call_001","arguments":"{}"},{"type":"function_call_output","call_id":"call_001","output":"ok"}]`)
+			var err error
+			body, err = sjson.SetRawBytes(body, "input", history)
+			require.NoError(t, err)
+		}
 		c, _ := newOpenAIIdentityPathContext(t, "/v1/responses", body, 9972)
 		result, err := svc.Forward(context.Background(), c, account, body)
 		require.NoError(t, err)
 		require.NotNil(t, result)
 		identity := requireOpenAIIdentityPathPair(t, upstream.lastReq.Header, upstream.lastBody)
-		require.Equal(t, daily.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository).affinity.StreamSessionID, identity.SessionID)
+		require.Equal(t, original.StreamSessionID, identity.SessionID)
 		if i == 0 {
 			first = identity
+			require.NotContains(t, string(upstream.lastBody), "spawn_agent")
+			continue
 		}
-		require.Equal(t, first, identity, "actual physical HTTP requests must carry the same daily child")
+		require.Equal(t, first, identity)
+		call := gjson.GetBytes(upstream.lastBody, `input.#(name=="spawn_agent")`)
+		output := gjson.GetBytes(upstream.lastBody, `input.#(type=="function_call_output")`)
+		require.Equal(t, "fc_001", call.Get("call_id").String())
+		require.Equal(t, call.Get("call_id").String(), output.Get("call_id").String())
+		require.Equal(t, "ok", output.Get("output").String())
 	}
 	entries := SnapshotFingerprintObservations(0)
 	require.Len(t, entries, 2)
 	for _, entry := range entries {
 		require.Equal(t, first.SessionID, entry.SessionID)
 		require.Equal(t, first.ThreadID, entry.ThreadID)
-		require.Equal(t, first.SessionID, entry.ParentThreadID)
+		require.Empty(t, entry.ParentThreadID)
 		require.True(t, entry.DailyFixedRootEnabled)
+		require.Equal(t, original.BusinessDate, entry.DailyFixedRootBusinessDate)
 	}
 	snapshot := buildFingerprintObservationSnapshot("daily-stability", [32]byte{}, time.Now(), time.Now().Add(time.Minute), entries)
 	require.Len(t, snapshot.sessionsByID, 1)
 	require.Len(t, snapshot.threadsByID, 1)
 	for _, node := range snapshot.sessionsByID {
 		require.Equal(t, 1, node.summary.ThreadCount)
+		require.Zero(t, node.summary.ChildThreadCount)
+		require.False(t, node.summary.HasRootThread)
 		require.Equal(t, 2, node.summary.ObservationCount)
 	}
 	for _, node := range snapshot.threadsByID {
+		require.Equal(t, FingerprintObservationThreadRelationIndependent, node.summary.Relation)
 		require.Equal(t, 2, node.summary.ObservationCount)
 	}
 }

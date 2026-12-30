@@ -27,13 +27,14 @@ import (
 type OpenAICodexTurnRelation string
 
 const (
-	OpenAICodexTurnRelationRoot       OpenAICodexTurnRelation = "root"
-	OpenAICodexTurnRelationDescendant OpenAICodexTurnRelation = "descendant"
+	OpenAICodexTurnRelationRoot        OpenAICodexTurnRelation = "root"
+	OpenAICodexTurnRelationIndependent OpenAICodexTurnRelation = "independent"
+	OpenAICodexTurnRelationDescendant  OpenAICodexTurnRelation = "descendant"
 )
 
 // OpenAICodexTurnIdentity is the server-owned Codex turn identity projected
 // onto an upstream request. A root thread shares its UUIDv7 with the session;
-// descendants keep the session UUID and receive their own thread UUIDv7.
+// independent conversations and descendants each get a separate thread UUIDv7.
 type OpenAICodexTurnIdentity struct {
 	SessionID                        string                  `json:"session_id"`
 	ThreadID                         string                  `json:"thread_id"`
@@ -80,6 +81,10 @@ func ValidateOpenAICodexTurnIdentity(identity OpenAICodexTurnIdentity) error {
 	case OpenAICodexTurnRelationRoot:
 		if sessionID != threadID {
 			return errors.New("openai Codex root identity must use session_id as thread_id")
+		}
+	case OpenAICodexTurnRelationIndependent:
+		if sessionID == threadID || identity.ParentThreadID != "" || identity.ForkedFromThreadID != "" || identity.GuardianClassifierSourceThreadID != "" {
+			return errors.New("openai Codex independent identity requires a separate thread without lineage")
 		}
 	case OpenAICodexTurnRelationDescendant:
 		if sessionID == threadID {
@@ -716,6 +721,7 @@ func newOpenAICodexDescendantIdentity(sessionID string) (OpenAICodexTurnIdentity
 
 type openAICodexLocalEntry struct {
 	key              string
+	dailyBinding     *OpenAIOAuthDailyBinding
 	identity         OpenAICodexTurnIdentity
 	expires          time.Time
 	pendingPromotion bool
@@ -1570,7 +1576,7 @@ func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentity(ctx context.Contex
 }
 
 func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliases(ctx context.Context, c *gin.Context, account *Account, logical OpenAICodexLogicalTurnIdentity, aliases []OpenAICodexLogicalTurnAlias) (OpenAICodexTurnIdentity, bool, error) {
-	identity, ok, _, err := s.resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx, c, account, logical, aliases)
+	identity, ok, _, err := s.resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx, c, account, logical, aliases, OpenAIDailyRootObservation{})
 	return identity, ok, err
 }
 
@@ -1591,7 +1597,7 @@ func IsNewOpenAICodexSession(c *gin.Context, sessionID string) bool {
 	return ok && createdID == sessionID
 }
 
-func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx context.Context, c *gin.Context, account *Account, logical OpenAICodexLogicalTurnIdentity, aliases []OpenAICodexLogicalTurnAlias) (OpenAICodexTurnIdentity, bool, OpenAIOAuthIdentityResolveOutcome, error) {
+func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx context.Context, c *gin.Context, account *Account, logical OpenAICodexLogicalTurnIdentity, aliases []OpenAICodexLogicalTurnAlias, dailyRoot OpenAIDailyRootObservation) (OpenAICodexTurnIdentity, bool, OpenAIOAuthIdentityResolveOutcome, error) {
 	if c != nil {
 		// A retry may switch credential owners or fail before resolving a new
 		// identity. Neither case may inherit a prior account's freshness marker.
@@ -1599,6 +1605,11 @@ func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliasesDetailed
 	}
 	outcome := OpenAIOAuthIdentityResolveNone
 	openAIOutboundSessionIdentityMetrics.resolveTotal.Add(1)
+	if dailyRoot.Enabled && !logical.Explicit {
+		identity, err := newOpenAICodexDescendantIdentity(dailyRoot.SessionID)
+		identity.Relation = OpenAICodexTurnRelationIndependent
+		return identity, err == nil, outcome, err
+	}
 	guardianSource := logical.GuardianClassifierSourceThreadKey
 	guardianParentTurn := logical.GuardianClassifierParentTurnKey
 	logical = normalizeLogicalTuple(openAICodexLogicalTuple{session: logical.SessionKey, thread: logical.ThreadKey, parent: logical.ParentThreadKey, fork: logical.ForkedFromThreadKey}, logical.Source, logical.Explicit)
@@ -1617,32 +1628,11 @@ func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliasesDetailed
 	}
 	apiKeyID := getAPIKeyIDFromContext(c)
 	credentialNamespace := namespace
-	var dailyRoot *OpenAIDailyRootObservation
-	osSelection, osSelected := openAIOAuthOSSelectionFromContext(ctx)
-	if osSelected {
+	if osSelection, osSelected := openAIOAuthOSSelectionFromContext(ctx); osSelected {
 		namespace += "/os/" + osSelection.Profile.OSFamily
-		if osSelection.DailyEnabled && (openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c)) {
-			dailyRoot = &OpenAIDailyRootObservation{Enabled: true, Kind: "stream", OSFamily: osSelection.Profile.OSFamily, BusinessDate: osSelection.DailyBusinessDate, SlotIndex: -1, SessionID: osSelection.DailyStreamRoot}
-			namespace += "/oauth-daily-stream/" + osSelection.DailyStreamRoot
-		}
-	} else if account != nil && account.IsOpenAIOAuth() && s.oauthDailySessionRepo != nil &&
-		s.oauthDailySessionRotationEnabled(ctx) && (openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c)) {
-		affinity, affinityErr := s.oauthDailySessionRepo.GetOrCreateOAuthDailySessionAffinity(
-			ctx, account.ID, apiKeyID, logical.SessionKey, time.Now().UTC(),
-		)
-		if affinityErr != nil {
-			return OpenAICodexTurnIdentity{}, true, OpenAIOAuthIdentityResolveStoreError, affinityErr
-		}
-		root, rootErr := canonicalUUIDv7(affinity.StreamSessionID)
-		if rootErr != nil {
-			return OpenAICodexTurnIdentity{}, true, OpenAIOAuthIdentityResolveStoreError,
-				fmt.Errorf("invalid OAuth daily stream root session: %w", rootErr)
-		}
-		dailyRoot = &OpenAIDailyRootObservation{Enabled: true, Kind: "stream", BusinessDate: affinity.BusinessDate, SlotIndex: affinity.SlotIndex, SessionID: root}
-		// Keep all logical threads and their lineage in the existing atomic
-		// identity store, scoped to this pool generation. The mapper's logical
-		// root becomes a stable child of the daily root at final projection.
-		namespace += "/oauth-daily-stream/" + root
+	}
+	if dailyRoot.Enabled {
+		namespace += "/oauth-daily-" + dailyRoot.Kind + "/" + dailyRoot.SessionID
 	}
 	secret := ""
 	if s != nil && s.cfg != nil {
@@ -1725,23 +1715,22 @@ func (s *OpenAIGatewayService) resolveOpenAICodexTurnIdentityWithAliasesDetailed
 			return OpenAICodexTurnIdentity{}, true, outcome, err
 		}
 	}
-	if dailyRoot != nil {
+	if dailyRoot.Enabled {
 		identity.SessionID = dailyRoot.SessionID
 		if guardianSource == logical.SessionKey {
 			// Keep the source-turn association tied to an actual physical send,
 			// rather than claiming a merely allocated logical root was sent.
 			identity.GuardianClassifierSourceThreadID = lookupOpenAICodexGuardianSourceThread(credentialNamespace, apiKeyID, dailyRoot.SessionID, logical)
 		}
-		if identity.Relation == OpenAICodexTurnRelationRoot || identity.ParentThreadID == "" {
-			identity.ParentThreadID = dailyRoot.SessionID
-		}
 		identity.Relation = OpenAICodexTurnRelationDescendant
-		setOpenAIDailyRootObservation(c, *dailyRoot)
+		if identity.ParentThreadID == "" && identity.ForkedFromThreadID == "" && guardianSource == "" {
+			identity.Relation = OpenAICodexTurnRelationIndependent
+		}
 	}
 	if err := ValidateOpenAICodexTurnIdentity(identity); err != nil {
 		return OpenAICodexTurnIdentity{}, true, outcome, err
 	}
-	if c != nil && state.sessionCreated && dailyRoot == nil {
+	if c != nil && state.sessionCreated && !dailyRoot.Enabled {
 		// A new logical child is not evidence that the shared daily root is new.
 		c.Set(newOpenAICodexSessionContextKey, identity.SessionID)
 	}

@@ -59,6 +59,12 @@ func (s *OpenAIGatewayService) resolveOpenAIOAuthOSSelection(ctx context.Context
 	// The first identity for an owner is frozen for this request/connection.
 	// A later account reload or default-OS change does not reselect its machine.
 	if selection, exists := openAIOAuthOSSelectionForAccount(c, account); exists {
+		if !capture.ReceivedAt.IsZero() && capture.RequestTurn.ID != "" &&
+			(!selection.DailyEnabled || OAuthDailyBusinessDate(selection.ReceivedAt) != OAuthDailyBusinessDate(capture.ReceivedAt)) &&
+			s != nil && s.oauthDailySessionRepo != nil && s.oauthDailySessionRotationEnabled(ctx) {
+			selection.ReceivedAt = capture.ReceivedAt
+			return s.bindOpenAIOAuthDailyPool(ctx, c, selection)
+		}
 		return selection, true, nil
 	}
 	requestedOS := capture.OSFamily
@@ -114,25 +120,37 @@ func (s *OpenAIGatewayService) resolveOpenAIOAuthOSSelection(ctx context.Context
 	selection := openAIOAuthOSSelection{OwnerID: owner.ID, DefaultOS: defaultOS, Profile: profile, Source: source, ReceivedAt: receivedAt,
 		CredentialOS: credentialOS, AuthorizationGeneration: authorizationGeneration, Profiles: CloneOpenAIOAuthOSProfiles(owner.OpenAIOAuthOSProfiles)}
 	if !capture.ReceivedAt.IsZero() && capture.RequestTurn.ID != "" && s != nil && s.oauthDailySessionRepo != nil && s.oauthDailySessionRotationEnabled(ctx) {
-		if daily, ok := s.oauthDailySessionRepo.(OAuthDailySessionOSRepository); ok {
-			pool, poolErr := daily.GetOrCreateOAuthDailySessionPoolForOS(ctx, owner.ID, selection.DefaultOS, receivedAt)
-			if poolErr != nil {
-				return selection, false, poolErr
-			}
-			roots, exists := pool.OSRoots[profile.OSFamily]
-			if !exists {
-				return selection, false, fmt.Errorf("missing OAuth daily roots for %s", profile.OSFamily)
-			}
-			streamRoot, streamErr := canonicalUUIDv7(roots.StreamSessionID)
-			syncRoot, syncErr := canonicalUUIDv7(roots.SyncSessionID)
-			if streamErr != nil || syncErr != nil {
-				return selection, false, fmt.Errorf("invalid OAuth daily roots for %s", profile.OSFamily)
-			}
-			selection.DailyEnabled = true
-			selection.DailyBusinessDate = pool.BusinessDate
-			selection.DailyStreamRoot, selection.DailySyncRoot = streamRoot, syncRoot
-		}
+		return s.bindOpenAIOAuthDailyPool(ctx, c, selection)
 	}
+	cacheOpenAIOAuthOSSelection(c, selection)
+	return selection, true, nil
+}
+
+func (s *OpenAIGatewayService) bindOpenAIOAuthDailyPool(ctx context.Context, c *gin.Context, selection openAIOAuthOSSelection) (openAIOAuthOSSelection, bool, error) {
+	profile := selection.Profile
+	if daily, ok := s.oauthDailySessionRepo.(OAuthDailySessionOSRepository); ok {
+		pool, poolErr := daily.GetOrCreateOAuthDailySessionPoolForOS(ctx, selection.OwnerID, selection.DefaultOS, selection.ReceivedAt)
+		if poolErr != nil {
+			return selection, false, poolErr
+		}
+		roots, exists := pool.OSRoots[profile.OSFamily]
+		if !exists {
+			return selection, false, fmt.Errorf("missing OAuth daily roots for %s", profile.OSFamily)
+		}
+		streamRoot, streamErr := canonicalUUIDv7(roots.StreamSessionID)
+		syncRoot, syncErr := canonicalUUIDv7(roots.SyncSessionID)
+		if streamErr != nil || syncErr != nil {
+			return selection, false, fmt.Errorf("invalid OAuth daily roots for %s", profile.OSFamily)
+		}
+		selection.DailyEnabled = true
+		selection.DailyBusinessDate = pool.BusinessDate
+		selection.DailyStreamRoot, selection.DailySyncRoot = streamRoot, syncRoot
+	}
+	cacheOpenAIOAuthOSSelection(c, selection)
+	return selection, true, nil
+}
+
+func cacheOpenAIOAuthOSSelection(c *gin.Context, selection openAIOAuthOSSelection) {
 	if c != nil {
 		selections := make(map[int64]openAIOAuthOSSelection)
 		if value, found := c.Get(openAIOAuthOSSelectionsContextKey); found {
@@ -142,10 +160,9 @@ func (s *OpenAIGatewayService) resolveOpenAIOAuthOSSelection(ctx context.Context
 				}
 			}
 		}
-		selections[owner.ID] = selection
+		selections[selection.OwnerID] = selection
 		c.Set(openAIOAuthOSSelectionsContextKey, selections)
 	}
-	return selection, true, nil
 }
 
 func openAIOAuthOSSelectionForAccount(c *gin.Context, account *Account) (openAIOAuthOSSelection, bool) {

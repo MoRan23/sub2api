@@ -122,18 +122,24 @@ func TestOpenAIOAuthOSWSPlanMaterializationKeepsOwnerProfileAndDailyRoots(t *tes
 	account.OpenAIOAuthOSProfiles.Profiles[OpenAIOSWindows] = changed
 	for _, session := range []string{"", "ws-os-new-explicit-tuple"} {
 		frameCapture := captureOpenAIWSFrameIdentity(oauthOSWSTestFrame(t, "Linux", session), &first)
+		frameCapture.ReceivedAt = firstCapture.ReceivedAt.Add(2 * time.Second)
 		next, err := svc.GetOrResolveOpenAIOAuthOutboundIdentity(context.Background(), c, account, frameCapture, options, &first)
 		require.NoError(t, err)
 		require.Equal(t, first.OSProfile, next.OSProfile)
 		require.Equal(t, first.OSOwnerID, next.OSOwnerID)
 		require.Equal(t, first.ClientIdentity, next.ClientIdentity)
 		require.Equal(t, first.InstallationID, next.InstallationID)
-		require.Equal(t, first.DailyBusinessDate, next.DailyBusinessDate)
-		require.Equal(t, first.DailyStreamRoot, next.DailyStreamRoot)
-		require.Equal(t, first.DailySyncRoot, next.DailySyncRoot)
-		require.Equal(t, first.ReceivedAt, next.ReceivedAt)
-		require.Equal(t, first.DailyStreamRoot, next.TurnIdentity.SessionID)
-		require.Len(t, daily.times, 1, "same-owner frames must not reprovision daily roots")
+		require.Equal(t, "2026-09-22", next.DailyBusinessDate)
+		require.Len(t, daily.times, 2, "refresh only once after midnight")
+		if session == "" {
+			require.Equal(t, first.DailyRoot, next.DailyRoot)
+			require.Equal(t, first.TurnIdentity, next.TurnIdentity)
+			continue
+		}
+		require.Equal(t, "2026-09-22", next.DailyRoot.BusinessDate)
+		require.NotEqual(t, first.DailyRoot.SessionID, next.DailyRoot.SessionID)
+		require.Equal(t, next.DailyStreamRoot, next.TurnIdentity.SessionID)
+		require.NotEqual(t, first.TurnIdentity.ThreadID, next.TurnIdentity.ThreadID)
 	}
 
 	// Reconnecting creates a new context and capture. Simulate the next UTC+8
@@ -153,6 +159,6 @@ func TestOpenAIOAuthOSWSPlanMaterializationKeepsOwnerProfileAndDailyRoots(t *tes
 	require.NotEqual(t, first.DailyStreamRoot, reconnected.DailyStreamRoot)
 	require.NotEqual(t, first.DailySyncRoot, reconnected.DailySyncRoot)
 	require.Equal(t, reconnected.DailyStreamRoot, reconnected.TurnIdentity.SessionID)
-	require.Len(t, daily.times, 2)
-	require.Equal(t, reconnectedCapture.ReceivedAt, daily.times[1])
+	require.Len(t, daily.times, 3)
+	require.Equal(t, reconnectedCapture.ReceivedAt, daily.times[2])
 }

@@ -134,6 +134,7 @@ export default {
     rootSession: 'Root session',
     unattributedSession: 'Unattributed session',
     rootThread: 'Root thread',
+    independentThread: 'Independent conversation',
     childThread: 'Child thread',
     unthreaded: 'Unthreaded',
     parentThread: 'Parent',

@@ -30,6 +30,66 @@ func newCodexIdentityRedisTestStore(t *testing.T) (*openAICodexTurnIdentityRedis
 	return &openAICodexTurnIdentityRedisStore{rdb: rdb}, mr, rdb
 }
 
+func TestOpenAIOAuthDailyBindingSlidingExpirationAndRecovery(t *testing.T) {
+	store, mr, rdb := newCodexIdentityRedisTestStore(t)
+	ctx := context.Background()
+	first := service.OpenAIOAuthDailyBinding{SessionID: repositoryCodexSessionUUID, BusinessDate: "2026-12-01", SlotIndex: 1}
+	next := service.OpenAIOAuthDailyBinding{SessionID: repositoryCodexThreadUUID, BusinessDate: "2026-12-07", SlotIndex: -1}
+	winner, err := store.GetOrCreateOAuthDailyBinding(ctx, []string{repositoryThreadDigest}, first)
+	require.NoError(t, err)
+	require.Equal(t, first, winner)
+
+	mr.FastForward(6 * 24 * time.Hour)
+	keys := []string{repositorySessionDigest, repositoryThreadDigest}
+	cache := &gatewayCache{rdb: rdb}
+	winner, err = cache.GetOrCreateOAuthDailyBinding(ctx, keys, next)
+	require.NoError(t, err)
+	require.Equal(t, first, winner)
+	for _, key := range keys {
+		require.Equal(t, 168*time.Hour, mr.TTL(OpenAICodexTurnIdentityKeyPrefix+"daily:"+key))
+	}
+	mr.FastForward(168*time.Hour - time.Second)
+	winner, err = store.GetOrCreateOAuthDailyBinding(ctx, keys, next)
+	require.NoError(t, err)
+	require.Equal(t, first, winner)
+	mr.FastForward(168 * time.Hour)
+	winner, err = store.GetOrCreateOAuthDailyBinding(ctx, keys, next)
+	require.NoError(t, err)
+	require.Equal(t, next, winner)
+
+	require.NoError(t, mr.Set(OpenAICodexTurnIdentityKeyPrefix+"daily:"+repositorySessionDigest, "invalid"))
+	winner, err = cache.GetOrCreateOAuthDailyBinding(ctx, keys, first)
+	require.NoError(t, err)
+	require.Equal(t, next, winner)
+	_, err = store.GetOrCreateOAuthDailyBinding(ctx, []string{"invalid"}, first)
+	require.Error(t, err)
+}
+
+func TestOpenAIOAuthDailyBindingConcurrentFirstUse(t *testing.T) {
+	store, mr, _ := newCodexIdentityRedisTestStore(t)
+	second := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = second.Close() })
+	stores := []service.OpenAIOAuthDailyBindingStore{store, &gatewayCache{rdb: second}}
+	candidates := []service.OpenAIOAuthDailyBinding{
+		{SessionID: repositoryCodexSessionUUID, BusinessDate: "2026-12-01", SlotIndex: 1},
+		{SessionID: repositoryCodexThreadUUID, BusinessDate: "2026-12-02", SlotIndex: 2},
+	}
+	var wg sync.WaitGroup
+	var winners [16]service.OpenAIOAuthDailyBinding
+	var errs [16]error
+	for i := range winners {
+		wg.Go(func() {
+			winners[i], errs[i] = stores[i%2].GetOrCreateOAuthDailyBinding(context.Background(), []string{repositorySessionDigest}, candidates[i%2])
+		})
+	}
+	wg.Wait()
+	require.Contains(t, candidates, winners[0])
+	for i := range winners {
+		require.NoError(t, errs[i])
+		require.Equal(t, winners[0], winners[i])
+	}
+}
+
 func TestOpenAICodexRedisStoreRootWinnerAndSlidingTTL(t *testing.T) {
 	store, mr, _ := newCodexIdentityRedisTestStore(t)
 	ctx := context.Background()

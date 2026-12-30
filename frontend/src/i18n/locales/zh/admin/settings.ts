@@ -609,7 +609,7 @@ export default {
         openaiUuidv7SessionIdentity: 'OpenAI UUIDv7 会话身份',
         openaiUuidv7SessionIdentityHint: '开启后，同一 OpenAI 逻辑会话稳定复用一组由服务端管理的 UUIDv7 session/thread 标识。默认开启，可显式关闭以回退到原有行为。',
         openaiOAuthDailySessionRotation: '每日固定根会话',
-        openaiOAuthDailySessionRotationHint: '每个常规 OpenAI OAuth 账号每天为 Windows、macOS、Linux 各生成一条流式根和一条同步根，共六条。按请求系统分配，跨业务日重新生成。默认关闭。',
+        openaiOAuthDailySessionRotationHint: '每个 OpenAI OAuth 账号按北京时间每天为 Windows、macOS、Linux 各生成流式和同步根会话。新对话使用当天的根；有对话标识的请求每次续期 7 天，连续 7 天未使用后重新分配。无标识的请求每次新建独立线程。默认关闭。',
         openaiCodexPATContextManagement: 'Codex PAT 上下文管理代理',
         openaiCodexPATContextManagementHint: '开启后为 Codex PAT 代理 History/Notes 请求，仅使用已确认订阅有效期且未到期的 Plus、Pro、Prolite OAuth 上游。不计用户或账号并发，不受限流影响；会话固定绑定账号，仅在订阅到期或账号不可调度时换绑。关闭时仅保留现有窗口身份归一化。',
         claudeCodeClientVersion: 'Claude Code 客户端版本号',

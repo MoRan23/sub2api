@@ -729,6 +729,9 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthroughWithIdentity
 		if account.UsesOpenAICodexProtocol() {
 			stripOpenAILegacyResponsesBeta(req.Header)
 		}
+		if explicitPlan == nil {
+			setOpenAIClientRequestedStream(c, openAIClientRequestedStream(c, body, false))
+		}
 		identityModeEnabled := s.openAIOutboundSessionIdentityModeEnabledForAccount(ctx, c, account)
 		projectionMode := OpenAIOAuthIdentityProjectionPassthrough
 		if isOpenAIResponsesCompactPath(c) {
@@ -790,7 +793,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthroughWithIdentity
 		// Non-streaming OAuth passthrough requests get a fresh empty child under
 		// the durable account sync root. Retries reuse the frozen plan carried by
 		// explicitPlan; only the first materialization creates the child.
-		if explicitPlan == nil {
+		if explicitPlan == nil && !identityPlan.DailyRoot.Enabled {
 			clientSyncRequest := !openAIClientRequestedStream(c, body, false)
 			var syncIdentity OpenAICodexTurnIdentity
 			var syncRequest bool
@@ -806,9 +809,6 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthroughWithIdentity
 				return nil, syncErr
 			} else if syncRequest {
 				identityPlan.Synchronous = true
-				if identityPlan.DailyRootsEnabled {
-					setOpenAIDailyRootObservation(c, OpenAIDailyRootObservation{Enabled: true, Kind: "sync", OSFamily: identityPlan.OSFamily, BusinessDate: identityPlan.DailyBusinessDate, SlotIndex: -1, SessionID: syncIdentity.SessionID})
-				}
 				identityPlan.TurnIdentityRequested = true
 				identityPlan.TurnIdentityEnabled = true
 				identityPlan.TurnIdentity = syncIdentity

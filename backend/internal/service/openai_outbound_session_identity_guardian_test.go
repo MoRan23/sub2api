@@ -50,8 +50,8 @@ func guardianIdentityService(t *testing.T, daily bool) (*OpenAIGatewayService, *
 		cfg:            &config.Config{JWT: config.JWTConfig{Secret: "guardian-identity-test"}},
 		settingService: NewSettingService(repo, nil),
 		oauthDailySessionRepo: &fakeOAuthDailyAffinityRepository{
-			pool:     OAuthDailySessionPool{AccountID: 9971, BusinessDate: OAuthDailyBusinessDate(time.Now()), Generation: root},
-			affinity: OAuthDailySessionAffinity{AccountID: 9971, APIKeyID: 9972, StreamSessionID: root},
+			pool:     OAuthDailySessionPool{AccountID: 9971, BusinessDate: OAuthDailyBusinessDate(time.Now()), Generation: root, SyncSessionID: uuid.Must(uuid.NewV7()).String()},
+			affinity: OAuthDailySessionAffinity{AccountID: 9971, APIKeyID: 9972, StreamSessionID: root, BusinessDate: OAuthDailyBusinessDate(time.Now())},
 		},
 	}
 	return svc, &Account{ID: 9971, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
@@ -138,7 +138,7 @@ func TestGuardianV2ReusedWSClassifierBindsEachParentTurnToStableSource(t *testin
 	unbound, _, _ := guardianResolvePlan(t, svc, account, 9972, guardianIdentityBody(t, session, classifier, uuid.Must(uuid.NewV7()).String(), session, secondTurn))
 	require.Empty(t, unbound.TurnIdentity.GuardianClassifierSourceThreadID, "a stable thread does not prove that the new parent turn was physically sent")
 	recordOpenAICodexGuardianSourceThread(secondSource, secondHeaders, secondBody)
-	require.Equal(t, firstSource.TurnIdentity.ThreadID, secondSource.TurnIdentity.ThreadID, "new turns in one logical thread reuse the daily child")
+	require.Equal(t, firstSource.TurnIdentity.ThreadID, secondSource.TurnIdentity.ThreadID, "new turns reuse the same independent thread")
 	body := guardianIdentityBody(t, session, classifier, uuid.Must(uuid.NewV7()).String(), session, secondTurn)
 	var frame map[string]any
 	require.NoError(t, json.Unmarshal(body, &frame))

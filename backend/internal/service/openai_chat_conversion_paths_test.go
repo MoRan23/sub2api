@@ -66,12 +66,14 @@ func TestOpenAIChatConversionPathsDailyRootsMatchObservedWire(t *testing.T) {
 				require.False(t, gjson.GetBytes(wireBody, "client_metadata.conversion_check").Exists())
 				require.Equal(t, daily, entry.DailyFixedRootEnabled)
 				if daily {
-					// This existing compatibility adapter uses its streaming root even
-					// when the downstream caller requested a buffered Chat response.
-					require.Equal(t, streamRoot, identity.SessionID)
-					require.Equal(t, "stream", entry.DailyFixedRootKind)
+					expectedRoot, expectedKind := syncRoot, "sync"
+					if stream {
+						expectedRoot, expectedKind = streamRoot, "stream"
+					}
+					require.Equal(t, expectedRoot, identity.SessionID)
+					require.Equal(t, expectedKind, entry.DailyFixedRootKind)
 					require.Equal(t, businessDate, entry.DailyFixedRootBusinessDate)
-					require.Equal(t, streamRoot, entry.DailyFixedRootSessionID)
+					require.Equal(t, expectedRoot, entry.DailyFixedRootSessionID)
 				} else {
 					require.NotEqual(t, streamRoot, identity.SessionID)
 					require.NotEqual(t, syncRoot, identity.SessionID)

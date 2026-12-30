@@ -133,6 +133,7 @@ export default {
     rootSession: '根会话',
     unattributedSession: '未归属会话',
     rootThread: '根线程',
+    independentThread: '独立对话',
     childThread: '子线程',
     unthreaded: '未归属线程',
     parentThread: '父线程',

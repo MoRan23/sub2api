@@ -201,6 +201,7 @@ type FingerprintObservationSessionNode struct {
 	LastObservedAt         time.Time                           `json:"last_observed_at"`
 	ObservationCount       int                                 `json:"observation_count"`
 	RootThread             *FingerprintObservationThreadNode   `json:"root_thread"`
+	IndependentThreads     []*FingerprintObservationThreadNode `json:"independent_threads,omitempty"`
 	ChildThreads           []*FingerprintObservationThreadNode `json:"child_threads"`
 	UnthreadedObservations []FingerprintObservationEntry       `json:"unthreaded_observations"`
 }
@@ -393,7 +394,19 @@ type fingerprintObservationSessionAccumulator struct {
 	node     FingerprintObservationSessionNode
 	threads  map[string]*FingerprintObservationThreadNode
 	root     *FingerprintObservationThreadNode
-	children []*FingerprintObservationThreadNode
+	nonRoots []*FingerprintObservationThreadNode
+}
+
+func (entry FingerprintObservationEntry) threadRelation() OpenAICodexTurnRelation {
+	if entry.SessionID != "" && entry.ThreadID == entry.SessionID {
+		return OpenAICodexTurnRelationRoot
+	}
+	if entry.DailyFixedRootEnabled && entry.SessionID != "" && entry.ThreadID != "" &&
+		entry.ParentThreadID == "" && entry.ForkedFromThreadID == "" && entry.ParentTurnID == "" &&
+		entry.SubagentKind == "" && entry.OpenAISubagent == "" && entry.GuardianClassifierSourceThreadID == "" {
+		return OpenAICodexTurnRelationIndependent
+	}
+	return OpenAICodexTurnRelationDescendant
 }
 
 func aggregateFingerprintObservationSessions(entries []FingerprintObservationEntry) []FingerprintObservationSessionNode {
@@ -446,10 +459,7 @@ func aggregateFingerprintObservationSessions(entries []FingerprintObservationEnt
 		}
 		thread := group.threads[entry.ThreadID]
 		if thread == nil {
-			relation := OpenAICodexTurnRelationDescendant
-			if entry.SessionID != "" && entry.ThreadID == entry.SessionID {
-				relation = OpenAICodexTurnRelationRoot
-			}
+			relation := entry.threadRelation()
 			thread = &FingerprintObservationThreadNode{
 				ThreadID:           entry.ThreadID,
 				ParentThreadID:     entry.ParentThreadID,
@@ -463,8 +473,11 @@ func aggregateFingerprintObservationSessions(entries []FingerprintObservationEnt
 			if relation == OpenAICodexTurnRelationRoot {
 				group.root = thread
 			} else {
-				group.children = append(group.children, thread)
+				group.nonRoots = append(group.nonRoots, thread)
 			}
+		}
+		if thread.Relation == OpenAICodexTurnRelationIndependent && entry.threadRelation() == OpenAICodexTurnRelationDescendant {
+			thread.Relation = OpenAICodexTurnRelationDescendant
 		}
 		thread.ObservationCount++
 		thread.Observations = append(thread.Observations, entry)
@@ -485,7 +498,13 @@ func aggregateFingerprintObservationSessions(entries []FingerprintObservationEnt
 	out := make([]FingerprintObservationSessionNode, 0, len(ordered))
 	for _, group := range ordered {
 		group.node.RootThread = group.root
-		group.node.ChildThreads = group.children
+		for _, thread := range group.nonRoots {
+			if thread.Relation == OpenAICodexTurnRelationIndependent {
+				group.node.IndependentThreads = append(group.node.IndependentThreads, thread)
+				continue
+			}
+			group.node.ChildThreads = append(group.node.ChildThreads, thread)
+		}
 		out = append(out, group.node)
 	}
 	return out

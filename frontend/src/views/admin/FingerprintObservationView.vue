@@ -1307,6 +1307,7 @@ function threadToggleLabel(thread: FingerprintObservationThreadSummary): string 
 
 function threadRelationLabel(thread: FingerprintObservationThreadSummary): string {
   if (isUnthreaded(thread)) return t('admin.fingerprintObservation.unthreaded')
+  if (thread.relation === 'independent') return t('admin.fingerprintObservation.independentThread')
   return thread.relation === 'root'
     ? t('admin.fingerprintObservation.rootThread')
     : t('admin.fingerprintObservation.childThread')
@@ -1316,6 +1317,9 @@ function threadRelationClass(thread: FingerprintObservationThreadSummary): strin
   const base = 'inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold '
   if (isUnthreaded(thread)) {
     return base + 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+  }
+  if (thread.relation === 'independent') {
+    return base + 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300'
   }
   return thread.relation === 'root'
     ? base + 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'

@@ -842,6 +842,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	firstAcceptedAt := time.Now()
 	ctx = s.freezeOpenAIRequestPolicy(ctx, c)
 	SetOpenAIClientTransport(c, OpenAIClientTransportWS)
+	setOpenAIClientRequestedStream(c, true)
 	if err := validateOpenAIWSBearerToken(account, token); err != nil {
 		return err
 	}
@@ -1365,9 +1366,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			if isResponseCreate && outboundIdentityModeEnabled {
 				outboundIdentityMu.Lock()
 				currentIdentityPlan := outboundIdentityPlan
-				// Passthrough owns one upstream socket. Missing tuple fields inherit.
-				// Only explicit logical identity signals can invalidate this socket.
-				// prompt_cache_key is cache policy and inherits the connection snapshot.
+				// Passthrough owns one upstream socket with immutable handshake headers.
 				frameCapture := captureOpenAIWSFrameIdentity(payload, &currentIdentityPlan)
 				frameLogicalIdentity := frameCapture.Logical
 				if frameLogicalIdentity.Explicit && strings.TrimSpace(frameLogicalIdentity.SessionKey) != "" &&
@@ -1384,6 +1383,10 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 				if identityErr != nil {
 					outboundIdentityMu.Unlock()
 					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "unable to resolve websocket turn identity", identityErr)
+				}
+				if currentIdentityPlan.DailyRoot.Enabled && currentIdentityPlan.TurnIdentity.ThreadID != framePlan.TurnIdentity.ThreadID {
+					outboundIdentityMu.Unlock()
+					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusServiceRestart, "websocket conversation changed; please reconnect", nil)
 				}
 				outboundIdentityPlan = framePlan
 				frameIdentityPlan = framePlan

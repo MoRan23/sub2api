@@ -131,6 +131,30 @@ end
 return current
 `)
 
+// Resolve all known names and refresh their leases in a single operation.
+// The selected root and its business date must always travel together.
+var openAIOAuthDailyBindingScript = redis.NewScript(`
+local winner = ARGV[1]
+for _, key in ipairs(KEYS) do
+  local raw = redis.call('GET', key)
+  if raw then
+    local ok, row = pcall(cjson.decode, raw)
+    if ok and type(row) == 'table' and type(row.session_id) == 'string' and
+      row.session_id == string.lower(row.session_id) and
+      string.match(row.session_id, '^%x%x%x%x%x%x%x%x%-%x%x%x%x%-7%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$') and
+      type(row.business_date) == 'string' and string.match(row.business_date, '^%d%d%d%d%-%d%d%-%d%d$') and
+      type(row.slot_index) == 'number' and row.slot_index >= -1 and row.slot_index < tonumber(ARGV[3]) and row.slot_index % 1 == 0 then
+      winner = raw
+      break
+    end
+  end
+end
+for _, key in ipairs(KEYS) do
+  redis.call('SET', key, winner, 'EX', ARGV[2])
+end
+return winner
+`)
+
 var openAICodexSessionAliasesScript = redis.NewScript(`
 local candidate = ARGV[1]
 local ttl = tonumber(ARGV[2])
@@ -276,6 +300,46 @@ func (c *gatewayCache) GetOrCreateCodexSessionAliases(ctx context.Context, keys 
 
 func (c *gatewayCache) GetOrCreateCodexThreadAliases(ctx context.Context, mappings []service.OpenAICodexThreadAliasMapping, sessionID, candidate string, ttl time.Duration) (service.OpenAICodexAliasStoreResolution, error) {
 	return getOrCreateOpenAICodexThreadAliases(ctx, c.rdb, mappings, sessionID, candidate, ttl)
+}
+
+func (c *gatewayCache) GetOrCreateOAuthDailyBinding(ctx context.Context, keys []string, candidate service.OpenAIOAuthDailyBinding) (service.OpenAIOAuthDailyBinding, error) {
+	return getOrCreateOAuthDailyBinding(ctx, c.rdb, keys, candidate)
+}
+
+func (s *openAICodexTurnIdentityRedisStore) GetOrCreateOAuthDailyBinding(ctx context.Context, keys []string, candidate service.OpenAIOAuthDailyBinding) (service.OpenAIOAuthDailyBinding, error) {
+	return getOrCreateOAuthDailyBinding(ctx, s.rdb, keys, candidate)
+}
+
+func getOrCreateOAuthDailyBinding(ctx context.Context, rdb *redis.Client, keys []string, candidate service.OpenAIOAuthDailyBinding) (service.OpenAIOAuthDailyBinding, error) {
+	var binding service.OpenAIOAuthDailyBinding
+	if rdb == nil || len(keys) == 0 {
+		return binding, errors.New("missing OAuth daily binding store or keys")
+	}
+	if err := service.ValidateOpenAICodexTurnIdentity(service.OpenAICodexTurnIdentity{SessionID: candidate.SessionID, ThreadID: candidate.SessionID}); err != nil {
+		return binding, err
+	}
+	if _, err := time.Parse(time.DateOnly, candidate.BusinessDate); err != nil || candidate.SlotIndex < -1 || candidate.SlotIndex >= service.OAuthDailyStreamSessionCount {
+		return binding, errors.New("invalid OAuth daily binding date or slot")
+	}
+	redisKeys := make([]string, len(keys))
+	for i, key := range keys {
+		if !validOpenAICodexMappingKey(key) {
+			return binding, errors.New("invalid OAuth daily binding key")
+		}
+		redisKeys[i] = OpenAICodexTurnIdentityKeyPrefix + "daily:" + key
+	}
+	payload, err := json.Marshal(candidate)
+	if err != nil {
+		return binding, err
+	}
+	raw, err := openAIOAuthDailyBindingScript.Run(ctx, rdb, redisKeys, payload, normalizedIdentityTTL(service.OpenAIOAuthDailyBindingTTL), service.OAuthDailyStreamSessionCount).Text()
+	if err != nil {
+		return binding, mapOpenAICodexRedisError("daily binding", err)
+	}
+	if err := json.Unmarshal([]byte(raw), &binding); err != nil {
+		return binding, service.ErrOpenAIOutboundSessionIdentityStoredValueInvalid
+	}
+	return binding, nil
 }
 
 func normalizedIdentityTTL(ttl time.Duration) int64 {

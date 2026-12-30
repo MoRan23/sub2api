@@ -90,9 +90,10 @@ type FingerprintObservationSessionSummary struct {
 type FingerprintObservationThreadRelation string
 
 const (
-	FingerprintObservationThreadRelationRoot       FingerprintObservationThreadRelation = "root"
-	FingerprintObservationThreadRelationDescendant FingerprintObservationThreadRelation = "descendant"
-	FingerprintObservationThreadRelationUnthreaded FingerprintObservationThreadRelation = "unthreaded"
+	FingerprintObservationThreadRelationRoot        FingerprintObservationThreadRelation = "root"
+	FingerprintObservationThreadRelationIndependent FingerprintObservationThreadRelation = "independent"
+	FingerprintObservationThreadRelationDescendant  FingerprintObservationThreadRelation = "descendant"
+	FingerprintObservationThreadRelationUnthreaded  FingerprintObservationThreadRelation = "unthreaded"
 )
 
 // FingerprintObservationThreadSummary describes one actual thread or the
@@ -685,11 +686,9 @@ func buildFingerprintObservationSnapshot(token string, cursorKey [32]byte, creat
 				threadIdentity = "@unthreaded"
 			}
 			threadNodeID := snapshot.nodeID("thr", session.summary.NodeID, threadIdentity)
-			relation := FingerprintObservationThreadRelationDescendant
+			relation := FingerprintObservationThreadRelation(entry.threadRelation())
 			if threadKey.unthreaded {
 				relation = FingerprintObservationThreadRelationUnthreaded
-			} else if entry.SessionID != "" && entry.ThreadID == entry.SessionID {
-				relation = FingerprintObservationThreadRelationRoot
 			}
 			thread = &fingerprintObservationSnapshotThread{
 				summary: FingerprintObservationThreadSummary{
@@ -706,6 +705,9 @@ func buildFingerprintObservationSnapshot(token string, cursorKey [32]byte, creat
 			session.byThread[threadKey] = thread
 			session.threads = append(session.threads, thread)
 			snapshot.threadsByID[threadNodeID] = thread
+		}
+		if thread.summary.Relation == FingerprintObservationThreadRelationIndependent && entry.threadRelation() == OpenAICodexTurnRelationDescendant {
+			thread.summary.Relation = FingerprintObservationThreadRelationDescendant
 		}
 		if thread.summary.ParentThreadID == "" {
 			thread.summary.ParentThreadID = entry.ParentThreadID
@@ -734,6 +736,8 @@ func buildFingerprintObservationSnapshot(token string, cursorKey [32]byte, creat
 					case thread.summary.Relation == FingerprintObservationThreadRelationRoot:
 						session.summary.ThreadCount++
 						session.summary.HasRootThread = true
+					case thread.summary.Relation == FingerprintObservationThreadRelationIndependent:
+						session.summary.ThreadCount++
 					default:
 						session.summary.ThreadCount++
 						session.summary.ChildThreadCount++

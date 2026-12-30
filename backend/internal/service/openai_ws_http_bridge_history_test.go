@@ -180,6 +180,63 @@ func bridgeHistoryTestCompleted(id string) string {
 	return fmt.Sprintf("data: {\"type\":\"response.completed\",\"response\":{\"id\":%q,\"output\":[]}}\n\n", id)
 }
 
+func TestOAuthDailyWSHTTPBridgeAnonymousContinuationAndNewConversation(t *testing.T) {
+	resetProcessCodexIdentityStore(t)
+	svc, _ := guardianIdentityService(t, true)
+	cfg := newWSFailLoudTestConfig()
+	cfg.Gateway.OpenAIWS.ModeRouterV2Enabled = true
+	cfg.Gateway.OpenAIWS.IngressModeDefault = OpenAIWSIngressModeHTTPBridge
+	upstream := &httpUpstreamRecorder{responses: []*http.Response{
+		bridgeHistoryTestResponse(http.StatusOK, bridgeHistoryTestCompleted("resp_first")),
+		bridgeHistoryTestResponse(http.StatusOK, bridgeHistoryTestCompleted("resp_next")),
+		bridgeHistoryTestResponse(http.StatusOK, bridgeHistoryTestCompleted("resp_new")),
+	}}
+	svc.cfg, svc.httpUpstream = cfg, upstream
+	svc.openaiWSResolver = NewOpenAIWSProtocolResolver(cfg)
+	svc.toolCorrector = NewCodexToolCorrector()
+	account := newOpenAIIdentityPathOAuthAccount(9971)
+	account.Status, account.Schedulable = StatusActive, true
+	svc.accountRepo = newAuthorizedOpenAIOAuthTestRepo(account)
+	server, done := startWSIngressTestServer(t, svc, account)
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	require.NoError(t, err)
+	defer func() { _ = client.CloseNow() }()
+	for _, turn := range []struct{ parent, message, id string }{
+		{"", "first", "resp_first"},
+		{"resp_first", "next", "resp_next"},
+		{"", "new", "resp_new"},
+	} {
+		frame := fmt.Sprintf(`{"type":"response.create","model":"gpt-5.1","store":false,"prompt_cache_key":"shared-cache","previous_response_id":%q,"input":[{"type":"message","role":"user","content":%q}]}`, turn.parent, turn.message)
+		require.NoError(t, client.Write(ctx, coderws.MessageText, []byte(frame)))
+		_, event, err := client.Read(ctx)
+		require.NoError(t, err)
+		require.Equal(t, turn.id, gjson.GetBytes(event, "response.id").String(), string(event))
+	}
+	require.NoError(t, client.Close(coderws.StatusNormalClosure, "done"))
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("waiting for bridge shutdown")
+	}
+	require.Len(t, upstream.requests, 3)
+	bodies := upstream.decodedBodies(t)
+	var pairs []OpenAIOutboundSessionIdentity
+	for i, req := range upstream.requests {
+		pair := requireOpenAIIdentityPathPair(t, req.Header, bodies[i])
+		require.Equal(t, svc.oauthDailySessionRepo.(*fakeOAuthDailyAffinityRepository).affinity.StreamSessionID, pair.SessionID)
+		require.Empty(t, req.Header.Get("x-codex-parent-thread-id"))
+		pairs = append(pairs, pair)
+	}
+	require.Equal(t, pairs[0], pairs[1])
+	require.NotEqual(t, pairs[0].ThreadID, pairs[2].ThreadID)
+	require.Contains(t, gjson.GetBytes(bodies[1], "input").Raw, "first")
+	require.NotContains(t, gjson.GetBytes(bodies[2], "input").Raw, "first")
+	require.NotContains(t, gjson.GetBytes(bodies[2], "input").Raw, "next")
+}
+
 func TestOpenAIWSHTTPBridgeCompactionContinuation(t *testing.T) {
 	const compacted = `{"type":"compaction","id":"cmp_1","encrypted_content":"opaque"}`
 	const update = `{"type":"configuration_update","reasoning":{"effort":"high"}}`

@@ -142,6 +142,7 @@ type OpenAIOAuthIdentityCapture struct {
 	// compatibility rewrites remove or replace the ingress metadata.
 	syncSessionID            string
 	syncThreadID             string
+	continueDailyThread      bool
 	UserAgent                string
 	UserAgentVersion         string
 	ThreadOriginator         string
@@ -166,6 +167,8 @@ type OpenAIOAuthIdentityCapture struct {
 type OpenAICodexIdentityInput = OpenAIOAuthIdentityCapture
 
 type OpenAIOAuthIdentityPlanOptions struct {
+	profileOnly         bool
+	dailyContinuation   *OpenAIOAuthIdentityPlan
 	TurnIdentityEnabled bool
 	ProjectionMode      OpenAIOAuthIdentityProjectionMode
 	InstallationPolicy  OpenAIOAuthInstallationPolicy
@@ -194,9 +197,9 @@ func (s *OpenAIGatewayService) ResolveOpenAIOAuthProfileIdentityPlan(
 		}
 	}
 	return s.GetOrResolveOpenAIOAuthOutboundIdentity(ctx, c, account, capture, OpenAIOAuthIdentityPlanOptions{
-		TurnIdentityEnabled: false,
-		ProjectionMode:      OpenAIOAuthIdentityProjectionRegular,
-		InstallationPolicy:  installationPolicy,
+		profileOnly:        true,
+		ProjectionMode:     OpenAIOAuthIdentityProjectionRegular,
+		InstallationPolicy: installationPolicy,
 	}, nil)
 }
 
@@ -211,6 +214,7 @@ type OpenAIOAuthIdentityPlan struct {
 	OSProfile                OpenAIOAuthOSProfile
 	OSDefault                string
 	OSOwnerID                int64
+	DailyRoot                OpenAIDailyRootObservation
 	DailyRootsEnabled        bool
 	DailyBusinessDate        string
 	DailyStreamRoot          string
@@ -777,32 +781,12 @@ func (s *OpenAIGatewayService) ResolveOpenAIOAuthIdentityPlan(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	dailyOAuthStream := account.IsOpenAIOAuth() && s.oauthDailySessionRepo != nil &&
-		s.oauthDailySessionRotationEnabled(ctx) &&
-		(openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c))
-	// Daily rotation is an identity mode in its own right. Keep it enabled even
-	// when a broader identity-policy snapshot was captured as disabled earlier
-	// in a compatibility path.
-	options.TurnIdentityEnabled = options.TurnIdentityEnabled || dailyOAuthStream
-	// Some Responses compatibility entries arrive here without a logical
-	// session even though the request is streaming. The handler normally seeds
-	// this earlier, but the facade is the authoritative materialization boundary
-	// and must keep daily OAuth affinity from silently degrading to the regular
-	// mapper. Rebuild only the missing logical tuple; explicit client metadata
-	// remains untouched.
-	if options.TurnIdentityEnabled && strings.TrimSpace(capture.Logical.SessionKey) == "" &&
-		account.IsOpenAIOAuth() && s.oauthDailySessionRepo != nil &&
-		s.oauthDailySessionRotationEnabled(ctx) &&
-		(openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c)) {
-		if seed := s.oauthDailyLogicalSessionFallbackSeedForRequest(ctx, c, nil); seed != "" {
-			capture, _ = fillOpenAIOAuthIdentityCaptureFallback(capture, seed)
-			plan.Capture = cloneOpenAIOAuthIdentityCapture(capture)
-			plan.RequestTurn = capture.RequestTurn
-		}
+	dailyKind := ""
+	if !options.profileOnly {
+		dailyKind = s.openAIOAuthDailyTurnKind(ctx, c, account)
 	}
 	plan.ClientIdentityEnabled = true
-	plan.TurnIdentityRequested = options.TurnIdentityEnabled &&
-		(policy.TurnIdentityNormalizationEnabled() || dailyOAuthStream)
+	plan.TurnIdentityRequested = dailyKind != "" || (options.TurnIdentityEnabled && policy.TurnIdentityNormalizationEnabled())
 	if plan.TurnIdentityRequested {
 		// Only the owner-scoped resolver may supply this identity on normalized
 		// output, including fail-open paths where no turn identity was resolved.
@@ -871,10 +855,39 @@ func (s *OpenAIGatewayService) ResolveOpenAIOAuthIdentityPlan(
 	if namespace, err := s.resolveOpenAIOutboundSessionIdentityNamespace(ctx, account); err == nil {
 		plan.CredentialOwnerNamespace = namespace
 	}
-	if plan.TurnIdentityRequested && strings.TrimSpace(capture.Logical.SessionKey) != "" {
+	if dailyKind != "" {
+		namespace := plan.CredentialOwnerNamespace
+		if namespace == "" {
+			return plan, errOpenAIOutboundSessionIdentityNamespace
+		}
+		if osSelected {
+			namespace += "/os/" + osSelection.Profile.OSFamily
+		}
+		secret := ""
+		if s.cfg != nil {
+			secret = s.cfg.JWT.Secret
+		}
+		if options.dailyContinuation != nil && options.dailyContinuation.OSFamily == plan.OSFamily {
+			plan.DailyRoot = options.dailyContinuation.DailyRoot
+			plan.TurnIdentity = options.dailyContinuation.TurnIdentity
+		}
+		if !plan.DailyRoot.Enabled {
+			root, err := s.resolveOpenAIOAuthDailyRoot(ctx, account, plan.APIKeyID, capture, namespace, secret, dailyKind)
+			if err != nil {
+				return plan, err
+			}
+			plan.DailyRoot = root
+		}
+		plan.Synchronous = dailyKind == "sync"
+	}
+	if plan.TurnIdentityRequested && (plan.DailyRoot.Enabled || capture.Logical.SessionKey != "") {
 		observeOpenAIOAuthIdentityResolveSource(capture.Logical.Source)
-		identity, ok, outcome, err := s.resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx, c, account, capture.Logical, capture.Aliases)
-		plan.ResolveOutcome = outcome
+		identity := plan.TurnIdentity
+		ok := identity.ThreadID != ""
+		var err error
+		if !ok {
+			identity, ok, plan.ResolveOutcome, err = s.resolveOpenAICodexTurnIdentityWithAliasesDetailed(ctx, c, account, capture.Logical, capture.Aliases, plan.DailyRoot)
+		}
 		if err != nil {
 			if errors.Is(err, ErrOpenAICodexAliasConflict) {
 				plan.ResolveOutcome = OpenAIOAuthIdentityResolveAliasConflict
@@ -885,6 +898,12 @@ func (s *OpenAIGatewayService) ResolveOpenAIOAuthIdentityPlan(
 			}
 			plan.ResolveOutcome = OpenAIOAuthIdentityResolveStoreError
 		} else if ok {
+			if plan.DailyRoot.Enabled {
+				if plan.WireProfile.SubagentHeader != "" || plan.WireProfile.SubagentKind != "" || plan.WireProfile.GuardianRequestKind != "" || plan.WireProfile.TurnLineage.ParentTurnID.Value != "" {
+					identity.Relation = OpenAICodexTurnRelationDescendant
+				}
+				setOpenAIDailyRootObservation(c, plan.DailyRoot)
+			}
 			plan.TurnIdentity = identity
 			plan.TurnIdentityEnabled = true
 			// The resolver already applied the daily root and mapped lineage.
@@ -965,6 +984,9 @@ func (s *OpenAIGatewayService) resolveOpenAICodexPromptCacheKeyPlan(plan OpenAIO
 		result.Kind = OpenAICodexPromptCacheKeyDefault
 		result.Value = sessionID
 		return result, nil
+	}
+	if plan.DailyRoot.Enabled && !plan.Capture.Logical.Explicit && snapshot.Valid && snapshot.Kind == OpenAICodexPromptCacheKeyDefault {
+		return s.resolveOpenAICodexPromptCacheOverride(plan, result)
 	}
 	switch snapshot.Kind {
 	case OpenAICodexPromptCacheKeyGuardianV2:
@@ -1095,6 +1117,12 @@ func (s *OpenAIGatewayService) GetOrResolveOpenAIOAuthOutboundIdentity(
 		return cached, nil
 	}
 
+	// Only a continuation on this physical connection may reuse a daily
+	// anonymous thread. Never transfer it to a different owner or API key.
+	if capture.continueDailyThread && pinnedPlan != nil && pinnedPlan.DailyRoot.Enabled &&
+		s.OpenAIOAuthIdentityPlanMatches(ctx, c, account, *pinnedPlan, options) {
+		options.dailyContinuation = pinnedPlan
+	}
 	plan, err := s.ResolveOpenAIOAuthOutboundIdentity(ctx, c, account, capture, options)
 	if err != nil {
 		return plan, err
@@ -1105,7 +1133,7 @@ func (s *OpenAIGatewayService) GetOrResolveOpenAIOAuthOutboundIdentity(
 
 func openAIOAuthIdentityCapturesEqual(left, right OpenAIOAuthIdentityCapture) bool {
 	if left.UserAgent != right.UserAgent || left.UserAgentVersion != right.UserAgentVersion || left.OSFamily != right.OSFamily || left.OSSource != right.OSSource || !left.ReceivedAt.Equal(right.ReceivedAt) ||
-		left.Logical != right.Logical ||
+		left.continueDailyThread != right.continueDailyThread || left.Logical != right.Logical ||
 		left.RequestTurn != right.RequestTurn ||
 		left.ContextWindowIDCandidate != right.ContextWindowIDCandidate ||
 		left.ClientWindow != right.ClientWindow ||
@@ -1154,19 +1182,14 @@ func (s *OpenAIGatewayService) OpenAIOAuthIdentityPlanMatches(
 		return false
 	}
 	options = normalizeOpenAIOAuthIdentityPlanOptions(options)
-	dailyOAuthStream := account.IsOpenAIOAuth() && s.oauthDailySessionRotationEnabled(ctx) &&
-		(openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c))
-	// A cached plan may have been materialized before the daily switch was
-	// enabled. Always rematerialize daily OAuth stream plans so the affinity
-	// repository is consulted and the current generation/slot is applied.
-	if dailyOAuthStream && plan.OSFamily == "" {
-		return false
+	dailyKind := ""
+	if !options.profileOnly {
+		dailyKind = s.openAIOAuthDailyTurnKind(ctx, c, account)
 	}
-	if plan.APIKeyID != getAPIKeyIDFromContext(c) ||
+	if plan.DailyRoot.Kind != dailyKind || plan.APIKeyID != getAPIKeyIDFromContext(c) ||
 		plan.ProjectionMode != options.ProjectionMode ||
 		plan.InstallationPolicy != options.InstallationPolicy ||
-		plan.TurnIdentityRequested != (plan.Synchronous || (options.TurnIdentityEnabled &&
-			(plan.PolicySnapshot.TurnIdentityNormalizationEnabled() || dailyOAuthStream))) {
+		plan.TurnIdentityRequested != (dailyKind != "" || plan.Synchronous || (options.TurnIdentityEnabled && plan.PolicySnapshot.TurnIdentityNormalizationEnabled())) {
 		return false
 	}
 	currentPolicy := s.openAICodexFingerprintPolicyForRequest(ctx, c)
@@ -1448,6 +1471,7 @@ func ClearOpenAIOAuthIdentityCapture(c *gin.Context) {
 func SetOpenAIOAuthIdentityPlan(c *gin.Context, plan OpenAIOAuthIdentityPlan) {
 	if c != nil {
 		c.Set(openAIOAuthIdentityPlanContextKey, cloneOpenAIOAuthIdentityPlan(plan))
+		c.Set(fingerprintObservationDailyRootContextKey, plan.DailyRoot)
 	}
 }
 

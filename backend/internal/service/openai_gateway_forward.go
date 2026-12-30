@@ -1848,14 +1848,11 @@ func (s *OpenAIGatewayService) buildUpstreamRequestWithOptions(
 	options openAIUpstreamRequestBuildOptions,
 ) (*http.Request, error) {
 	clearFingerprintObservationOutboundIdentity(c)
-	// The handler's request body parser is not the authoritative stream signal:
-	// compatibility transforms can remove or relocate `stream` before this
-	// builder runs.  `isStream` is the routing decision already made by the
-	// ingress handler, so refresh the request-local marker from it immediately
-	// before OAuth identity materialization.  This keeps daily affinity enabled
-	// for metadata-free Responses streams even when the body no longer exposes
-	// the original flag.
-	setOpenAIClientRequestedStream(c, isStream)
+	// Chat and Messages always request SSE upstream. Daily roots use the
+	// original client preference, even for a response aggregated into JSON.
+	if s.openAIOAuthDailyTurnKind(ctx, c, account) == "" {
+		setOpenAIClientRequestedStream(c, isStream)
+	}
 	// Determine target URL based on account type
 	var targetURL string
 	switch account.Type {
@@ -1964,15 +1961,13 @@ func (s *OpenAIGatewayService) buildUpstreamRequestWithOptions(
 			ctx = context.WithValue(ctx, openAIOAuthOSSelectionContextKey{}, osSelection)
 		}
 		identityModeEnabled := s.openAIOutboundSessionIdentityModeEnabledForAccount(ctx, c, account)
-		// OAuth stream=false requests use one durable account root and a fresh
-		// context-free child thread per request. Resolve the root before the
-		// ordinary logical-session mapper so this path cannot accidentally reuse
-		// a caller's thread or window state.
+		// Daily sync and stream requests share the logical mapper. Only the
+		// legacy synchronous path projects a child of the durable account root.
 		clientSyncRequest := !openAIClientRequestedStream(c, body, isStream)
 		var syncIdentity OpenAICodexTurnIdentity
 		var syncRequest bool
 		var syncErr error
-		if clientSyncRequest {
+		if clientSyncRequest && s.openAIOAuthDailyTurnKind(ctx, c, account) == "" {
 			if existing, ok := OpenAIOAuthIdentityPlanFromContext(c); ok && existing.Synchronous && existing.TurnIdentity.Relation == OpenAICodexTurnRelationDescendant && account.IsOpenAIOAuth() && (!osSelected || (existing.OSOwnerID == osSelection.OwnerID && existing.OSFamily == osSelection.Profile.OSFamily)) {
 				syncIdentity, syncRequest = existing.TurnIdentity, true
 			} else {
@@ -1984,11 +1979,6 @@ func (s *OpenAIGatewayService) buildUpstreamRequestWithOptions(
 		}
 		if syncRequest {
 			identityModeEnabled = false
-			if osSelected && osSelection.DailyEnabled {
-				setOpenAIDailyRootObservation(c, OpenAIDailyRootObservation{Enabled: true, Kind: "sync", OSFamily: osSelection.Profile.OSFamily, BusinessDate: osSelection.DailyBusinessDate, SlotIndex: -1, SessionID: syncIdentity.SessionID})
-			} else if !osSelected && account.IsOpenAIOAuth() && s.oauthDailySessionRepo != nil && s.oauthDailySessionRotationEnabled(ctx) {
-				setOpenAIDailyRootObservation(c, OpenAIDailyRootObservation{Enabled: true, Kind: "sync", BusinessDate: OAuthDailyBusinessDate(time.Now().UTC()), SlotIndex: -1, SessionID: syncIdentity.SessionID})
-			}
 		}
 		projectionMode := OpenAIOAuthIdentityProjectionRegular
 		if isOpenAIResponsesCompactPath(c) {

@@ -426,6 +426,24 @@ describe('FingerprintObservationView', () => {
     wrapper.unmount()
   })
 
+  it('distinguishes an independent daily conversation from a spawned thread', async () => {
+    listSessions.mockResolvedValueOnce(childResponse([
+      { ...sessionSummary, has_root_thread: false, child_thread_count: 0, thread_count: 1 },
+    ]))
+    listThreads.mockResolvedValueOnce(childResponse([
+      { ...childThread, parent_thread_id: '', forked_from_thread_id: '', relation: 'independent' },
+    ]))
+    const wrapper = mountView()
+    await flushPromises()
+    for (const id of ['fingerprint-user-0', 'fingerprint-user-0-api-key-0', 'fingerprint-user-0-api-key-0-session-0']) {
+      await wrapper.get(`button[aria-controls="${id}"]`).trigger('click')
+      await flushPromises()
+    }
+    expect(wrapper.text()).toContain('admin.fingerprintObservation.independentThread')
+    expect(wrapper.text()).not.toContain('admin.fingerprintObservation.childThread')
+    wrapper.unmount()
+  })
+
   it('labels synthetic empty session and thread branches as unattributed', async () => {
     const unattributedSession: FingerprintObservationSessionSummary = {
       ...sessionSummary,

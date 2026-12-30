@@ -8,7 +8,7 @@
 import { apiClient } from '../client'
 import type { OpenAIResponseEvidence } from './accounts'
 
-export type FingerprintObservationRelation = 'root' | 'descendant' | 'unthreaded'
+export type FingerprintObservationRelation = 'root' | 'independent' | 'descendant' | 'unthreaded'
 
 export type RequestTimezoneScanStatus = 'complete' | 'limited' | 'parse_failed' | 'not_applicable'
 export type RequestTimezoneSource = 'environment_context' | 'web_search'

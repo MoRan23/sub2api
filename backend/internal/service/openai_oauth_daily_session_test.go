@@ -165,7 +165,10 @@ func TestResolveOAuthSynchronousTurnIdentityUsesDailyDedicatedRoot(t *testing.T)
 		settingService: NewSettingService(settingsRepo, nil), oauthDailySessionRepo: dailyRepo,
 	}
 	account := &Account{ID: 44, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
-	identity, enabled, err := svc.resolveOAuthSynchronousTurnIdentity(context.Background(), account, false, "")
+	c := newOutboundIdentityTestContext(t, nil)
+	setOpenAIClientRequestedStream(c, false)
+	plan, err := svc.ResolveOpenAIOAuthIdentityPlan(context.Background(), c, account, CaptureOpenAIOAuthIdentity(c, []byte(`{"stream":false}`), ""), OpenAIOAuthIdentityPlanOptions{})
+	identity, enabled := plan.TurnIdentity, plan.Synchronous && plan.TurnIdentityEnabled
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,8 +178,8 @@ func TestResolveOAuthSynchronousTurnIdentityUsesDailyDedicatedRoot(t *testing.T)
 	if identity.SessionID != dailyRepo.pool.SyncSessionID {
 		t.Fatalf("session root = %q, want %q", identity.SessionID, dailyRepo.pool.SyncSessionID)
 	}
-	if identity.ThreadID == identity.SessionID || identity.ParentThreadID != identity.SessionID {
-		t.Fatalf("expected a context-free child thread under sync root: %#v", identity)
+	if identity.ThreadID == identity.SessionID || identity.ParentThreadID != "" || identity.Relation != OpenAICodexTurnRelationIndependent {
+		t.Fatalf("expected an independent sync conversation: %#v", identity)
 	}
 	if dailyRepo.calls != 1 {
 		t.Fatalf("pool calls = %d, want 1", dailyRepo.calls)
@@ -205,7 +208,7 @@ func TestResolveOAuthIdentityPlanAppliesDailyAffinityOnHTTPStream(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !planned.TurnIdentityEnabled || planned.TurnIdentity.SessionID != root || planned.TurnIdentity.ParentThreadID != root {
+	if !planned.TurnIdentityEnabled || planned.TurnIdentity.SessionID != root || planned.TurnIdentity.ParentThreadID != "" {
 		t.Fatalf("daily HTTP affinity was not applied: %+v", planned.TurnIdentity)
 	}
 }
@@ -270,7 +273,7 @@ func TestOAuthDailyIdentityProjectsSessionThreadHeadersAndBody(t *testing.T) {
 	if headers.Get("session-id") != plan.TurnIdentity.SessionID || headers.Get("thread-id") != plan.TurnIdentity.ThreadID {
 		t.Fatalf("daily identity headers missing: session=%q thread=%q", headers.Get("session-id"), headers.Get("thread-id"))
 	}
-	if headers.Get("x-codex-parent-thread-id") != root || headers.Get("x-client-request-id") != plan.TurnIdentity.ThreadID {
+	if headers.Get("x-codex-parent-thread-id") != "" || headers.Get("x-client-request-id") != plan.TurnIdentity.ThreadID {
 		t.Fatalf("daily lineage headers missing: parent=%q client=%q", headers.Get("x-codex-parent-thread-id"), headers.Get("x-client-request-id"))
 	}
 	if got := gjson.GetBytes(projected, "client_metadata.session_id").String(); got != root {
@@ -313,7 +316,7 @@ func TestOAuthDailyIdentitySurvivesFullHTTPBuilder(t *testing.T) {
 	if req.Header.Get("session-id") != root || req.Header.Get("thread-id") == "" || req.Header.Get("thread-id") == root {
 		t.Fatalf("full builder dropped daily identity headers: session=%q thread=%q", req.Header.Get("session-id"), req.Header.Get("thread-id"))
 	}
-	if req.Header.Get("x-codex-parent-thread-id") != root || req.Header.Get("x-client-request-id") != req.Header.Get("thread-id") {
+	if req.Header.Get("x-codex-parent-thread-id") != "" || req.Header.Get("x-client-request-id") != req.Header.Get("thread-id") {
 		t.Fatalf("full builder dropped daily lineage headers: parent=%q client=%q", req.Header.Get("x-codex-parent-thread-id"), req.Header.Get("x-client-request-id"))
 	}
 	projected := openAIUpstreamRequestBodySnapshot(req, body)
@@ -359,7 +362,7 @@ func TestOAuthDailyIdentitySurvivesPassthroughHTTPBuilder(t *testing.T) {
 	if req.Header.Get("session-id") != root || req.Header.Get("thread-id") == "" || req.Header.Get("thread-id") == root {
 		t.Fatalf("passthrough builder dropped daily identity headers: session=%q thread=%q", req.Header.Get("session-id"), req.Header.Get("thread-id"))
 	}
-	if req.Header.Get("x-codex-parent-thread-id") != root || req.Header.Get("x-client-request-id") != req.Header.Get("thread-id") {
+	if req.Header.Get("x-codex-parent-thread-id") != "" || req.Header.Get("x-client-request-id") != req.Header.Get("thread-id") {
 		t.Fatalf("passthrough builder dropped daily lineage headers: parent=%q client=%q", req.Header.Get("x-codex-parent-thread-id"), req.Header.Get("x-client-request-id"))
 	}
 	projected := openAIUpstreamRequestBodySnapshot(req, body)

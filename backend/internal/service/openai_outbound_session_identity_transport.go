@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -94,9 +93,6 @@ func (s *OpenAIGatewayService) resolveOAuthSynchronousTurnIdentity(ctx context.C
 	}
 	if selection, selected := openAIOAuthOSSelectionFromContext(ctx); selected {
 		root := selection.Profile.SyncSessionID
-		if selection.DailyEnabled {
-			root = selection.DailySyncRoot
-		}
 		root, err := canonicalUUIDv7(root)
 		if err != nil {
 			return OpenAICodexTurnIdentity{}, false, fmt.Errorf("invalid OAuth OS sync root: %w", err)
@@ -115,28 +111,6 @@ func (s *OpenAIGatewayService) resolveOAuthSynchronousTurnIdentity(ctx context.C
 			child = generated.String()
 		}
 		return OpenAICodexTurnIdentity{SessionID: root, ThreadID: child, ParentThreadID: root, Relation: OpenAICodexTurnRelationDescendant}, true, nil
-	}
-	// When daily rotation is enabled, synchronous requests use the independent
-	// daily root. The legacy repository remains the compatibility path.
-	if s.oauthDailySessionRepo != nil && s.oauthDailySessionRotationEnabled(ctx) {
-		pool, err := s.oauthDailySessionRepo.GetOrCreateOAuthDailySessionPool(ctx, account.ID, time.Now().UTC())
-		if err != nil {
-			return OpenAICodexTurnIdentity{}, false, err
-		}
-		root, err := canonicalUUIDv7(pool.SyncSessionID)
-		if err != nil {
-			return OpenAICodexTurnIdentity{}, false, fmt.Errorf("invalid OAuth daily sync root session: %w", err)
-		}
-		child := uuid.Nil
-		if existing, parseErr := uuid.Parse(strings.TrimSpace(existingThread)); parseErr == nil && existing.Version() == uuid.Version(7) {
-			child = existing
-		} else {
-			child, err = uuid.NewV7()
-			if err != nil {
-				return OpenAICodexTurnIdentity{}, false, err
-			}
-		}
-		return OpenAICodexTurnIdentity{SessionID: root, ThreadID: child.String(), ParentThreadID: root, Relation: OpenAICodexTurnRelationDescendant}, true, nil
 	}
 	if s.oauthSyncSessionRepo == nil {
 		return OpenAICodexTurnIdentity{}, false, nil
@@ -310,8 +284,7 @@ func (s *OpenAIGatewayService) openAIOutboundSessionIdentityModeEnabledForAccoun
 	// even when the broader fingerprint policy was cached before the daily switch
 	// was enabled; otherwise the request silently falls back to legacy headers and
 	// no affinity row can ever be materialized.
-	if account.IsOpenAIOAuth() && s.oauthDailySessionRotationEnabled(ctx) &&
-		(openAIClientRequestedStream(c, nil, false) || openAIOAuthDailyStreamRequested(c)) {
+	if s.openAIOAuthDailyTurnKind(ctx, c, account) != "" {
 		return true
 	}
 	return s.openAIOutboundSessionIdentityTransportEnabledForRequest(ctx, c)

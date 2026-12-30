@@ -114,6 +114,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	// account. Keep the immutable pre-selection capture, but never reuse the
 	// previous account's generated plan.
 	ClearOpenAIOAuthIdentityPlan(c)
+	setOpenAIClientRequestedStream(c, true)
 	// Direct callers do not pass through the handler's pre-selection capture.
 	// Give each accepted client connection a stable, non-shared fallback seed;
 	// explicit Codex session/thread signals still win inside Capture.
@@ -740,6 +741,14 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		var bridgeAccountFailoverInput []json.RawMessage
 		bridgeAccountFailoverInputExists := false
 		bridgeTimezoneReplay := newOpenAIWSTimezoneReplayLedger()
+		resetBridgeHistory := func() {
+			historyLost = false
+			bridgeReplayInput, bridgeAccountFailoverInput = nil, nil
+			bridgeReplayInputExists, bridgeAccountFailoverInputExists = false, false
+			bridgeTimezoneReplay.Trim()
+			bridgeLastResponseID = ""
+			history.resize(0)
+		}
 		for turn := 1; ; turn++ {
 			if turn > 1 {
 				currentBridgePayload.payloadRaw, currentBridgePayload.timezoneState = s.prepareOpenAIHTTPBridgeProtocol(c, account, currentBridgePayload.payloadRaw, currentBridgePayload.rawForHash)
@@ -747,7 +756,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			}
 			bridgeFrameCapture := cloneOpenAIOAuthIdentityCapture(bridgeCaptureState.Capture)
 			if turn > 1 {
-				bridgeFrameCapture = captureOpenAIWSFrameIdentity(currentBridgePayload.rawForHash, &bridgeCaptureState)
+				previous := &bridgeCaptureState
+				if bridgeIdentityPlan != nil && bridgeIdentityPlan.DailyRoot.Enabled {
+					previous = bridgeIdentityPlan
+				}
+				bridgeFrameCapture = captureOpenAIWSFrameIdentity(currentBridgePayload.rawForHash, previous)
 				// API-key HTTP builds read the turn capture from Gin instead of a pinned OAuth plan.
 				if account.IsOpenAIApiKey() {
 					SetOpenAIOAuthIdentityCapture(c, bridgeFrameCapture)
@@ -773,6 +786,10 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 					!openAICodexLogicalTurnIdentityEqual(bridgeFrameCapture.Logical, bridgeLogicalIdentity)
 				if explicitLogicalChange && !plan.TurnIdentityEnabled {
 					return NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "unable to resolve websocket http bridge session identity", nil)
+				}
+				if bridgeIdentityPlan.DailyRoot.Enabled && plan.TurnIdentity.ThreadID != bridgeIdentityPlan.TurnIdentity.ThreadID {
+					resetBridgeHistory()
+					lastBridgeWindowID, turnState = "", ""
 				}
 				bridgeLogicalIdentity = bridgeFrameCapture.Logical
 				bridgeIdentityPlan = &plan
@@ -816,14 +833,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				currentBridgePayload.payloadRaw = boundaryPayload
 				currentBridgePayload.payloadBytes = len(boundaryPayload)
 				currentBridgePayload.previousResponseID = ""
-				historyLost = false
-				bridgeReplayInput = nil
-				bridgeReplayInputExists = false
-				bridgeAccountFailoverInput = nil
-				bridgeAccountFailoverInputExists = false
-				bridgeTimezoneReplay.Trim()
-				bridgeLastResponseID = ""
-				history.resize(0)
+				resetBridgeHistory()
 				logOpenAIWSModeInfo(
 					"ingress_ws_http_bridge_context_window_changed account_id=%d turn=%d action=reset_bridge_replay_state previous_window_id=%s current_window_id=%s previous_response_id_removed=%v",
 					account.ID,
@@ -1945,6 +1955,15 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	currentTurnReplayInput := []json.RawMessage(nil)
 	currentTurnReplayInputExists := false
 	timezoneReplay := newOpenAIWSTimezoneReplayLedger()
+	resetTurnHistory := func() {
+		timezoneReplay.Trim()
+		lastTurnResponseID = ""
+		lastTurnPayload = nil
+		lastTurnStrictState = nil
+		lastTurnReplayInput = nil
+		lastTurnReplayInputExists = false
+		lastTurnReplayInputComplete = false
+	}
 	setProjectedReplayInput := func(payload []byte, items []json.RawMessage, exists bool) ([]byte, error) {
 		if !exists {
 			return payload, nil
@@ -2102,13 +2121,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 				}
 			}
 			setCurrentPayload(boundaryPayload)
-			timezoneReplay.Trim()
-			lastTurnResponseID = ""
-			lastTurnPayload = nil
-			lastTurnStrictState = nil
-			lastTurnReplayInput = nil
-			lastTurnReplayInputExists = false
-			lastTurnReplayInputComplete = false
+			resetTurnHistory()
 			logOpenAIWSModeInfo(
 				"ingress_ws_context_window_changed account_id=%d turn=%d conn_id=%s action=break_previous_response_chain previous_window_id=%s current_window_id=%s previous_response_id_removed=%v",
 				account.ID,
@@ -2623,9 +2636,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			Capture: currentFrameCapture, RequestTurn: currentFrameCapture.RequestTurn, WireProfile: currentFrameCapture.WireProfile,
 		})
 		if pinnedIdentityModeEnabled {
-			// A turn without an explicit session/thread tuple inherits the socket's
-			// stable identity. The request-level turn snapshot is resolved for every
-			// frame, but is deliberately excluded from SocketDigest.
+			// Request turns are excluded from the socket digest. A change of
+			// conversation, unlike a change of turn, invalidates the lease.
 			frameCapture = captureOpenAIWSFrameIdentity(nextPayload.rawForHash, &pinnedIdentityPlan)
 			candidateLogicalIdentity := frameCapture.Logical
 			newPlan, identityErr := s.GetOrResolveOpenAIOAuthOutboundIdentity(ctx, c, account, frameCapture, OpenAIOAuthIdentityPlanOptions{
@@ -2668,6 +2680,11 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 			applyOpenAICodexWSRoutingHint(updatedHeaders, account, newPlan)
 			if _, applyErr := ApplyOpenAIOAuthIdentityPlan(updatedHeaders, nil, newPlan); applyErr != nil {
 				return NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "unable to rebuild websocket session identity headers", applyErr)
+			}
+			if pinnedIdentityPlan.DailyRoot.Enabled && newPlan.TurnIdentity.ThreadID != pinnedIdentityPlan.TurnIdentity.ThreadID {
+				resetTurnHistory()
+				lastTurnWindowID, turnState = "", ""
+				updatedHeaders.Del(openAIWSTurnStateHeader)
 			}
 			s.guardOpenAICodexTurnStateEchoForPlan(c, account, newPlan, updatedHeaders, nil)
 			newPlan.SocketDigest = openAIWSOutboundIdentityPlanDigest(updatedHeaders, newPlan)

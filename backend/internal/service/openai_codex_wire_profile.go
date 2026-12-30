@@ -1487,9 +1487,12 @@ func FinalizeOpenAICodexWirePlanWithOptions(plan OpenAIOAuthIdentityPlan, option
 		profile.RoutingHint = ""
 	}
 	profile = profile.withDefaults(metadataProfile)
+	relation := normalizedOpenAICodexTurnRelation(plan.TurnIdentity)
+	rootTurn := relation == OpenAICodexTurnRelationRoot && plan.TurnIdentity.SessionID == plan.TurnIdentity.ThreadID
+	independentTurn := relation == OpenAICodexTurnRelationIndependent && kind == CodexWireRequestTurn &&
+		profile.GuardianRequestKind == "" && profile.TurnLineage.ParentTurnID.Value == ""
 	if !profile.rootTurnIDPresent && plan.TurnIdentityEnabled &&
-		normalizedOpenAICodexTurnRelation(plan.TurnIdentity) == OpenAICodexTurnRelationRoot &&
-		plan.TurnIdentity.SessionID == plan.TurnIdentity.ThreadID &&
+		(rootTurn || independentTurn) &&
 		plan.TurnIdentity.ParentThreadID == "" && plan.TurnIdentity.ForkedFromThreadID == "" &&
 		profile.SubagentHeader == "" && profile.SubagentKind == "" &&
 		profile.TurnID.ValidFor(kind) {
