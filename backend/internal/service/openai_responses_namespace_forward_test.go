@@ -266,8 +266,9 @@ func TestOpenAIGatewayService_OAuthPreservesCodexExternalMessageNamespace(t *tes
 	}}
 	c := newOpenAIRejectedFieldTestContext(body)
 
-	result, err := newOpenAIRejectedFieldTestService(upstream).Forward(
-		context.Background(), c, newOpenAIOAuthNamespaceTestAccount(), body,
+	account := newOpenAIOAuthNamespaceTestAccount()
+	result, err := newOpenAIRejectedFieldTestService(upstream, account).Forward(
+		context.Background(), c, account, body,
 	)
 
 	require.NoError(t, err)
@@ -302,8 +303,9 @@ func TestOpenAIGatewayService_CompactAndFlattenStillStripExternalMessageNamespac
 		c := newOpenAIRejectedFieldTestContext(body)
 		c.Request.URL.Path = "/v1/responses/compact"
 
-		result, err := newOpenAIRejectedFieldTestService(upstream).Forward(
-			context.Background(), c, newOpenAIOAuthNamespaceTestAccount(), body,
+		account := newOpenAIOAuthNamespaceTestAccount()
+		result, err := newOpenAIRejectedFieldTestService(upstream, account).Forward(
+			context.Background(), c, account, body,
 		)
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -324,7 +326,7 @@ func TestOpenAIGatewayService_CompactAndFlattenStillStripExternalMessageNamespac
 		account := newOpenAIOAuthNamespaceTestAccount()
 		account.Extra = map[string]any{"openai_responses_flatten_namespaces": true}
 
-		result, err := newOpenAIRejectedFieldTestService(upstream).Forward(
+		result, err := newOpenAIRejectedFieldTestService(upstream, account).Forward(
 			context.Background(), c, account, body,
 		)
 		require.NoError(t, err)

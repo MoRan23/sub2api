@@ -888,6 +888,12 @@ export default {
         codexCLIOnlyAppServer: 'Allow Codex app-server clients',
         codexCLIOnlyAppServerDesc:
           "Effective only when the switch above is on. When enabled, this account also allows third-party clients that embed the Codex engine over the app-server protocol (e.g. Claude Code's codex plugin); they still pass the global engine-fingerprint gate. OR-combined with the global app-server toggle.",
+        outputTokenReplay: 'Encrypted output replay',
+        outputTokenReplayDesc: 'Automatically request encrypted output for later replay. Explicit client requests are always preserved.',
+        concurrentReasoningSummaries: 'Concurrent reasoning summaries',
+        concurrentReasoningSummariesDesc: 'Set summary delivery automatically for streaming requests with summaries enabled on supported models.',
+        reasoningEffortUpdates: 'Dynamic reasoning effort updates',
+        reasoningEffortUpdatesDesc: 'Keep only the last of consecutive effort updates. Updates are always removed when the model explicitly lacks support.',
         codexRequestCompression: 'Compress Codex requests (zstd)',
         codexRequestCompressionDesc:
           'Enabled by default. Compresses HTTP request bodies sent to the ChatGPT Codex Responses endpoint with zstd, matching the official Codex client when signed in with ChatGPT. This includes remote compaction requests sent through /responses. WebSocket and the standalone /responses/compact endpoint are unaffected.',

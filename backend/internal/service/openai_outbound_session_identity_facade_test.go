@@ -294,7 +294,7 @@ func TestResolveOpenAIOAuthIdentityPlanMemorySkipsWindowResolution(t *testing.T)
 	require.Empty(t, plan.WireProfile.ContextWindowID)
 }
 
-func TestCaptureOpenAIOAuthIdentityIgnoresClientContextWindowID(t *testing.T) {
+func TestCaptureOpenAIOAuthIdentitySeparatesClientWindowFromGatewayCandidate(t *testing.T) {
 	const clientContextWindowID = "01989f44-7c00-7000-8000-000000000091"
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -312,7 +312,7 @@ func TestCaptureOpenAIOAuthIdentityIgnoresClientContextWindowID(t *testing.T) {
 	capture := CaptureOpenAIOAuthIdentity(c, body, "")
 	require.NoError(t, func() error { _, err := canonicalUUIDv7(capture.ContextWindowIDCandidate); return err }())
 	require.NotEqual(t, clientContextWindowID, capture.ContextWindowIDCandidate)
-	require.Empty(t, capture.WireProfile.ContextWindowID)
+	require.Equal(t, clientContextWindowID, capture.WireProfile.ContextWindowID)
 	require.NotContains(t, capture.WireProfile.ExtraMetadata, "context_window_id")
 }
 
@@ -932,7 +932,7 @@ func TestApplyOpenAIOAuthIdentityPlanProjectsNormalizedClientIdentityLast(t *tes
 func TestApplyOpenAIOAuthIdentityPlanSafePairPreservesRecognizedClient(t *testing.T) {
 	const clientUA = "codex-tui/0.145.2 (Mac OS X 14.0; arm64) iTerm (codex-tui; 0.145.2)"
 	headers := http.Header{
-		"Originator": {"wrong"},
+		"Originator": {"invalid;originator"},
 		"User-Agent": {clientUA},
 		"Version":    {"0.145.2"},
 	}

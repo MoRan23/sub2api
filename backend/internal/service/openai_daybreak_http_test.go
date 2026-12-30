@@ -56,13 +56,13 @@ func TestDaybreakHTTPPhysicalSendClearsAllOpenAIEndpoints(t *testing.T) {
 				require.Equal(t, "history", gjson.GetBytes(upstream.lastBody, "input.0.access_programs.cyber").String())
 				require.Equal(t, original, string(body))
 				require.Equal(t, "global_disabled_stripped", openAIDaybreakDecisionFromRequest(upstream.lastReq))
-				require.EqualValues(t, len(upstream.lastBody), upstream.lastReq.ContentLength)
+				require.EqualValues(t, len(upstream.wireBodies[0]), upstream.lastReq.ContentLength)
 				replay, err := upstream.lastReq.GetBody()
 				require.NoError(t, err)
 				replayed, err := io.ReadAll(replay)
 				require.NoError(t, err)
 				require.NoError(t, replay.Close())
-				require.Equal(t, upstream.lastBody, replayed)
+				require.Equal(t, upstream.wireBodies[0], replayed)
 			})
 		}
 	}

@@ -40,16 +40,19 @@ func codexModelAuthorizationNamespace(base, os, generation string) string {
 }
 
 // CodexModelCapabilities is the stable subset of the models manifest that
-// changes Codex request metadata. Missing manifest fields use the same false
-// defaults as the Codex model schema.
+// changes Codex requests. Optional capability flags distinguish an omitted
+// declaration from an explicit rejection, even on a known model.
 type CodexModelCapabilities struct {
-	UseResponsesLite           bool
-	NodeREPLAutoReviewRequired bool
-	NodeREPLDisabled           bool
-	Known                      bool
-	AccessProgramsKnown        bool
-	DaybreakBlue               bool
-	DaybreakRed                bool
+	UseResponsesLite                  bool
+	SupportsReasoningEffortUpdates    *bool
+	SupportsReasoningSummaryParameter *bool
+	SupportsImageDetailOriginal       *bool
+	NodeREPLAutoReviewRequired        bool
+	NodeREPLDisabled                  bool
+	Known                             bool
+	AccessProgramsKnown               bool
+	DaybreakBlue                      bool
+	DaybreakRed                       bool
 }
 
 type codexModelCapabilityEntry struct {
@@ -128,11 +131,14 @@ func (c *codexModelCapabilityCache) observeManifest(namespace string, body []byt
 	}
 	var envelope struct {
 		Models []struct {
-			Slug                       string          `json:"slug"`
-			UseResponsesLite           bool            `json:"use_responses_lite"`
-			NodeREPLAutoReviewRequired bool            `json:"node_repl_auto_review_required"`
-			NodeREPLDisabled           bool            `json:"node_repl_disabled"`
-			AvailableAccessPrograms    json.RawMessage `json:"available_access_programs"`
+			Slug                              string          `json:"slug"`
+			UseResponsesLite                  bool            `json:"use_responses_lite"`
+			SupportsReasoningEffortUpdates    *bool           `json:"supports_reasoning_effort_updates"`
+			SupportsReasoningSummaryParameter *bool           `json:"supports_reasoning_summary_parameter"`
+			SupportsImageDetailOriginal       *bool           `json:"supports_image_detail_original"`
+			NodeREPLAutoReviewRequired        bool            `json:"node_repl_auto_review_required"`
+			NodeREPLDisabled                  bool            `json:"node_repl_disabled"`
+			AvailableAccessPrograms           json.RawMessage `json:"available_access_programs"`
 		} `json:"models"`
 	}
 	if err := json.Unmarshal(body, &envelope); err != nil || envelope.Models == nil {
@@ -199,13 +205,16 @@ func (c *codexModelCapabilityCache) observeManifest(namespace string, body []byt
 		programsKnown, blue, red := parseOpenAIDaybreakAccessPrograms(model.AvailableAccessPrograms)
 		c.entries[codexModelCapabilityKey(namespace, model.Slug)] = codexModelCapabilityEntry{
 			capabilities: CodexModelCapabilities{
-				UseResponsesLite:           model.UseResponsesLite,
-				NodeREPLAutoReviewRequired: model.NodeREPLAutoReviewRequired,
-				NodeREPLDisabled:           model.NodeREPLDisabled,
-				Known:                      true,
-				AccessProgramsKnown:        programsKnown,
-				DaybreakBlue:               blue,
-				DaybreakRed:                red,
+				UseResponsesLite:                  model.UseResponsesLite,
+				SupportsReasoningEffortUpdates:    model.SupportsReasoningEffortUpdates,
+				SupportsReasoningSummaryParameter: model.SupportsReasoningSummaryParameter,
+				SupportsImageDetailOriginal:       model.SupportsImageDetailOriginal,
+				NodeREPLAutoReviewRequired:        model.NodeREPLAutoReviewRequired,
+				NodeREPLDisabled:                  model.NodeREPLDisabled,
+				Known:                             true,
+				AccessProgramsKnown:               programsKnown,
+				DaybreakBlue:                      blue,
+				DaybreakRed:                       red,
 			},
 			expiresAt: now.Add(codexModelCapabilityCacheTTL),
 			order:     c.nextOrder,

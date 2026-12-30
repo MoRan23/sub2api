@@ -8,7 +8,7 @@ import (
 )
 
 // filterOpenAICodexStreamOptions follows the current Codex Responses schema.
-// Legacy compact has no streaming options. Never enable the feature by default.
+// Legacy compact has no streaming options. HTTP defaults require a final model.
 func filterOpenAICodexStreamOptions(value any, compact bool) (map[string]any, bool) {
 	options, ok := value.(map[string]any)
 	if compact || !ok || options["reasoning_summary_delivery"] != "sequential_cutoff" {

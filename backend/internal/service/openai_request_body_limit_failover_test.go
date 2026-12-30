@@ -18,7 +18,7 @@ import (
 
 func TestOpenAIRequestBodyLimitFailover_HTTP413SwitchesAccountsBeforeWrite(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	requestBody := []byte(`{"model":"gpt-5.2","stream":false,"input":"hello"}`)
+	requestBody := []byte(`{"model":"gpt-5.2","stream":false,"input":"hello","instructions":"preserve"}`)
 
 	for _, passthrough := range []bool{false, true} {
 		name := "native_responses"
@@ -66,6 +66,7 @@ func TestOpenAIRequestBodyLimitFailover_HTTP413SwitchesAccountsBeforeWrite(t *te
 				Schedulable: true,
 			}
 
+			disableOpenAIForwardFixtureNormalization(svc)
 			result, err := svc.Forward(context.Background(), c, account, requestBody)
 
 			require.Nil(t, result)

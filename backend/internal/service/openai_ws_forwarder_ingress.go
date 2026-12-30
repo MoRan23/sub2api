@@ -677,7 +677,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	defer func() { nativeControl.finishAttempt(returnErr) }()
 
 	if useHTTPBridge {
-		firstPayload.payloadRaw, firstPayload.timezoneState = s.prepareOpenAIHTTPBridgeProtocol(c, account, firstPayload.payloadRaw, true)
+		firstPayload.payloadRaw, firstPayload.timezoneState = s.prepareOpenAIHTTPBridgeProtocol(c, account, firstPayload.payloadRaw, firstPayload.rawForHash)
 		firstPayload.payloadBytes = len(firstPayload.payloadRaw)
 		var bridgeIdentityPlan *OpenAIOAuthIdentityPlan
 		bridgeConnectionCapture, captured := OpenAIOAuthIdentityCaptureFromContext(c)
@@ -742,7 +742,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		bridgeTimezoneReplay := newOpenAIWSTimezoneReplayLedger()
 		for turn := 1; ; turn++ {
 			if turn > 1 {
-				currentBridgePayload.payloadRaw, currentBridgePayload.timezoneState = s.prepareOpenAIHTTPBridgeProtocol(c, account, currentBridgePayload.payloadRaw, true)
+				currentBridgePayload.payloadRaw, currentBridgePayload.timezoneState = s.prepareOpenAIHTTPBridgeProtocol(c, account, currentBridgePayload.payloadRaw, currentBridgePayload.rawForHash)
 				currentBridgePayload.payloadBytes = len(currentBridgePayload.payloadRaw)
 			}
 			bridgeFrameCapture := cloneOpenAIOAuthIdentityCapture(bridgeCaptureState.Capture)

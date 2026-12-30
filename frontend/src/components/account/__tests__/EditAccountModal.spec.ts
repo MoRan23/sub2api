@@ -1966,6 +1966,31 @@ describe('EditAccountModal', () => {
     )
   })
 
+  it('round trips explicit false values for OAuth HTTP options', async () => {
+    const account = buildAccount()
+    account.type = 'oauth'
+    account.extra = { openai_output_token_replay: true, openai_reasoning_effort_updates: false }
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    expect(wrapper.get('[data-testid="openai_output_token_replay"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="openai_reasoning_effort_updates"]').attributes('aria-checked')).toBe('false')
+    const summaries = wrapper.get('[data-testid="openai_concurrent_reasoning_summaries"]')
+    expect(summaries.attributes('aria-checked')).toBe('true')
+    await summaries.trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const extra = updateAccountMock.mock.calls[0][1].extra
+    expect(extra).toMatchObject({
+      openai_output_token_replay: true,
+      openai_concurrent_reasoning_summaries: false,
+      openai_reasoning_effort_updates: false
+    })
+    const reopened = mountModal({ ...account, extra })
+    expect(reopened.get('[data-testid="openai_concurrent_reasoning_summaries"]').attributes('aria-checked')).toBe('false')
+  })
+
   it('loads the Codex request compression toggle and writes false when it is cleared', async () => {
     const account = buildAccount()
     account.type = 'oauth'

@@ -141,12 +141,12 @@ func TestCodexCompressionForcedUltrafastBillingAfterRejectedFieldRetry(t *testin
 				require.Len(t, upstream.requests, 2)
 				for index, request := range upstream.requests {
 					require.Equal(t, "zstd", request.Header.Get("Content-Encoding"))
-					decoded := decodeZstd(t, upstream.bodies[index])
+					decoded := decodeZstd(t, upstream.wireBodies[index])
 					require.Equal(t, "ultrafast", gjson.GetBytes(decoded, "service_tier").String())
 					require.Equal(t, index == 0, gjson.GetBytes(decoded, "input.0.status").Exists())
 					replay, err := request.GetBody()
 					require.NoError(t, err)
-					require.Equal(t, upstream.bodies[index], readRequestBody(t, replay))
+					require.Equal(t, upstream.wireBodies[index], readRequestBody(t, replay))
 					require.NoError(t, replay.Close())
 				}
 			})

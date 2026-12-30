@@ -116,7 +116,15 @@ func TestOpenAIMCPMetadataCleanupHTTPWire(t *testing.T) {
 			c, _ := newOpenAIIdentityPathContext(t, "/v1/responses", body, 98)
 			received := make(chan []byte, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				raw, _ := io.ReadAll(r.Body)
+				raw, err := io.ReadAll(r.Body)
+				if err == nil {
+					raw, err = decodeRecordedUpstreamBody(r, raw)
+				}
+				if err != nil {
+					t.Errorf("read upstream request: %v", err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
 				received <- raw
 				response := openAICompatSSECompletedResponse("resp_mcp_metadata_cleanup", "gpt-5.4")
 				defer response.Body.Close()

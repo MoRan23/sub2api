@@ -611,7 +611,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		}
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		resp, err = s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, responsesBody), nil)
+		resp, err = s.doOpenAIResponsesHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, responsesBody), nil, rejectedFieldRetryState)
 		if err != nil {
 			if resp != nil && resp.Body != nil {
 				_ = resp.Body.Close()
@@ -685,7 +685,7 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 			}
 			return s.forwardAsAnthropic(markAgentIdentityTaskRecoveryTried(ctx), c, account, originalBody, promptCacheKey, defaultMappedModel)
 		}
-		if previousResponseID != "" && (isOpenAICompatPreviousResponseNotFound(resp.StatusCode, upstreamMsg, respBody) || isOpenAICompatPreviousResponseUnsupported(resp.StatusCode, upstreamMsg, respBody)) {
+		if !rejectedFieldRetryState.instructionsRetrySent && previousResponseID != "" && (isOpenAICompatPreviousResponseNotFound(resp.StatusCode, upstreamMsg, respBody) || isOpenAICompatPreviousResponseUnsupported(resp.StatusCode, upstreamMsg, respBody)) {
 			if isOpenAICompatPreviousResponseUnsupported(resp.StatusCode, upstreamMsg, respBody) {
 				s.disableOpenAICompatSessionContinuation(ctx, c, account, promptCacheKey)
 			} else {
@@ -793,7 +793,10 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 		// Keep the final outbound request tier separate from the response-observed
 		// tier already captured by the response handler.
 		result.ServiceTier = resolvedOpenAIUpstreamServiceTier(c, extractOpenAIServiceTierFromBody(responsesBody))
-		if responsesReq.Reasoning != nil && responsesReq.Reasoning.Effort != "" {
+		switch {
+		case usesOpenAIOAuthHTTPOptions(account):
+			result.ReasoningEffort = EffectiveOpenAIReasoningEffortForBody(ctx, responsesBody, upstreamModel)
+		case responsesReq.Reasoning != nil && responsesReq.Reasoning.Effort != "":
 			re := responsesReq.Reasoning.Effort
 			result.ReasoningEffort = &re
 		}

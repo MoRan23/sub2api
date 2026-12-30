@@ -926,6 +926,37 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     )
   })
 
+  it('persists the three independent HTTP defaults and overrides for OAuth only', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    const defaults = {
+      openai_output_token_replay: false,
+      openai_concurrent_reasoning_summaries: true,
+      openai_reasoning_effort_updates: true
+    }
+    for (const [name, enabled] of Object.entries(defaults)) {
+      expect(wrapper.get(`[data-testid="${name}"]`).attributes('aria-checked')).toBe(String(enabled))
+    }
+    await wrapper.get('[data-testid="openai_output_token_replay"]').trigger('click')
+    await wrapper.get('[data-testid="openai_reasoning_effort_updates"]').trigger('click')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Codex import')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="import-codex-session"]').trigger('click')
+    await flushPromises()
+    expect(importCodexSessionMock.mock.calls[0]?.[0]?.extra).toMatchObject({
+      openai_output_token_replay: true,
+      openai_concurrent_reasoning_summaries: true,
+      openai_reasoning_effort_updates: false
+    })
+
+    const apiKey = mountModal()
+    await selectButtonByText(apiKey, 'OpenAI')
+    await selectButtonByText(apiKey, 'API Key')
+    for (const name of Object.keys(defaults)) {
+      expect(apiKey.find(`[data-testid="${name}"]`).exists()).toBe(false)
+    }
+  })
+
   it('shows the Codex request compression toggle only for OpenAI OAuth accounts', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

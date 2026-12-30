@@ -391,7 +391,12 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		upstreamStart := time.Now()
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		resp, err = s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, body), nil)
+		sentBody := openAIUpstreamRequestBodySnapshot(upstreamReq, body)
+		if usesOpenAIOAuthHTTPOptions(account) && trustedOAuthResponsesRequest(upstreamReq) {
+			reasoningEffort = EffectiveOpenAIReasoningEffortForBody(ctx, sentBody, actualModel, reqModel)
+			reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, sentBody, actualModel)
+		}
+		resp, err = s.doOpenAIResponsesHTTP(c, upstreamReq, proxyURL, account, sentBody, nil, rejectedFieldRetryState)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if err != nil {
 			// Transport-level failure (proxy/DNS/TCP/TLS — no HTTP response). Convert to
@@ -424,7 +429,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 				}
 				continue
 			}
-			if !accountBoundHistoryRetryTried && isOpenAIAccountBoundHistoryError(resp.StatusCode, probeBody) {
+			if !rejectedFieldRetryState.instructionsRetrySent && !accountBoundHistoryRetryTried && isOpenAIAccountBoundHistoryError(resp.StatusCode, probeBody) {
 				accountBoundHistoryRetryTried = true
 				retryBody, retry, retryErr := buildOpenAISelfContainedRetryBody(body)
 				if retryErr != nil {

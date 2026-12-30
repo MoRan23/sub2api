@@ -1336,7 +1336,16 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		// excluded, matching the first-output failover accounting).
 		attemptOutputSizeBefore := OpenAICompactKeepaliveAdjustedWrittenSize(c)
 
-		resp, err := s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, body), nil)
+		sentBody := openAIUpstreamRequestBodySnapshot(upstreamReq, body)
+		if usesOpenAIOAuthHTTPOptions(account) && trustedOAuthResponsesRequest(upstreamReq) {
+			reasoningEffort = EffectiveOpenAIReasoningEffortForBody(ctx, sentBody, upstreamModel, billingModel, originalModel)
+			reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, sentBody, reqModel)
+			reasoningEffortValue = ""
+			if reasoningEffort != nil {
+				reasoningEffortValue = *reasoningEffort
+			}
+		}
+		resp, err := s.doOpenAIResponsesHTTP(c, upstreamReq, proxyURL, account, sentBody, nil, rejectedFieldRetryState)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		// A plugin may report an uncertain physical send at the same instant the
 		// response-header deadline fires. Preserve that stronger no-replay signal
@@ -1375,7 +1384,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			// request before the first client byte. The same account is still healthy
 			// (the shared connection died), so replay once on a fresh connection
 			// instead of turning the incident into an account failure / 502.
-			if !filteredRetry && !connectionResetRetryUsed.Load() && !openAIUpstreamRequestMayHaveReachedUpstreamViaPlugin(err) && openAIUpstreamResetRetryAllowed(
+			if !rejectedFieldRetryState.instructionsRetrySent && !filteredRetry && !connectionResetRetryUsed.Load() && !openAIUpstreamRequestMayHaveReachedUpstreamViaPlugin(err) && openAIUpstreamResetRetryAllowed(
 				c, upstreamReq, ctx, attemptOutputSizeBefore, isOpenAIUpstreamConnectionResetError(err),
 			) && connectionResetRetryUsed.CompareAndSwap(false, true) {
 				logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Retrying once on the same account after upstream connection reset before any client output (account: %s): %v", account.Name, err)
@@ -1439,7 +1448,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				if len(invalidDigests) > 0 {
 					s.markOpenAIWSInvalidEncryptedContentLineageForAccount(lineageGroupID, resolveLineageSessionHash(), apiKeyID, account.ID, invalidDigests, targeted)
 				}
-				if !httpInvalidEncryptedFullRetried {
+				if !rejectedFieldRetryState.instructionsRetrySent && !httpInvalidEncryptedFullRetried {
 					decoded, decodeErr := ensureReqBody()
 					if decodeErr != nil {
 						return nil, decodeErr
@@ -1476,7 +1485,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 					logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Skip non-WSv2 invalid_encrypted_content retry because encrypted reasoning items are missing (account: %s)", account.Name)
 				}
 			}
-			if !accountBoundHistoryRetryTried && isOpenAIAccountBoundHistoryError(resp.StatusCode, respBody) {
+			if !rejectedFieldRetryState.instructionsRetrySent && !accountBoundHistoryRetryTried && isOpenAIAccountBoundHistoryError(resp.StatusCode, respBody) {
 				accountBoundHistoryRetryTried = true
 				retryBody, retry, retryErr := buildOpenAISelfContainedRetryBody(body)
 				if retryErr != nil {
@@ -1598,7 +1607,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				// the same account; the reset is a transport incident, not an account
 				// failure, so no failover/health bookkeeping is involved.
 				var resetFailoverErr *UpstreamFailoverError
-				if !filteredRetry && !connectionResetRetryUsed.Load() && errors.As(err, &resetFailoverErr) && openAIUpstreamResetRetryAllowed(
+				if !rejectedFieldRetryState.instructionsRetrySent && !filteredRetry && !connectionResetRetryUsed.Load() && errors.As(err, &resetFailoverErr) && openAIUpstreamResetRetryAllowed(
 					c, upstreamReq, ctx, attemptOutputSizeBefore, resetFailoverErr.ConnectionResetBeforeOutput,
 				) && connectionResetRetryUsed.CompareAndSwap(false, true) {
 					if resp.Body != nil {

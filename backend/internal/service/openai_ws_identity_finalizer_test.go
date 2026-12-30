@@ -454,8 +454,8 @@ func TestOpenAIWSContinuationResolveFinalizeApplyKeepsCurrentTurn(t *testing.T) 
 func TestFinalizeOpenAIOAuthWSWirePlanAPIKeyNoop(t *testing.T) {
 	svc := &OpenAIGatewayService{}
 	account := &Account{Type: AccountTypeAPIKey, Platform: PlatformOpenAI}
-	base := codexWireProjectionTestPlan(t)
-	payload := []byte(`{"type":"response.create","model":"gpt-other"}`)
+	base := OpenAIOAuthIdentityPlan{}
+	payload := []byte(`{"type":"response.create","model":"gpt-other","instructions":"preserve"}`)
 
 	plan, err := svc.finalizeOpenAIOAuthWSWirePlan(nil, account, base, payload, openAIOAuthWSWireFinalizeOptions{})
 	require.NoError(t, err)

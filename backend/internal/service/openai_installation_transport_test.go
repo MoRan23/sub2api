@@ -101,8 +101,8 @@ func TestOpenAIInstallationNormalHTTPRewritesBodyAndHeaders(t *testing.T) {
 		t.Fatalf("unexpected body turn metadata: %#v", bodyTurn)
 	}
 	turnSessionID := requireInstallationTestRootIdentity(t, bodyTurn)
-	if upstream.lastReq.Header.Get(codexInstallationIDKey) != "" {
-		t.Fatalf("regular responses emitted standalone installation ID: %#v", upstream.lastReq.Header)
+	if got := upstream.lastReq.Header.Get(codexInstallationIDKey); got != transportTestPinnedInstallationID {
+		t.Fatalf("regular responses installation ID was not pinned: %q", got)
 	}
 	headerTurn := decodeInstallationTestMetadata(t, upstream.lastReq.Header.Get(openAIWSTurnMetadataHeader))
 	if headerTurn[codexTurnMetadataInstallationIDKey] != transportTestPinnedInstallationID {
@@ -191,8 +191,8 @@ func TestOpenAIInstallationHTTPPassthroughPinsAllCarriers(t *testing.T) {
 	if got := strings.TrimSpace(jsonStringPath(t, upstream.lastBody, "client_metadata", codexInstallationIDKey)); got != transportTestPinnedInstallationID {
 		t.Fatalf("passthrough body installation ID was not pinned: %q", got)
 	}
-	if got := upstream.lastReq.Header.Get(codexInstallationIDKey); got != "" {
-		t.Fatalf("passthrough responses emitted standalone installation ID: %q", got)
+	if got := upstream.lastReq.Header.Get(codexInstallationIDKey); got != transportTestPinnedInstallationID {
+		t.Fatalf("passthrough responses installation ID was not pinned: %q", got)
 	}
 	headerTurn := decodeInstallationTestMetadata(t, upstream.lastReq.Header.Get(openAIWSTurnMetadataHeader))
 	if headerTurn[codexTurnMetadataInstallationIDKey] != transportTestPinnedInstallationID {
@@ -204,7 +204,7 @@ func TestOpenAIInstallationHTTPPassthroughPinsAllCarriers(t *testing.T) {
 	}
 }
 
-func TestOpenAIInstallationAPIKeyRemainsUnchanged(t *testing.T) {
+func TestOpenAIInstallationAPIKeyCompactOmitsClientMetadata(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	body := []byte(`{"model":"gpt-5.4","stream":false,"input":"hello","client_metadata":{"x-codex-installation-id":"api-key-body","x-codex-turn-metadata":"{\"installation_id\":\"api-key-nested\",\"session_id\":\"api-key-session\"}"}}`)
 	recorder := httptest.NewRecorder()
@@ -230,16 +230,11 @@ func TestOpenAIInstallationAPIKeyRemainsUnchanged(t *testing.T) {
 		Status:      StatusActive,
 		Schedulable: true,
 	}
+	disableOpenAIForwardFixtureNormalization(svc)
 	if _, err := svc.Forward(context.Background(), c, account, body); err != nil {
 		t.Fatalf("forward API-key compact request: %v", err)
 	}
-	if got := jsonStringPath(t, upstream.lastBody, "client_metadata", codexInstallationIDKey); got != "api-key-body" {
-		t.Fatalf("API-key body installation ID changed to %q", got)
-	}
-	apiKeyBodyTurn := jsonStringPath(t, upstream.lastBody, "client_metadata", openAIWSTurnMetadataHeader)
-	if g := gjsonGetString(apiKeyBodyTurn, codexTurnMetadataInstallationIDKey); g != "api-key-nested" {
-		t.Fatalf("API-key nested body installation ID changed to %q", g)
-	}
+	require.NotContains(t, string(upstream.lastBody), "client_metadata")
 	if got := upstream.lastReq.Header.Get(codexInstallationIDKey); got != "api-key-header" {
 		t.Fatalf("API-key header installation ID changed to %q", got)
 	}

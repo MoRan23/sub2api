@@ -91,6 +91,8 @@ func TestOpenAINativeHTTPGatewayKeepsFinalUAAndAccountLimits(t *testing.T) {
 			require.Equal(t, "actual-session", outbound.Header.Get("Session-Id"))
 			body, err := io.ReadAll(outbound.Body)
 			require.NoError(t, err)
+			body, err = decodeRecordedUpstreamBody(outbound, body)
+			require.NoError(t, err)
 			require.Equal(t, `{"input":"unchanged"}`, string(body))
 			require.Equal(t, []int64{17}, upstream.accountIDs)
 			require.Equal(t, []int{7}, upstream.concurrency)

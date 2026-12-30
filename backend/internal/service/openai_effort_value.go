@@ -81,16 +81,17 @@ type openAIEffortSelection struct {
 }
 type openAIEffortContextKey struct{}
 type openAIEffortRequestState struct {
-	previousID        string
-	originalModel     string
-	inherited         OpenAIResponseEffortState
-	found             bool
-	requested         OpenAIEffortValue
-	effective         OpenAIEffortValue
-	override          bool
-	selection         openAIEffortSelection
-	prepared          bool
-	pendingPersistent bool
+	previousID          string
+	originalModel       string
+	inherited           OpenAIResponseEffortState
+	found               bool
+	requested           OpenAIEffortValue
+	effective           OpenAIEffortValue
+	httpUpdatesFiltered bool
+	override            bool
+	selection           openAIEffortSelection
+	prepared            bool
+	pendingPersistent   bool
 }
 
 // selectOpenAIEffort scans input once without materializing its JSON tree.

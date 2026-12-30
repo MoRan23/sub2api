@@ -3984,6 +3984,8 @@
         </div>
       </div>
 
+      <OpenAIHTTPOptions v-if="supportsOpenAIHTTPOptions" v-model="openAIHTTPOptions" />
+
       <!-- Codex 视频读取桥接（OpenAI OAuth 三态 / API Key 显式开关） -->
       <div
         v-if="form.platform === 'openai' && (form.type === 'oauth' || form.type === 'apikey')"
@@ -4642,6 +4644,8 @@ import { readWebToolSettings, webToolSettingsError, webToolSettingsPayload } fro
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import OpenAIAccessModeSelect from '@/components/account/OpenAIAccessModeSelect.vue'
 import OpenAIDaybreakSettings from '@/components/account/OpenAIDaybreakSettings.vue'
+import OpenAIHTTPOptions from './OpenAIHTTPOptions.vue'
+import { readOpenAIHTTPOptions } from './openaiHTTPOptions'
 import type { OpenAIAPIKeyMode } from '@/types'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -5334,6 +5338,11 @@ const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OF
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
 const codexRequestCompressionEnabled = ref(true)
+const openAIHTTPOptions = ref(readOpenAIHTTPOptions())
+const supportsOpenAIHTTPOptions = computed(() =>
+  form.platform === 'openai' && form.type === 'oauth' && accountCategory.value === 'oauth-based' &&
+  oauthFlowRef.value?.inputMethod !== 'codex_pat' && oauthFlowRef.value?.inputMethod !== 'agent_identity'
+)
 type CodexVideoReadBridgeMode = 'inherit' | 'enabled' | 'disabled'
 const codexVideoReadBridgeMode = ref<CodexVideoReadBridgeMode>('inherit')
 const codexVideoReadBridgeModeOptions = computed(() => {
@@ -6348,6 +6357,7 @@ const resetForm = () => {
   codexCLIOnlyEnabled.value = false
   codexCLIOnlyAppServerEnabled.value = false
   codexRequestCompressionEnabled.value = true
+  openAIHTTPOptions.value = readOpenAIHTTPOptions()
   codexVideoReadBridgeMode.value = 'inherit'
   anthropicPassthroughEnabled.value = false
   anthropicAPIKeyAuthScheme.value = 'x_api_key'
@@ -6479,6 +6489,7 @@ const buildOpenAIExtra = (base?: Record<string, unknown>): Record<string, unknow
     delete extra.codex_cli_only_allow_app_server
   }
   delete extra.codex_request_compression
+  if (supportsOpenAIHTTPOptions.value) Object.assign(extra, openAIHTTPOptions.value)
   if (accountCategory.value === 'oauth-based') {
     extra.codex_request_compression = codexRequestCompressionEnabled.value
   }

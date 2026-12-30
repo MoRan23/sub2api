@@ -431,7 +431,7 @@ func TestOpenAIOutboundIdentityPathsSynchronousResponsesAndCompactShareRootWithF
 			requireOpenAIIdentityPathNoBodyPair(t, upstream.bodies[1])
 			require.False(t, gjson.GetBytes(upstream.bodies[1], "client_metadata").Exists())
 
-			require.Empty(t, upstream.requests[0].Header.Get(codexInstallationIDKey))
+			require.Equal(t, transportTestPinnedInstallationID, upstream.requests[0].Header.Get(codexInstallationIDKey))
 			require.Equal(t, transportTestPinnedInstallationID, upstream.requests[1].Header.Get(codexInstallationIDKey))
 			for _, req := range upstream.requests {
 				require.Equal(t, openai.CodexDefaultOriginator, req.Header.Get("originator"))
@@ -757,7 +757,7 @@ func TestOpenAIOutboundIdentityPathsOAuthPassthroughObservesEachPhysicalSend(t *
 	require.True(t, entry.Pinned)
 	require.Equal(t, "client-body-installation", entry.ClientReportedInstallationID)
 	require.NotEqual(t, "client-body-installation", entry.OutboundInstallationID)
-	require.Empty(t, upstream.lastReq.Header.Get(codexInstallationIDKey))
+	require.Equal(t, entry.OutboundInstallationID, upstream.lastReq.Header.Get(codexInstallationIDKey))
 	require.Equal(t, gjson.GetBytes(wireBody, "client_metadata.x-codex-installation-id").String(), entry.OutboundInstallationID)
 }
 

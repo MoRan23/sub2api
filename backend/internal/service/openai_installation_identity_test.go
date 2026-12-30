@@ -425,8 +425,13 @@ func TestApplyOpenAIInstallationIDForOutboundShadowUsesAuthorizedParentProfile(t
 	body := map[string]any{}
 	headers := make(http.Header)
 
+	svc := &OpenAIGatewayService{accountRepo: repo}
+	selection, ok, err := svc.resolveOpenAIOAuthOSSelection(context.Background(), nil, shadow, OpenAIOAuthIdentityCapture{})
+	require.NoError(t, err)
+	require.True(t, ok)
+	ctx := context.WithValue(context.Background(), openAIOAuthOSSelectionContextKey{}, selection)
 	resolution, err := applyOpenAIInstallationIDForOutbound(
-		context.Background(), nil, repo, shadow, body, headers, false, false,
+		ctx, nil, repo, shadow, body, headers, false, false,
 	)
 	if err != nil {
 		t.Fatalf("apply shadow installation identity: %v", err)
@@ -444,7 +449,7 @@ func TestApplyOpenAIInstallationIDForOutboundShadowUsesAuthorizedParentProfile(t
 
 	secondBody := map[string]any{}
 	secondHeaders := make(http.Header)
-	second, err := applyOpenAIInstallationIDForOutbound(context.Background(), nil, repo, shadow, secondBody, secondHeaders, false, false)
+	second, err := applyOpenAIInstallationIDForOutbound(ctx, nil, repo, shadow, secondBody, secondHeaders, false, false)
 	if err != nil || second.OutboundID != resolution.OutboundID {
 		t.Fatalf("shadow profile value was not stable: first=%+v second=%+v err=%v", resolution, second, err)
 	}

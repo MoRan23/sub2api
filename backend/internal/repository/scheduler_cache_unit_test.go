@@ -321,6 +321,13 @@ func TestBuildSchedulerMetadataAccount_KeepsDeepSeekHistoryRepair(t *testing.T) 
 	require.True(t, got.DeepSeekResponsesHistoryRepairEnabled())
 }
 
+func TestBuildSchedulerMetadataAccount_KeepsOpenAIHTTPOptions(t *testing.T) {
+	account := service.Account{ID: 72, Platform: service.PlatformOpenAI, Type: service.AccountTypeOAuth}
+	require.NoError(t, json.Unmarshal([]byte(`{"openai_output_token_replay":true,"openai_concurrent_reasoning_summaries":false,"openai_reasoning_effort_updates":false}`), &account.Extra))
+	got := buildSchedulerMetadataAccount(account)
+	require.Equal(t, account.Extra, got.Extra)
+}
+
 func TestBuildSchedulerMetadataAccount_KeepsOpenAIWSFlags(t *testing.T) {
 	account := service.Account{
 		ID:       42,

@@ -38,7 +38,7 @@ func TestOpenAIHTTPProtocolFreezesModelCapabilitiesWithoutRerouting(t *testing.T
 	other.ID = account.ID + 1
 	_, wrongAccount := frozenOpenAIHTTPModelCapabilities(c, &other, "gpt-6-sol")
 	require.False(t, wrongAccount)
-	gateway.prepareOpenAIHTTPBridgeProtocol(c, account, []byte(`{"model":"gpt-6-sol"}`), true)
+	gateway.prepareOpenAIHTTPBridgeProtocol(c, account, []byte(`{"model":"gpt-6-sol"}`), body)
 	next, ok := frozenOpenAIHTTPModelCapabilities(c, account, "gpt-6-sol")
 	require.True(t, ok)
 	require.False(t, next.UseResponsesLite, "a new HTTP bridge turn can observe the updated model directory")

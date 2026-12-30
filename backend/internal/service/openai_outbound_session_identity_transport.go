@@ -762,9 +762,8 @@ func applyOpenAICodexIdentityHeadersForPlan(headers http.Header, plan OpenAIOAut
 		return
 	}
 	projection := openAICodexMetadataProjectionFromPlan(plan)
-	// Codex 0.152.0 only emits the standalone installation header on the
-	// physical /responses/compact endpoint. Regular /responses requests keep
-	// the same identity in client_metadata and turn metadata instead.
+	// Never forward a caller's standalone installation ID. The regular HTTP
+	// finalizer checks the authenticated destination after identity projection.
 	if !compact {
 		deleteOpenAIHeaderEqualFold(headers, codexInstallationIDKey)
 	}

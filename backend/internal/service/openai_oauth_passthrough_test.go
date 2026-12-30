@@ -36,6 +36,7 @@ type httpUpstreamRecorder struct {
 	lastProxyURL string
 	requests     []*http.Request
 	bodies       [][]byte
+	wireBodies   [][]byte // exact transport bytes, including compression
 
 	resp      *http.Response
 	responses []*http.Response
@@ -47,9 +48,7 @@ type httpUpstreamRecorder struct {
 func (u *httpUpstreamRecorder) decodedBody(t *testing.T, index int) []byte {
 	t.Helper()
 	require.Greater(t, len(u.bodies), index)
-	body, err := decodeRecordedUpstreamBody(u.requests[index], u.bodies[index])
-	require.NoError(t, err)
-	return body
+	return u.bodies[index]
 }
 
 func (u *httpUpstreamRecorder) decodedBodies(t *testing.T) [][]byte {
@@ -103,10 +102,17 @@ func (u *httpUpstreamRecorder) Do(req *http.Request, proxyURL string, accountID 
 	u.lastReq = req
 	u.lastProxyURL = proxyURL
 	if req != nil && req.Body != nil {
-		b, _ := io.ReadAll(req.Body)
-		u.lastBody = b
-		u.bodies = append(u.bodies, append([]byte(nil), b...))
+		b, err := io.ReadAll(req.Body)
 		_ = req.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		u.lastBody, err = decodeRecordedUpstreamBody(req, b)
+		if err != nil {
+			return nil, err
+		}
+		u.wireBodies = append(u.wireBodies, b)
+		u.bodies = append(u.bodies, u.lastBody)
 		req.Body = io.NopCloser(bytes.NewReader(b))
 	}
 	u.requests = append(u.requests, req)

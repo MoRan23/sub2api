@@ -234,6 +234,11 @@ func (s *OpenAIGatewayService) RecordOpenAIResponseEffort(ctx context.Context, c
 	if state != nil && state.previousID != "" && !state.effective.valid() && !state.found {
 		return nil
 	}
+	// A capability filter may remove the only effort update. Do not recover
+	// that discarded override from the handler's original inbound body.
+	if usesOpenAIOAuthHTTPOptions(account) && state != nil && state.httpUpdatesFiltered && !state.effective.valid() && !state.override {
+		selected = openAIEffortSelection{}
+	}
 	if selected.unknown {
 		return nil
 	}

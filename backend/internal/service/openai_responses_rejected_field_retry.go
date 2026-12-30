@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -31,9 +33,10 @@ var (
 )
 
 type openAIResponsesRejectedFieldRetryState struct {
-	mu             sync.Mutex
-	budget         *openAIResponsesRejectedFieldRetryBudget
-	seenBodyHashes map[[sha256.Size]byte]struct{}
+	mu                    sync.Mutex
+	budget                *openAIResponsesRejectedFieldRetryBudget
+	seenBodyHashes        map[[sha256.Size]byte]struct{}
+	instructionsRetrySent bool
 	// HTTP attempts own immutable input for their lifetime. Defer its digest
 	// until an actual compatibility retry, and drop this reference immediately
 	// afterwards. Long-lived WS state uses the eager constructor below.
@@ -41,8 +44,97 @@ type openAIResponsesRejectedFieldRetryState struct {
 }
 
 type openAIResponsesRejectedFieldRetryBudget struct {
-	mu       sync.Mutex
-	attempts int
+	mu                  sync.Mutex
+	attempts            int
+	instructionsRetried bool
+}
+
+type codexInstructionsOmittedKey struct{}
+
+func (b *openAIResponsesRejectedFieldRetryBudget) claimInstructionsRetry() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.instructionsRetried || b.attempts >= maxOpenAIResponsesRejectedFieldRetries {
+		return false
+	}
+	b.attempts++
+	b.instructionsRetried = true
+	return true
+}
+
+var missingCodexInstructions = regexp.MustCompile(`(?i)^(?:(?:missing )?required (?:parameter|field):?\s+["'\x60]?instructions["'\x60]?|(?:the )?["']?instructions["']?(?: field)? (?:is |are )?(?:required|missing))\.?$`)
+
+func explicitlyMissingCodexInstructions(raw []byte) bool {
+	if !gjson.ValidBytes(raw) {
+		return false
+	}
+	root := parseRawJSONView(raw)
+	field := root.Get("error")
+	if !field.IsObject() {
+		field = root
+	}
+	param := field.Get("param")
+	if param.Exists() && param.Type != gjson.Null && param.Str != "instructions" {
+		return false
+	}
+	switch field.Get("code").Str {
+	case "missing_required_parameter", "missing_required_field":
+		if param.Str == "instructions" {
+			return true
+		}
+	case "", "invalid_request_error":
+	default:
+		return false
+	}
+	message := firstNonEmpty(field.Get("message").Str, root.Get("detail").Str, root.Get("error").Str)
+	return missingCodexInstructions.MatchString(strings.TrimSpace(message))
+}
+
+// Keep a read failure after the bytes already observed, even for transports
+// that emit the failure once and subsequently return EOF.
+type openAIProbeReadError struct{ err error }
+
+func (e openAIProbeReadError) Read([]byte) (int, error) { return 0, e.err }
+
+// Only a complete, explicit 400 can trigger this pre-stream retry.
+func (s *OpenAIGatewayService) doOpenAIResponsesHTTP(c *gin.Context, req *http.Request, proxyURL string, account *Account, body []byte, tier *FingerprintServiceTierPolicy, retries *openAIResponsesRejectedFieldRetryState) (*http.Response, error) {
+	resp, err := s.doOpenAIInferenceHTTP(c, req, proxyURL, account, body, tier)
+	if err != nil || resp == nil || resp.StatusCode != http.StatusBadRequest || resp.Body == nil ||
+		!usesOpenAIOAuthHTTPOptions(account) || req.Context().Value(codexInstructionsOmittedKey{}) != true ||
+		!trustedOAuthResponsesRequest(req) {
+		return resp, err
+	}
+	const limit = 16 << 10
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	var tail io.Reader = resp.Body
+	if readErr != nil {
+		tail = openAIProbeReadError{readErr}
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(raw), tail), resp.Body}
+	if readErr != nil || len(raw) > limit || !explicitlyMissingCodexInstructions(raw) || req.Context().Err() != nil ||
+		openAIWSHTTPBridgeReadError(req.Context()) != nil || (c != nil && c.Writer != nil && c.Writer.Size() > 0) ||
+		(c != nil && c.Request != nil && c.Request.Context().Err() != nil) {
+		return resp, nil
+	}
+	sent, snapshotErr := readOpenAIUpstreamRequestBodySnapshot(req)
+	if snapshotErr != nil || len(sent) == 0 || parseRawJSONView(sent).Get("instructions").Exists() || !retries.budget.claimInstructionsRetry() {
+		return resp, nil
+	}
+	_ = resp.Body.Close()
+	next, err := sjson.SetBytes(sent, "instructions", "")
+	if err != nil {
+		return nil, err
+	}
+	retry := req.Clone(req.Context())
+	deleteOpenAIHeaderEqualFold(retry.Header, "Content-Length")
+	setOpenAIRequestBodySnapshot(retry, next)
+	syncOpenAIResponsesInstructionsEcho(c, next)
+	setOpenAIRequestIntegrityRecovery(c, "rejected_field_recovery")
+	retries.instructionsRetrySent = true
+	return s.doOpenAIInferenceHTTP(c, retry, proxyURL, account, next, tier)
 }
 
 const openAIResponsesRejectedFieldRetryBudgetContextKey = "openai_responses_rejected_field_retry_budget"
@@ -101,7 +193,7 @@ func (s *openAIResponsesRejectedFieldRetryState) Allow(nextBody []byte) bool {
 	}
 	s.budget.mu.Lock()
 	defer s.budget.mu.Unlock()
-	if s.budget.attempts >= maxOpenAIResponsesRejectedFieldRetries {
+	if s.instructionsRetrySent || s.budget.attempts >= maxOpenAIResponsesRejectedFieldRetries {
 		return false
 	}
 	if s.seenBodyHashes == nil {

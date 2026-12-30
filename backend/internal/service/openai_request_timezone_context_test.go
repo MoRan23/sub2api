@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httpsendobserver"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -86,6 +87,7 @@ type timezoneWireUpstream struct {
 }
 
 func (s *timezoneWireUpstream) Do(request *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	httpsendobserver.Notify(request)
 	request = request.Clone(request.Context())
 	request.URL.Scheme, request.URL.Host = s.target.Scheme, s.target.Host
 	request.Host = s.target.Host
@@ -128,7 +130,15 @@ func TestOpenAIRequestTimezoneHTTPWire(t *testing.T) {
 			}
 			received := make(chan receipt, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				raw, _ := io.ReadAll(r.Body)
+				raw, err := io.ReadAll(r.Body)
+				if err == nil {
+					raw, err = decodeRecordedUpstreamBody(r, raw)
+				}
+				if err != nil {
+					t.Errorf("read upstream request: %v", err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
 				received <- receipt{raw, r.Header.Clone()}
 				if route == "raw_chat" {
 					w.Header().Set("Content-Type", "application/json")

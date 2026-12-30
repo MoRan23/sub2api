@@ -2,12 +2,14 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 // OpenAIOAuthResponsesFinalizeOptions contains values that are only known
@@ -99,8 +101,9 @@ func (s *OpenAIGatewayService) FinalizeOpenAIOAuthResponsesRequest(
 		observedCapabilities,
 		explicitOpenAIResponsesLiteHTTP(c, req.Header),
 	)
-	if frozen, ok := frozenOpenAIHTTPModelCapabilities(c, account, options.FinalModel); ok {
-		modelCapabilities = frozen
+	httpPlan, frozen := frozenOpenAIHTTPProtocol(c, account, options.FinalModel)
+	if frozen {
+		modelCapabilities = httpPlan.capabilities
 	}
 	if options.DisableResponsesLite {
 		modelCapabilities = CodexModelCapabilities{Known: true}
@@ -164,6 +167,24 @@ func (s *OpenAIGatewayService) FinalizeOpenAIOAuthResponsesRequest(
 	projectedBody, err := ApplyOpenAIOAuthIdentityPlan(req.Header, finalInputBody, finalPlan)
 	if err != nil {
 		return body, err
+	}
+	// Only inference entry points prepare the HTTP plan. Account probes and
+	// image generation also use this finalizer, but have separate wire contracts.
+	if frozen && usesOpenAIOAuthHTTPOptions(account) && !options.DisableResponsesLite &&
+		(requestKind == string(CodexWireRequestTurn) || compactionMode == CodexCompactionModeRemoteV2) &&
+		!isOpenAICandyTestContext(c) {
+		applyCodexHTTPInstallation(req, finalPlan, projectedBody)
+		if trustedOAuthResponsesRequest(req) && parseRawJSONView(projectedBody).Get("generate").Type != gjson.False {
+			country := s.codexHTTPMeasuredCountry(c, account, httpPlan)
+			projectedBody, err = httpPlan.normalizeHTTPBody(req.Context(), projectedBody, country)
+			if err != nil {
+				return body, err
+			}
+			CaptureFinalOpenAIReasoningEffort(req.Context(), projectedBody)
+			if !parseRawJSONView(projectedBody).Get("instructions").Exists() {
+				*req = *req.WithContext(context.WithValue(req.Context(), codexInstructionsOmittedKey{}, true))
+			}
+		}
 	}
 	// API-key accounts share identity projection, but their beta negotiation
 	// remains caller-controlled; only the Codex protocol retires this token.

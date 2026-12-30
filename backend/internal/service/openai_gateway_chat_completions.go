@@ -503,7 +503,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		}
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(c.Request.Context(), c, account, "http"))
-		attemptResp, doErr := s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, responsesBody, nil)
+		attemptResp, doErr := s.doOpenAIResponsesHTTP(c, upstreamReq, proxyURL, account, responsesBody, nil, rejectedFieldRetryState)
 		if doErr != nil {
 			attemptCancel()
 			if attemptResp != nil && attemptResp.Body != nil {
@@ -608,7 +608,10 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	// nil and an observed priority response cannot upgrade billing.
 	if result != nil {
 		result.ServiceTier = resolvedOpenAIUpstreamServiceTier(c, extractOpenAIServiceTierFromBody(responsesBody))
-		if responsesReq.Reasoning != nil && responsesReq.Reasoning.Effort != "" {
+		switch {
+		case usesOpenAIOAuthHTTPOptions(account):
+			result.ReasoningEffort = EffectiveOpenAIReasoningEffortForBody(ctx, responsesBody, upstreamModel)
+		case responsesReq.Reasoning != nil && responsesReq.Reasoning.Effort != "":
 			re := responsesReq.Reasoning.Effort
 			result.ReasoningEffort = &re
 		}

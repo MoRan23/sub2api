@@ -121,7 +121,7 @@ func TestOpenAIResponsesInstructionsEchoRestoreHelpers(t *testing.T) {
 	require.Equal(t, event, restoreOpenAIResponsesInstructionsEchoInEvent(c, event), "a new attempt clears the previous restore value")
 }
 
-func TestOpenAIGatewayService_OAuthPassthrough_CodexBlankInstructionsForwardedAsIs(t *testing.T) {
+func TestOpenAIGatewayService_OAuthPassthrough_CodexBlankInstructionsOmitOnlyEmptyString(t *testing.T) {
 	for _, raw := range []string{`""`, `" "`} {
 		t.Run(raw, func(t *testing.T) {
 			upstream := instructionsEchoUpstream(raw)
@@ -130,7 +130,13 @@ func TestOpenAIGatewayService_OAuthPassthrough_CodexBlankInstructionsForwardedAs
 			require.NoError(t, err)
 			require.NotNil(t, result)
 			require.Equal(t, http.StatusOK, rec.Code)
-			require.JSONEq(t, raw, gjson.GetBytes(upstream.decodedBody(t, 0), "instructions").Raw)
+			sent := gjson.GetBytes(upstream.decodedBody(t, 0), "instructions")
+			if raw == `""` {
+				require.False(t, sent.Exists())
+			}
+			if raw != `""` {
+				require.JSONEq(t, raw, sent.Raw)
+			}
 			require.JSONEq(t, raw, sseResponseInstructions(t, rec.Body.String(), "response.completed").Raw)
 		})
 	}

@@ -575,7 +575,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		identityPlan = identityPlans[0]
 	}
 
-	payload, _ = s.prepareOpenAIHTTPBridgeProtocol(c, account, payload, false)
+	payload, _ = s.prepareOpenAIHTTPBridgeProtocol(c, account, payload, nil)
 	body, err := prepareOpenAIWSHTTPBridgeBody(account, payload)
 	if err != nil {
 		return nil, fmt.Errorf("prepare http bridge body: %w", err)
@@ -750,6 +750,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 
 	turnStart := time.Now()
 	rejectedFieldRetryState := newOpenAIResponsesRejectedFieldRetryState(body)
+	effortBody := body
 	var resp *http.Response
 	clientDisconnected := false
 	defer func() { completeCodexTelemetryHTTPStream(resp, returnErr, clientDisconnected) }()
@@ -760,7 +761,12 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		}
 		upstreamReq = markOpenAIGuardianSourceHTTPRequest(upstreamReq, c, account)
 		upstreamReq = markCodexTelemetryHTTPRequest(upstreamReq, withCodexTelemetryGatewayContext(telemetryTurnCtx, c, account, fmt.Sprintf("ws:%d", turn), identityPlan))
-		resp, err = s.doOpenAIInferenceHTTP(c, upstreamReq, proxyURL, account, openAIUpstreamRequestBodySnapshot(upstreamReq, body), snapshotOpenAIServiceTierPolicy(ctx, account))
+		sentBody := openAIUpstreamRequestBodySnapshot(upstreamReq, body)
+		effortBody = body
+		if usesOpenAIOAuthHTTPOptions(account) && trustedOAuthResponsesRequest(upstreamReq) {
+			effortBody = sentBody
+		}
+		resp, err = s.doOpenAIResponsesHTTP(c, upstreamReq, proxyURL, account, sentBody, snapshotOpenAIServiceTierPolicy(ctx, account), rejectedFieldRetryState)
 		if err != nil {
 			if readErr := openAIWSHTTPBridgeReadError(ctx); readErr != nil {
 				return nil, readErr
@@ -949,7 +955,7 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 			UpstreamResponseModelConflict: responseModelObserver.Conflict(),
 			UpstreamResponseServiceTier:   responseModelObserver.ServiceTier(),
 			ServiceTier:                   resolvedOpenAIUpstreamServiceTierFromObserver(responseModelObserver, extractOpenAIServiceTierFromBody(body)),
-			ReasoningEffort:               ApplyThinkingEnabledFallback(effectiveOpenAIEffortForBody(ctx, body, mappedModel, originalModel), body, mappedModel),
+			ReasoningEffort:               ApplyThinkingEnabledFallback(effectiveOpenAIEffortForBody(ctx, effortBody, mappedModel, originalModel), effortBody, mappedModel),
 			RequestedReasoningEffort:      RequestedReasoningEffortFromContext(ctx),
 			Stream:                        reqStream,
 			OpenAIWSMode:                  true,

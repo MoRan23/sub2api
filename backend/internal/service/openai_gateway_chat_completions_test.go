@@ -1049,8 +1049,7 @@ func TestForwardAsChatCompletions_OAuthGPT62And63RewritesSystemToDeveloperInInpu
 		t.Run(tc.name, func(t *testing.T) {
 			upstreamBody := forwardOAuthChatCompletionsForUpstreamBodyWithModel(t, []byte(tc.body), tc.model)
 
-			require.True(t, gjson.GetBytes(upstreamBody, "instructions").Exists())
-			require.Equal(t, "", gjson.GetBytes(upstreamBody, "instructions").String())
+			require.False(t, gjson.GetBytes(upstreamBody, "instructions").Exists())
 			require.Equal(t, int64(2), gjson.GetBytes(upstreamBody, "input.#").Int())
 			require.Equal(t, "developer", gjson.GetBytes(upstreamBody, "input.0.role").String())
 			require.Contains(t, gjson.GetBytes(upstreamBody, "input.0.content").String(), systemPrompt)

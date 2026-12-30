@@ -232,6 +232,8 @@ func TestOpenAIImagesLegacyFallbackKeepsComplexityAndOutputFormat(t *testing.T) 
 					return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"Images endpoint unavailable"}}`))}, nil
 				}
 				require.Equal(t, "/backend-api/codex/responses", req.URL.Path)
+				body, err = decodeRecordedUpstreamBody(req, body)
+				require.NoError(t, err)
 				require.Equal(t, "low", gjson.GetBytes(body, "tools.0.complexity").String())
 				require.Equal(t, "high", gjson.GetBytes(body, "tools.0.quality").String())
 				require.Equal(t, outputFormat, gjson.GetBytes(body, "tools.0.output_format").String())

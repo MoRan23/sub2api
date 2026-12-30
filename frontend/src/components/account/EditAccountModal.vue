@@ -3023,6 +3023,11 @@
         </div>
       </div>
 
+      <OpenAIHTTPOptions
+        v-if="account && supportsManagedOpenAIOAuthIdentity(account)"
+        v-model="openAIHTTPOptions"
+      />
+
       <!-- OpenAI 订阅档位手动覆盖（Plus/Pro/Free），仅 OAuth 非影子账号 -->
       <div
         v-if="account?.platform === 'openai' && account?.type === 'oauth' && !isSparkShadow"
@@ -3900,6 +3905,8 @@ import { readWebToolSettings, webToolSettingsError, webToolSettingsPayload } fro
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import OpenAIAccessModeSelect from '@/components/account/OpenAIAccessModeSelect.vue'
 import OpenAIDaybreakSettings from '@/components/account/OpenAIDaybreakSettings.vue'
+import OpenAIHTTPOptions from './OpenAIHTTPOptions.vue'
+import { readOpenAIHTTPOptions } from './openaiHTTPOptions'
 import type { OpenAIAPIKeyMode } from '@/types'
 import GrokModelDiagnosticsPanel from '@/components/account/GrokModelDiagnosticsPanel.vue'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
@@ -4729,6 +4736,7 @@ const openaiAPIKeyResponsesWebSocketV2Mode = ref<OpenAIWSMode>(OPENAI_WS_MODE_OF
 const codexCLIOnlyEnabled = ref(false)
 const codexCLIOnlyAppServerEnabled = ref(false)
 const codexRequestCompressionEnabled = ref(false)
+const openAIHTTPOptions = ref(readOpenAIHTTPOptions())
 type CodexImageToolMode = 'inherit' | 'enabled' | 'disabled' | 'block'
 const codexImageToolMode = ref<CodexImageToolMode>('inherit')
 type CodexVideoReadBridgeMode = 'inherit' | 'enabled' | 'disabled'
@@ -5366,6 +5374,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   codexCLIOnlyEnabled.value = false
   codexCLIOnlyAppServerEnabled.value = false
   codexRequestCompressionEnabled.value = false
+  openAIHTTPOptions.value = readOpenAIHTTPOptions(newAccount.extra)
   codexImageToolMode.value = 'inherit'
   codexVideoReadBridgeMode.value = 'inherit'
   anthropicPassthroughEnabled.value = false
@@ -7287,6 +7296,9 @@ const handleSubmit = async () => {
           delete newExtra.codex_cli_only_allow_app_server
         }
         newExtra.codex_request_compression = codexRequestCompressionEnabled.value
+        if (supportsManagedOpenAIOAuthIdentity(props.account)) {
+          Object.assign(newExtra, openAIHTTPOptions.value)
+        }
       }
 
       updatePayload.extra = newExtra
