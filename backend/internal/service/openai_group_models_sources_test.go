@@ -99,7 +99,8 @@ func TestAutomaticGroupCatalogMetadataIsAuthorizedAndNativeFirst(t *testing.T) {
 	}
 	require.Equal(t, "native", byID["alias"]["base_instructions"])
 	require.Equal(t, "first", byID["own"]["base_instructions"])
-	require.NotContains(t, byID["secret"], "base_instructions", "another account's authorization cannot expose disallowed metadata")
+	require.NotEqual(t, "disallowed", byID["secret"]["base_instructions"], "another account's authorization cannot expose disallowed metadata")
+	require.Equal(t, codexInstructionsTemplateForModel("secret"), byID["secret"]["base_instructions"])
 	group.ModelRoutingEnabled = true
 	group.ModelRouting = map[string][]int64{"own": {2}}
 	response, _, err = buildOpenAIGroupModelsCatalog(group, []Account{first, second}, []Account{first, second}, nil, empty, empty, "", true, nil, a, b)

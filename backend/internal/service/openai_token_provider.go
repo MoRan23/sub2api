@@ -177,7 +177,7 @@ func (p *OpenAITokenProvider) GetAccessTokenWithAccount(ctx context.Context, acc
 			slog.Debug("openai_token_cache_hit", "account_id", account.ID)
 			return token, snapshotOAuthRefreshAccount(account), nil
 		} else if err != nil {
-			slog.Warn("openai_token_cache_get_failed", "account_id", account.ID, "error", err)
+			slog.Log(ctx, openAITokenCacheErrorLevel(err), "openai_token_cache_get_failed", "account_id", account.ID, "error", err)
 		}
 	}
 
@@ -252,7 +252,7 @@ func (p *OpenAITokenProvider) GetAccessTokenWithAccount(ctx context.Context, acc
 		} else if lockErr != nil {
 			p.metrics.lockAcquireFailure.Add(1)
 			p.metrics.touchNow()
-			slog.Warn("openai_token_lock_failed", "account_id", account.ID, "error", lockErr)
+			slog.Log(ctx, openAITokenCacheErrorLevel(lockErr), "openai_token_lock_failed", "account_id", account.ID, "error", lockErr)
 		} else {
 			p.metrics.lockContention.Add(1)
 			p.metrics.touchNow()
@@ -315,7 +315,7 @@ func (p *OpenAITokenProvider) GetAccessTokenWithAccount(ctx context.Context, acc
 				}
 			}
 			if err := p.tokenCache.SetAccessToken(ctx, cacheKey, accessToken, ttl); err != nil {
-				slog.Warn("openai_token_cache_set_failed", "account_id", account.ID, "error", err)
+				slog.Log(ctx, openAITokenCacheErrorLevel(err), "openai_token_cache_set_failed", "account_id", account.ID, "error", err)
 			}
 		}
 	}
@@ -388,10 +388,17 @@ func (p *OpenAITokenProvider) blockAccountScheduling(account *Account, reason st
 	}
 }
 
+func openAITokenCacheErrorLevel(err error) slog.Level {
+	if errors.Is(err, context.Canceled) {
+		return slog.LevelDebug
+	}
+	return slog.LevelWarn
+}
+
 func (p *OpenAITokenProvider) evictAccessToken(ctx context.Context, account *Account) {
 	if p.tokenCache != nil {
 		if err := p.tokenCache.DeleteAccessToken(ctx, OpenAITokenCacheKey(account)); err != nil {
-			slog.Warn("openai_token_provider.cache_delete_failed", "account_id", account.ID, "error", err)
+			slog.Log(ctx, openAITokenCacheErrorLevel(err), "openai_token_provider.cache_delete_failed", "account_id", account.ID, "error", err)
 		}
 	}
 }

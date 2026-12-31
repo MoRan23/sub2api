@@ -149,7 +149,7 @@ func (s *OpenAIGatewayService) FinalizeOpenAIOAuthResponsesRequest(
 		}
 	}
 	if modelCapabilities.UseResponsesLite {
-		finalInputBody, _, err = normalizeOpenAIResponsesLiteToolsPayload(finalInputBody)
+		finalInputBody, _, err = normalizeOpenAIResponsesLitePayloadForAccount(finalInputBody, account)
 		if err != nil {
 			writeOpenAIResponsesLiteValidationError(c, err)
 			return body, err

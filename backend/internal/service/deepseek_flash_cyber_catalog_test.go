@@ -106,7 +106,10 @@ func TestDeepSeekCyberMappedPublicMetadataWins(t *testing.T) {
 	require.NoError(t, json.Unmarshal(deepSeekCyberCatalogModels(t, body)[0], &fields))
 	require.JSONEq(t, `"Public model"`, string(fields["display_name"]))
 	require.JSONEq(t, `123456`, string(fields["context_window"]))
-	require.NotContains(t, fields, "base_instructions")
+	var instructions string
+	require.NoError(t, json.Unmarshal(fields["base_instructions"], &instructions))
+	require.Equal(t, codexInstructionsTemplateForModel("public-model"), instructions)
+	require.NotEqual(t, deepSeekCodexInstructions, instructions)
 
 	public := json.RawMessage(`{"slug":"public-model","display_name":"Public model","unknown":null}`)
 	for _, source := range []string{"fixed", "official", "public"} {
@@ -158,7 +161,13 @@ func TestDeepSeekCyberCatalogSharesOnlyToolsAndInstructions(t *testing.T) {
 	}
 	other, err := BuildCodexModelsManifest([]string{"gpt-6-cyber", "not-deepseek-flash"})
 	require.NoError(t, err)
-	require.NotContains(t, string(other), `"base_instructions"`)
+	models := decodeCodexManifestModels(t, other)
+	require.Len(t, models, 2)
+	for _, model := range models {
+		require.Equal(t, codexInstructionsTemplateForModel(model["slug"].(string)), model["base_instructions"])
+		require.NotEqual(t, deepSeekCodexInstructions, model["base_instructions"])
+		require.NotEqual(t, "code_mode_only", model["tool_mode"])
+	}
 	body, err := BuildCodexModelsManifest(nil)
 	require.NoError(t, err)
 	require.Empty(t, deepSeekCyberCatalogModels(t, body))

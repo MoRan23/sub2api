@@ -15,6 +15,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/model"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -36,16 +37,19 @@ const (
 // gets the 1-based call number.
 type preContentFailoverUpstream struct {
 	service.HTTPUpstream
-	mu      sync.Mutex
-	hits    []int64
-	respond func(call int) (*http.Response, error)
+	mu       sync.Mutex
+	hits     []int64
+	lastBody []byte
+	respond  func(call int) (*http.Response, error)
 }
 
 func (u *preContentFailoverUpstream) Do(req *http.Request, _ string, accountID int64, _ int) (*http.Response, error) {
-	if req.Body != nil {
-		_, _ = io.Copy(io.Discard, req.Body)
+	body, err := httputil.ReadRequestBodyWithPrealloc(req)
+	if err != nil {
+		return nil, err
 	}
 	u.mu.Lock()
+	u.lastBody = body
 	u.hits = append(u.hits, accountID)
 	call := len(u.hits)
 	u.mu.Unlock()

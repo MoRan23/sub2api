@@ -363,6 +363,31 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	}
 	logger.L().Debug("openai chat_completions: model mapping applied", logFields...)
 
+	responsesLite := account.IsOpenAI() && c != nil && c.Request != nil && isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader))
+	if responsesLite {
+		liteBody, changed, liteErr := normalizeOpenAIResponsesLitePayloadForAccount(responsesBody, account)
+		if liteErr != nil {
+			param := "tools"
+			var validationErr *openAIResponsesLiteValidationError
+			if errors.As(liteErr, &validationErr) {
+				param = validationErr.param
+			}
+			setOpsUpstreamError(c, http.StatusBadRequest, liteErr.Error(), "")
+			if gatewaySSEStarted(c) {
+				writeGatewayCCError(c, http.StatusBadRequest, "invalid_request_error", liteErr.Error())
+			} else {
+				MarkResponseCommitted(c)
+				c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{
+					"type": "invalid_request_error", "message": liteErr.Error(), "param": param,
+				}})
+			}
+			return nil, liteErr
+		}
+		if changed {
+			responsesBody = liteBody
+		}
+	}
+
 	if usesOpenAICodexIdentityProtocol(account) {
 		var reqBody map[string]any
 		if err := json.Unmarshal(responsesBody, &reqBody); err != nil {
@@ -371,6 +396,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		isJSONObjectFormat := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(responsesBody, "text.format.type").String()), "json_object")
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
 			OmitPromotedSystemMessagesFromInput: !isResponsesShape && !isJSONObjectFormat,
+			ResponsesLite:                       responsesLite,
 		})
 		if !isResponsesShape {
 			ensureCodexOAuthInstructionsField(reqBody)

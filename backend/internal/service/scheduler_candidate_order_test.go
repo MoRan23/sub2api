@@ -79,7 +79,7 @@ func TestCandidateViewOpenAILegacyUsesFreshHydrationTimestamp(t *testing.T) {
 			freshA.LastUsedAt, freshB.LastUsedAt = firstFresh, &older
 			cache := &snapshotHydrationCache{accounts: map[int64]*Account{1: &freshA, 2: &freshB}}
 			svc := &OpenAIGatewayService{schedulerSnapshot: NewSchedulerSnapshotService(cache, nil, nil, nil, nil)}
-			selected, _, _ := svc.selectBestCandidate(context.Background(), nil, PlatformOpenAI, CandidateSet{NewCandidateView(a, &older), NewCandidateView(b, &newer)}, "", nil, false, "", false)
+			selected, _, _ := svc.selectBestCandidate(context.Background(), nil, PlatformOpenAI, CandidateSet{NewCandidateView(a, &older), NewCandidateView(b, &newer)}, "", nil, false, "", "", false, OpenAIUpstreamTransportAny)
 			require.NotNil(t, selected)
 			require.Equal(t, wantID, selected.ID)
 			require.Same(t, cache.accounts[wantID], selected)

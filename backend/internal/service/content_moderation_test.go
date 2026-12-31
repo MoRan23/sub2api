@@ -161,6 +161,9 @@ func (r *contentModerationTestRepo) CountFlaggedByUserSince(ctx context.Context,
 			log.Action == ContentModerationActionOpenAISafety {
 			continue
 		}
+		if strings.EqualFold(strings.TrimSpace(log.HighestCategory), ContentModerationOpenAISafetyInvalidPromptCategory) {
+			continue
+		}
 		if log.Mode == ContentModerationModeCyberLogOnly || log.Mode == ContentModerationModeRiskControlLogOnly {
 			continue
 		}

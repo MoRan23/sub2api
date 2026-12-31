@@ -877,32 +877,65 @@ describe('admin UsageView Excel export', () => {
 		vi.useRealTimers()
 	})
 
-		it('creates one background export with frozen filters and locale', async () => {
-		const wrapper = mountRouteFilteredUsageView()
-		vi.advanceTimersByTime(120)
-		await flushPromises()
-		;(wrapper.vm as any).filters.native_compaction_v2 = true
+  function mountExportView() {
+    const wrapper = mountRouteFilteredUsageView()
+    const vm = wrapper.vm as typeof wrapper.vm & {
+      filters: { native_compaction_v2: boolean }
+      appStore: { showError: (message: string) => void }
+      exportToExcel: () => Promise<void>
+      exporting: boolean
+      exportRefreshKey: number
+    }
+    return { wrapper, vm }
+  }
 
-		await (wrapper.vm as any).exportToExcel()
-		await flushPromises()
+  it('creates one background export with frozen filters and locale', async () => {
+    const { wrapper, vm } = mountExportView()
+    vi.advanceTimersByTime(120)
+    await flushPromises()
+    vm.filters.native_compaction_v2 = true
+    const pending = vm.exportToExcel()
+    vm.filters.native_compaction_v2 = false
+    await vm.exportToExcel()
+    await pending
 
-			expect(createExport).toHaveBeenCalledWith(
-				expect.objectContaining({ native_compaction_v2: true, language: 'en', timezone: expect.any(String) }),
-				expect.any(AbortSignal)
-		)
-			expect(list).toHaveBeenCalledTimes(1)
-			wrapper.unmount()
-	})
+    expect(createExport).toHaveBeenCalledTimes(1)
+    expect(createExport).toHaveBeenCalledWith(
+      expect.objectContaining({ native_compaction_v2: true, language: 'en', timezone: expect.any(String) }),
+      expect.any(AbortSignal)
+    )
+    expect(list).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 
-			it('cancels only the browser request when leaving during task creation', async () => {
-				createExport.mockImplementation(() => new Promise(() => {}))
-			const wrapper = mountRouteFilteredUsageView()
-			vi.advanceTimersByTime(120)
-			await flushPromises()
-				void (wrapper.vm as any).exportToExcel()
-				await flushPromises()
-				const signal = createExport.mock.calls[0][1] as AbortSignal
-			wrapper.unmount()
-				expect(signal.aborted).toBe(true)
-		})
+  it('aborts pending creation without reporting an error when leaving', async () => {
+    createExport.mockImplementationOnce((_request: unknown, signal: AbortSignal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('canceled')), { once: true })
+      })
+    )
+    const { wrapper, vm } = mountExportView()
+    const pending = vm.exportToExcel()
+    const signal = createExport.mock.calls[0][1] as AbortSignal
+    wrapper.unmount()
+    await pending
+
+    expect(signal.aborted).toBe(true)
+    expect(vm.appStore.showError).not.toHaveBeenCalled()
+  })
+
+  it('reports genuine failures and allows retrying the export', async () => {
+    createExport.mockRejectedValueOnce(new Error('network failure'))
+    const { wrapper, vm } = mountExportView()
+    const refreshKey = vm.exportRefreshKey
+    await vm.exportToExcel()
+    expect(vm.appStore.showError).toHaveBeenCalledTimes(1)
+    expect(vm.exporting).toBe(false)
+    expect(vm.exportRefreshKey).toBe(refreshKey)
+
+    await vm.exportToExcel()
+    expect(createExport).toHaveBeenCalledTimes(2)
+    expect(vm.exportRefreshKey).toBe(refreshKey + 1)
+    wrapper.unmount()
+  })
 })

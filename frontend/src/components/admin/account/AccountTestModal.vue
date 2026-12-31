@@ -85,10 +85,19 @@
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
           label-key="display_name"
+          searchable
+          :creatable="!isMultimodalAccount"
+          :creatable-prefix="t('admin.accounts.useCustomTestModel')"
           :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
         />
         <p v-if="isModelTest && !loadingModels && !availableModels.length" class="text-sm text-amber-600 dark:text-amber-400">
           {{ modelsLoadFailed ? t('multimodal.loadTestModelsFailed') : t('multimodal.noTestModels') }}
+        </p>
+        <p
+          v-if="!isMultimodalAccount && !loadingModels && modelOptionsForMode.length === 0"
+          class="text-xs text-amber-600 dark:text-amber-400"
+        >
+          {{ t('admin.accounts.emptyTestModelsHint') }}
         </p>
       </div>
 

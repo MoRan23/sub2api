@@ -73,7 +73,7 @@ function mountModal(account: Record<string, unknown> = {
   platform: 'gemini',
   type: 'apikey',
   status: 'active'
-}, show = false) {
+}, show = false, realSelect = false) {
   return mount(AccountTestModal, {
     props: {
       show,
@@ -84,7 +84,7 @@ function mountModal(account: Record<string, unknown> = {
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
-        Select: {
+        Select: realSelect ? false : {
           props: ['modelValue', 'options', 'valueKey', 'labelKey'],
           emits: ['update:modelValue'],
           template: `<select class="select-stub" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
@@ -447,5 +447,70 @@ describe('AccountTestModal', () => {
     expect(wrapper.text()).not.toContain('Codex turn-state：')
     expect(wrapper.text()).not.toContain('private-token-must-not-render')
     wrapper.unmount()
+  })
+
+  it('上游模型列表为空时展示提示，并支持手动输入 OpenAI 图片模型直接测试', async () => {
+    getAvailableModels.mockResolvedValue([])
+    const fetchTest = vi.fn<typeof fetch>().mockResolvedValue(
+      createStreamResponse([
+        'data: {"type":"test_start","model":"gpt-image-2.6-sunburst"}\n',
+        'data: {"type":"image","image_url":"data:image/png;base64,QUJD","mime_type":"image/png"}\n',
+        'data: {"type":"test_complete","success":true}\n'
+      ])
+    )
+    global.fetch = fetchTest
+    const wrapper = mountModal({
+      id: 99,
+      name: 'OpenAI APIKey Passthrough',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active'
+    }, false, true)
+
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('admin.accounts.emptyTestModelsHint')
+
+    const startButton = wrapper.findAll('button').find((btn) => btn.text().includes('admin.accounts.startTest'))!
+    expect(startButton.attributes('disabled')).toBeDefined()
+
+    // 打开模型下拉框并手动输入图片模型 ID
+    const triggers = wrapper.findAll('button.select-trigger')
+    expect(triggers.length).toBeGreaterThan(0)
+    await triggers[0].trigger('click')
+    await flushPromises()
+
+    const searchInput = document.body.querySelector<HTMLInputElement>('.select-search-input')
+    expect(searchInput).not.toBeNull()
+    searchInput!.value = 'gpt-image-2.6-sunburst'
+    searchInput!.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const creatableOption = document.body.querySelector<HTMLElement>('.select-option')
+    expect(creatableOption).not.toBeNull()
+    creatableOption!.click()
+    await flushPromises()
+
+    // 选中 gpt-image-* 后出现生图提示词输入框并解锁开始测试按钮
+    const promptInput = wrapper.find('textarea.textarea-stub')
+    expect(promptInput.exists()).toBe(true)
+    await promptInput.setValue('draw a sunburst poster')
+    expect(startButton.attributes('disabled')).toBeUndefined()
+
+    await startButton.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    const [, request] = fetchTest.mock.calls[0]
+    expect(JSON.parse(String(request?.body))).toEqual({
+      model_id: 'gpt-image-2.6-sunburst',
+      prompt: 'draw a sunburst poster',
+      mode: 'default'
+    })
+
+    wrapper.unmount()
+    document.body.innerHTML = ''
   })
 })
