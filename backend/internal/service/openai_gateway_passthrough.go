@@ -2967,6 +2967,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 
 	usage := &OpenAIUsage{}
 	imageCounter := newOpenAIImageOutputCounter()
+	streamDoneItems := newResponsesStreamOutputItems()
 	var firstTokenMs *int
 	responseID := ""
 	ttftMode := s.openAITTFTMode(ctx)
@@ -3247,6 +3248,8 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			if eventType == "response.incomplete" || IsOpenAIRefusalStreamEvent(eventType, dataBytes) {
 				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, dataBytes, upstreamRequestID)
 			}
+			// Parse once, before any early failure return or client projection.
+			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
 			cyberHit := false
 			if eventType == "response.failed" || eventType == "error" {
 				if codexFailureTerminal && eventType == "error" {
@@ -3261,10 +3264,6 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				if failedMessage == "" {
 					failedMessage = "Upstream response failed"
 				}
-				// response.failed 自带上游已消耗的 usage（input token 通常已扣）；必须先解析
-				// 再打 cyber 标记，否则 mark 记到的是解析前的 0，导致流式 cyber 按 0 token 计费
-				// 而漏记真实用量。对齐 WS V2 / Chat 流式路径（均先解析 usage 再 Mark）。
-				s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
 				if hit, code, msg := detectOpenAICyberPolicy(dataBytes); hit {
 					cyberHit = true
 					MarkOpsCyberPolicy(c, CyberPolicyMark{
@@ -3390,7 +3389,21 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 					}
 				}
 			}
-			s.parseSSEUsageBytesWithType(dataBytes, eventType, usage)
+			// Recover explicit empty terminal arrays after restoring tool identities,
+			// before deciding whether the turn completed and projecting reasoning.
+			if checkCompletion && eventType == "response.output_item.done" {
+				streamDoneItems.Observe(dataBytes)
+			}
+			if streamDoneItems.HasItems() && openAIStreamEventTypeIsTerminal(eventType) {
+				output := gjson.GetBytes(dataBytes, "response.output")
+				if output.IsArray() && !output.Get("0").Exists() && gjson.ValidBytes(dataBytes) {
+					if filled, ok := normalizeResponsesStreamingTerminalOutput(dataBytes, nil, streamDoneItems, nil); ok {
+						dataBytes = filled
+						trimmedData = string(filled)
+						line = "data: " + trimmedData
+					}
+				}
+			}
 			event := completion.inspect(dataBytes, eventType, checkCompletion)
 			if event.empty && !sawFailedEvent && clientDisconnected {
 				return resultWithUsage(), completion.emptyError()

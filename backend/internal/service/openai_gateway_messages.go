@@ -231,7 +231,10 @@ func (s *OpenAIGatewayService) forwardAsAnthropic(
 
 	// 3. Convert Anthropic → Responses after compatibility-only replay guard.
 	anthropicReq.Model = upstreamModel
-	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq, nativeDeepSeek)
+	responsesReq, err := anthropicToResponsesWithTimezoneObservation(s.cfg, c, &anthropicReq, apicompat.AnthropicToResponsesOptions{
+		PreserveReasoningText:  nativeDeepSeek,
+		FunctionToolChoiceOnly: account.Platform == PlatformGrok,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("convert anthropic to responses: %w", err)
 	}

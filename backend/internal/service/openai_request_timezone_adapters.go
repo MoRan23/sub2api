@@ -191,12 +191,9 @@ func normalizeDeferredOpenAIChatInput(out *apicompat.ResponsesRequest, paths map
 	return remapped
 }
 
-func anthropicToResponsesWithTimezoneObservation(cfg *config.Config, c *gin.Context, req *apicompat.AnthropicRequest, preserveReasoningText ...bool) (*apicompat.ResponsesRequest, error) {
-	options := apicompat.AnthropicToResponsesOptions{
-		MinOutputTokens:                configuredMinOutputTokens(cfg),
-		DeferReasoningEffortValidation: true,
-		PreserveReasoningText:          len(preserveReasoningText) > 0 && preserveReasoningText[0],
-	}
+func anthropicToResponsesWithTimezoneObservation(cfg *config.Config, c *gin.Context, req *apicompat.AnthropicRequest, options apicompat.AnthropicToResponsesOptions) (*apicompat.ResponsesRequest, error) {
+	options.MinOutputTokens = configuredMinOutputTokens(cfg)
+	options.DeferReasoningEffortValidation = true
 	if !observeOpenAIRequestTimezoneAdapter(c) && !hasDeferredOpenAIRequestTimezone(c) {
 		return apicompat.AnthropicToResponsesWithOptions(req, options)
 	}

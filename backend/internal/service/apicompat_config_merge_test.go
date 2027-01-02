@@ -35,7 +35,7 @@ func TestConfiguredMinOutputTokensPreservesTimezoneAdapters(t *testing.T) {
 			Model: "gpt-5.4", MaxTokens: 16,
 			Messages: []apicompat.AnthropicMessage{{Role: "user", Content: json.RawMessage(`"hello"`)}},
 		}
-		out, err = anthropicToResponsesWithTimezoneObservation(cfg, c, anthropic)
+		out, err = anthropicToResponsesWithTimezoneObservation(cfg, c, anthropic, apicompat.AnthropicToResponsesOptions{})
 		require.NoError(t, err)
 		require.Equal(t, 64, *out.MaxOutputTokens, "observation=%v", observe)
 		chatOut, err := anthropicToChatCompletionsWithTimezoneObservation(cfg, c, anthropic)

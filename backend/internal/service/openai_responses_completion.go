@@ -194,7 +194,7 @@ func (s *responsesStreamCompletion) inspect(data []byte, kind string, enabled bo
 			hidden:    size == 0 && kind == "response.output_item.done",
 			projected: payload, suppress: err != nil, reasoningBytes: size,
 		}
-	case "response.completed", "response.done", "response.incomplete", "response.failed", "response.created", "response.in_progress":
+	case "response.completed", "response.done", "response.incomplete", "response.failed", "response.cancelled", "response.canceled", "response.created", "response.in_progress":
 		if !bytes.Contains(data, []byte(`"reasoning"`)) {
 			return responsesDeliveryEvent{}
 		}

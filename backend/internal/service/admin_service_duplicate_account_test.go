@@ -37,7 +37,11 @@ func TestAdminService_CreateAccountOAuthPublishesGroupsAtomically(t *testing.T) 
 			if fail {
 				repo.atomicCreateErr = errors.New("synthetic persistence failure")
 			}
-			svc := &adminServiceImpl{accountRepo: repo, accountDuplicateRepo: repo}
+			groups := &groupRepoStubForAdmin{getByIDByID: map[int64]*Group{
+				20: {ID: 20, Platform: PlatformOpenAI},
+				10: {ID: 10, Platform: PlatformOpenAI},
+			}}
+			svc := &adminServiceImpl{accountRepo: repo, accountDuplicateRepo: repo, groupRepo: groups}
 			a, err := svc.CreateAccount(context.Background(), &CreateAccountInput{
 				Name: "new-oauth", Platform: PlatformOpenAI, Type: AccountTypeOAuth,
 				Credentials: map[string]any{"access_token": "synthetic", "refresh_token": "synthetic-refresh"},
